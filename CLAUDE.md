@@ -84,6 +84,6 @@ npm run format:check    # Prettier
   - `e2e`: every Playwright project against the production build.
 - Docker publishing (`docker-publish.yml`) only runs on pushes to `main`.
 
-## Pre-commit Hooks
+## Pre-commit
 
-Husky + lint-staged runs: prettier → vitest → next build. All must pass before commit.
+There are no git hooks. Run `npm run format:check`, `npm run lint:check`, `npm test` and `npm run build` before committing; CI runs them on every PR.

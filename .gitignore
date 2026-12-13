@@ -44,8 +44,6 @@ yarn-error.log*
 next-env.d.ts
 *.log
 *.apk
-android-tv-build/
-cypress/screenshots
 # Party server SQLite database (KARAOKE_DB default)
 /data/
 /.e2e/
