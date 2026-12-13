@@ -38,8 +38,8 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 # The party server boots Next programmatically, so it needs the full build output
-# and the config next.config.ts, not the standalone server.
-COPY --from=builder --chown=nextjs:nodejs /app/package.json /app/next.config.ts ./
+# and the config next.config.mjs (plain JS: no TypeScript in the image), not the standalone server.
+COPY --from=builder --chown=nextjs:nodejs /app/package.json /app/next.config.mjs ./
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 
