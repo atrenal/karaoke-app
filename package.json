@@ -1,5 +1,5 @@
 {
-  "name": "karaoke-for-jellyfin",
+  "name": "karaoke-party",
   "version": "0.1.0",
   "license": "MIT",
   "private": true,
@@ -12,9 +12,7 @@
   "scripts": {
     "dev": "node packages/server/src/main.ts",
     "build": "next build",
-    "build:android-tv": "node scripts/build-tv-apk.js",
     "start": "NODE_ENV=production node packages/server/src/main.ts",
-    "lint": "lint-staged",
     "lint:check": "eslint src/ packages/ --quiet",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -27,21 +25,11 @@
     "typecheck:shared": "tsc -p packages/shared/tsconfig.json",
     "typecheck:server": "tsc -p packages/server/tsconfig.json",
     "party:server": "node packages/server/src/main.ts --no-web",
-    "hash-pin": "node packages/server/scripts/hash-pin.ts",
-    "prepare": "husky"
-  },
-  "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
-      "prettier --write"
-    ],
-    "*.{json,md,css}": [
-      "prettier --write"
-    ]
+    "hash-pin": "node packages/server/scripts/hash-pin.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@karaoke/shared": "*",
-    "@types/qrcode": "^1.5.5",
     "next": "16.1.0",
     "qrcode": "^1.5.4",
     "react": "19.2.1",
@@ -50,24 +38,20 @@
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
-    "@cypress/code-coverage": "^3.14.5",
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.60.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^24.19.5",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.0.2",
     "@vitest/coverage-istanbul": "^4.1.8",
-    "cypress": "^14.5.3",
-    "cypress-real-events": "^1.14.0",
     "eslint": "^9",
     "eslint-config-next": "15.4.2",
-    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
-    "lint-staged": "^16.1.2",
     "playwright": "^1.60.0",
     "playwright-bdd": "^9.1.0",
     "prettier": "^3.6.2",

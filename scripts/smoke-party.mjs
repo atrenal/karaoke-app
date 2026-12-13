@@ -26,7 +26,7 @@ async function json(path) {
 }
 
 async function checkHttp() {
-  for (const path of ["/", "/tv", "/admin", "/clear-cache"]) {
+  for (const path of ["/", "/tv", "/admin"]) {
     const res = await fetch(BASE + path);
     if (!res.ok) fail(`${path} answered ${res.status}`);
   }

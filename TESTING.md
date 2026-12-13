@@ -15,7 +15,7 @@ stacked ones included. Use Node 24.
 | `npm run build`            | `next build`, which also typechecks the app and the e2e steps           |
 | `npm run test:acceptance`  | The Gherkin acceptance suites in Playwright                             |
 
-The pre-commit hook runs prettier, the unit tests and `next build`.
+There is no pre-commit hook: CI runs all of these on every pull request.
 
 ## Unit tests
 

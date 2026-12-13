@@ -104,11 +104,6 @@ All optional; see [`.env.example`](.env.example).
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                                              | `15000`           |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                                                  | `15000`           |
 
-## Caching
-
-The phone page installs as a Progressive Web App. If a device keeps showing an old
-version, open `/clear-cache` to clear the service worker caches and storage.
-
 ## Project structure
 
 ```
@@ -116,7 +111,7 @@ packages/
 ├── shared/      # The contract: schemas, events, rules (CONTRACT.md)
 └── server/      # Party server: room engine, SQLite store, Socket.IO gateway, HTTP
 src/
-├── app/         # Next.js routes: / (phone), /tv, /admin, /clear-cache, /api/config
+├── app/         # Next.js routes: / (phone), /tv, /admin, /api/config
 ├── party/       # Client side of the contract: connection, storage, helpers
 └── components/  # phone/, tv/, admin/, host/ screens
 e2e/             # Playwright + Gherkin acceptance tests (mock catalog)
