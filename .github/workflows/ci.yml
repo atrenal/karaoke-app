@@ -90,13 +90,12 @@ jobs:
         if: always()
         run: docker logs karaoke || true
 
-  # Acceptance suites against a real Jellyfin server (repository secrets). Kept as
-  # their own job so a missing or unreachable server can't hide the results above.
-  # PR 2b moves these to mock songs and drops the secrets.
-  e2e-jellyfin:
+  # Acceptance suites (every Playwright project) against the production build,
+  # with mock songs and a fast time scale: no media server or secrets needed.
+  e2e:
     runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
     needs: test
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -114,14 +113,13 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Create .env.local for acceptance tests
-        run: |
-          echo "JELLYFIN_SERVER_URL=${{ secrets.JELLYFIN_SERVER_URL }}" > .env.local
-          echo "JELLYFIN_API_KEY=${{ secrets.JELLYFIN_API_KEY }}" >> .env.local
-          echo "JELLYFIN_USERNAME=${{ secrets.JELLYFIN_USERNAME }}" >> .env.local
+      - name: Acceptance tests
+        run: npx bddgen && npx playwright test
 
-      - name: Acceptance tests (headless)
-        run: npx bddgen && npx playwright test --project=single-user --project=multi-user
-
-      - name: Full playback tests (headed via xvfb)
-        run: xvfb-run npx playwright test --project=full-playback
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

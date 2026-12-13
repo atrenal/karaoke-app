@@ -1,25 +1,40 @@
-@admin
-Feature: Admin Controls
-  As the karaoke admin
-  I want to manage the queue and handle emergencies
-  So that I can keep the karaoke event running smoothly
+@host
+Feature: Host page
+  As the host
+  I want a PIN-protected page to run the party
+  So that I can keep the night on track
 
-  Background:
-    Given the admin interface is loaded at "/admin"
+  Scenario: The host page asks for the PIN
+    Given the host page is open
+    Then the host page asks for the host PIN
 
-  Scenario: Admin interface shows all tabs
-    Then I should see the playback tab
-    And I should see the queue tab
-    And I should see the emergency tab
+  Scenario: A wrong PIN is refused
+    Given the host page is open
+    When the host enters the PIN "0000"
+    Then the host page shows the PIN error "PIN"
 
-  Scenario: Admin can navigate to queue tab
-    When I click the queue tab
-    Then I should see the queue management section
+  Scenario: The right PIN opens the host controls
+    Given the host page is open
+    When the host enters the right PIN
+    Then the host page shows its tabs
 
-  Scenario: Emergency tab shows controls
-    When I click the emergency tab
-    Then I should see the emergency controls
+  Scenario: The party tab shows the room
+    Given the host has unlocked the host page
+    When the host opens the "Party" tab
+    Then the party status shows the room code and 0 songs waiting
 
-  Scenario: System status section is visible
-    When I click the emergency tab
-    Then I should see the system status section
+  Scenario: The host reorders and removes waiting songs
+    Given "Alice" has joined the party
+    And "Bob" has joined the party
+    And the host has unlocked the host page
+    When "Alice" adds "Neon Nights" to the queue
+    And "Alice" adds "Static Hearts" to the queue
+    And "Bob" adds "Sing It Back" to the queue
+    And the host opens the "Queue" tab
+    Then the host queue lists "Static Hearts, Sing It Back"
+    When the host moves "Sing It Back" up
+    Then the host queue lists "Sing It Back, Static Hearts"
+    When the host moves "Sing It Back" down
+    Then the host queue lists "Static Hearts, Sing It Back"
+    When the host removes "Static Hearts"
+    Then the host queue lists "Sing It Back"

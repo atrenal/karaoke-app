@@ -1,25 +1,36 @@
 @tv
-Feature: TV Display
-  As the karaoke host
-  I want the TV to display lyrics, song info, and transitions
-  So that singers can follow along and the audience is entertained
+Feature: The TV
+  As the party
+  We want the TV to show how to join, who's up and the words
+  So that everyone can follow along
 
   Background:
-    Given the TV display is loaded
+    Given the TV is open
 
-  Scenario: TV shows waiting screen when no song is playing
-    Then I should see the waiting screen
-    And I should see the app title
-    And I should see instructions for joining
+  Scenario: The lobby shows how to join
+    Then the TV shows the lobby
+    And the TV lobby shows the room code and QR code
+    And the TV is connected
 
-  Scenario: TV shows connection status
-    Then I should see the connection status indicator
+  Scenario: Guests appear in the lobby
+    Given "Alice" has joined the party
+    Then the TV lobby lists "Alice"
 
-  Scenario: TV displays QR code for joining
-    Then I should see the QR code for joining the session
+  Scenario: A song gets a countdown, then lyrics and progress
+    Given "Alice" has joined the party
+    When "Alice" adds "Neon Nights" to the queue
+    Then the TV shows "Neon Nights" coming up
+    And the TV is playing "Neon Nights"
+    And the TV shows the lyrics and progress
+    And the TV playback time moves past "0:00"
 
-  Scenario: Keyboard shortcut H toggles host controls
-    When I press the "H" key
-    Then I should see the host controls overlay
-    When I press the "Escape" key
-    Then the host controls should be hidden
+  Scenario: A karaoke video shows the video area instead of lyrics
+    Given "Alice" has joined the party
+    When "Alice" adds "Hello World Tonight" to the queue
+    Then the TV shows the video placeholder
+
+  Scenario: H toggles the host controls
+    When I press "h" on the TV
+    Then the TV shows the host controls
+    When I press "h" on the TV
+    Then the TV hides the host controls

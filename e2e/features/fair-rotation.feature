@@ -1,23 +1,22 @@
-@multi-user
-Feature: Fair Queue Rotation
-  As karaoke participants sharing a session
-  We want songs to be ordered fairly across singers
-  So that one person cannot monopolize the queue
+@party
+Feature: Taking turns
+  As guests sharing a party
+  We want a fair queue that doesn't reshuffle songs we've already seen
+  So that no one hogs the microphone and nobody is surprised
 
-  Scenario: Second user's song is placed before first user's second song
-    Given "Alice" has joined the session on device 1
-    And "Bob" has joined the session on device 2
-    And the queue is empty
-    When Alice adds two songs to the queue
-    And Bob adds a song to the queue
-    Then the queue shows Bob's song in second position
+  Scenario: In a small party, songs play in the order they were added
+    Given "Alice" has joined the party
+    And "Bob" has joined the party
+    When "Alice" adds "Neon Nights" to the queue
+    And "Alice" adds "Static Hearts" to the queue
+    And "Bob" adds "Sing It Back" to the queue
+    Then "Bob" sees "Neon Nights" on stage
+    And "Bob" sees the waiting songs by "Alice, Bob"
 
-  Scenario: Three users get fair rotation
-    Given "Alice" has joined the session on device 1
-    And "Bob" has joined the session on device 2
-    And "Charlie" has joined the session on device 3
-    And the queue is empty
-    When Alice adds a song to the queue
-    And Bob adds a song to the queue
-    And Charlie adds a song to the queue
-    Then the queue order is Alice, Bob, Charlie
+  Scenario: A singer can hold at most three songs
+    Given "Alice" has joined the party
+    When "Alice" adds "Neon Nights" to the queue
+    And "Alice" adds "Static Hearts" to the queue
+    And "Alice" adds "Sing It Back" to the queue
+    And "Alice" tries to add "Continue?" to the queue
+    Then "Alice" is told "Not added"

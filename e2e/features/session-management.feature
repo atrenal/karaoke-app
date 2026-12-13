@@ -1,39 +1,30 @@
-@mobile
-Feature: Session Management
-  As a karaoke participant
-  I want to join a session and see my connection status
-  So that I can participate in the karaoke event
+@phone
+Feature: Joining the party
+  As a guest
+  I want to join the party from my phone with a name and the room code
+  So that I can queue songs
 
-  Scenario: User setup form is displayed on first visit
-    Given the mobile interface is loaded
-    And no username is saved in local storage
-    Then I should see the user setup form
-    And I should see the username input field
-    And I should see the join session button
+  Scenario: The join form is shown on first visit
+    Given I open the phone page without a session
+    Then I see the join form
+    And the join button is disabled
 
-  Scenario: Join session button is disabled without a name
-    Given the mobile interface is loaded
-    And no username is saved in local storage
-    Then the join session button should be disabled
+  Scenario: The TV's link fills in the room code
+    Given I open the join link from the TV
+    Then I see the join form
+    And the room code is filled in
 
-  Scenario: User enters their name and joins
-    Given the mobile interface is loaded
-    And no username is saved in local storage
-    When I enter "KaraokeKing" in the username input
-    And I click the join session button
-    Then I should see the main interface
+  Scenario: A wrong room code is refused
+    Given I open the phone page without a session
+    When I join as "Lost" with the room code "ZZZZ"
+    Then I see the join error "room"
 
-  Scenario: User name is persisted across page reloads
-    Given the user has previously set up with name "ReturningUser"
-    Then I should see the main interface
+  Scenario: Joining shows who I am
+    Given I have joined the party as "KaraokeKing"
+    Then I am connected as "KaraokeKing"
 
-  Scenario: Connection status shows connected
-    Given the user has completed setup with name "TestUser"
-    Then I should see a green connection indicator
-    And the connection status should show "Connected as TestUser"
-
-  Scenario: Admin setup uses admin-specific title
-    Given the admin interface is loaded
-    And no admin username is saved in local storage
-    Then I should see the admin setup form
-    And the title should say "Admin Setup"
+  Scenario: A reload keeps me in the party
+    Given I have joined the party as "ReturningUser"
+    When I reload the page
+    Then I am still in the party
+    And I am connected as "ReturningUser"
