@@ -23,8 +23,35 @@ export function hashPin(pin: string, salt = randomBytes(16)): string {
   ].join("$");
 }
 
+/** scrypt needs 128·N·r bytes; Node refuses more than this by default. */
+const SCRYPT_MAX_MEMORY = 32 * 1024 * 1024;
+
+/**
+ * A hash this server could have made: N a power of two from 2^14, r 1–16, p 1–4,
+ * memory within Node's default limit, a salt of 16+ bytes and a 32–64 byte key.
+ * Anything else is refused at boot rather than making every unlock slow or throw.
+ */
 export function isPinHash(value: string): boolean {
-  return /^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/.test(value);
+  const match =
+    /^scrypt\$(\d+)\$(\d+)\$(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/.exec(
+      value
+    );
+  if (!match) return false;
+  const [N, r, p] = match.slice(1, 4).map(Number);
+  const salt = Buffer.from(match[4], "base64url").length;
+  const key = Buffer.from(match[5], "base64url").length;
+  return (
+    N >= 16384 &&
+    (N & (N - 1)) === 0 &&
+    r >= 1 &&
+    r <= 16 &&
+    p >= 1 &&
+    p <= 4 &&
+    128 * N * r <= SCRYPT_MAX_MEMORY &&
+    salt >= 16 &&
+    key >= 32 &&
+    key <= 64
+  );
 }
 
 export function verifyPin(pin: string, stored: string): boolean {

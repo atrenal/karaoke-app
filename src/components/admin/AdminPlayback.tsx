@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SpeakerWaveIcon, SpeakerXMarkIcon } from "@heroicons/react/24/outline";
 import { positionAt, type RoomSnapshot } from "@karaoke/shared";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
@@ -59,12 +59,36 @@ function Seek({ connection, snapshot, serverNow }: Props) {
   );
 }
 
+/**
+ * The slider's level. Every change is sent at once. Until the server acks the
+ * latest one, snapshots are only echoes of earlier changes, so they don't move the
+ * slider back under the host's finger. A refused change snaps back to the server's.
+ */
+function useVolumeLevel(connection: PartyConnection, volume: number) {
+  const [level, setLevel] = useState(volume);
+  const latest = useRef(volume);
+  latest.current = volume;
+  const inFlight = useRef<number | null>(null);
+  useEffect(() => {
+    if (inFlight.current === null) setLevel(volume);
+  }, [volume]);
+  const change = (value: number) => {
+    setLevel(value);
+    inFlight.current = value;
+    void sendPlayback(connection, { action: "volume", volume: value }).then(
+      reply => {
+        if (inFlight.current !== value) return;
+        inFlight.current = null;
+        if (!reply.ok) setLevel(latest.current);
+      }
+    );
+  };
+  return [level, change] as const;
+}
+
 function Volume({ connection, snapshot }: Omit<Props, "serverNow">) {
   const { volume, muted } = snapshot.phase;
-  const [level, setLevel] = useState(volume);
-  useEffect(() => setLevel(volume), [volume]);
-  const commit = () =>
-    void sendPlayback(connection, { action: "volume", volume: level });
+  const [level, change] = useVolumeLevel(connection, volume);
   return (
     <div className="flex items-center gap-3">
       <button
@@ -91,9 +115,7 @@ function Volume({ connection, snapshot }: Omit<Props, "serverNow">) {
         step={0.05}
         value={level}
         aria-label="TV volume"
-        onChange={e => setLevel(Number(e.target.value))}
-        onPointerUp={commit}
-        onKeyUp={commit}
+        onChange={e => change(Number(e.target.value))}
         className="flex-1"
       />
     </div>

@@ -133,7 +133,6 @@ describe("AdminApp", () => {
 
     const volume = screen.getByTestId("volume-slider");
     fireEvent.change(volume, { target: { value: "0.5" } });
-    fireEvent.keyUp(volume);
     expect(connection.act).toHaveBeenLastCalledWith("playback", {
       action: "volume",
       volume: 0.5,
@@ -143,6 +142,31 @@ describe("AdminApp", () => {
       action: "mute",
       muted: true,
     });
+  });
+
+  it("keeps the host's volume while echoes of older changes arrive", async () => {
+    const at = (volume: number) =>
+      onStage(1, { positionSec: 30 }, { ...host, phase: { volume } });
+    let ack: (reply: unknown) => void = () => {};
+    connection.act.mockImplementationOnce(
+      () => new Promise(resolve => (ack = resolve)) as never
+    );
+    show(at(1));
+    const slider = screen.getByTestId("volume-slider");
+    fireEvent.change(slider, { target: { value: "0.5" } });
+    act(() => setParty({ status: "joined", snapshot: at(0.8) }, connection));
+    expect(slider).toHaveValue("0.5");
+    await act(async () => ack({ ok: true, data: null }));
+    act(() => setParty({ status: "joined", snapshot: at(0.3) }, connection));
+    expect(slider).toHaveValue("0.3");
+
+    connection.replies.playback = {
+      ok: false,
+      code: "INVALID_PAYLOAD",
+      message: "No",
+    };
+    fireEvent.change(slider, { target: { value: "0.9" } });
+    await waitFor(() => expect(slider).toHaveValue("0.3"));
   });
 
   it("offers Play when paused and shows a refused command", async () => {
