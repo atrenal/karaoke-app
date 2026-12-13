@@ -110,6 +110,14 @@ describe("intents", () => {
     ).toBe(false);
   });
 
+  it("only phones need the room code", () => {
+    expect(JoinSchema.safeParse({ screen: "phone", name: "Bo" }).success).toBe(
+      false
+    );
+    expect(JoinSchema.safeParse({ screen: "tv" }).success).toBe(true);
+    expect(JoinSchema.safeParse({ screen: "admin" }).success).toBe(true);
+  });
+
   it("add-song sends only a track id", () => {
     const parsed = AddSongSchema.parse({
       actionId: newActionId(),

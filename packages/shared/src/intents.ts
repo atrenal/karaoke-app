@@ -15,15 +15,24 @@ import { SCREENS } from "./snapshot.ts";
 // Client -> server payloads. Every one is acked ({ok,data} | {ok:false,code,message})
 // except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
 
-export const JoinSchema = z.object({
-  roomCode: RoomCodeSchema,
-  screen: z.enum(SCREENS),
-  /** Phones: present to resume, absent to register (then name is required). */
-  guestToken: GuestTokenSchema.optional(),
-  name: GuestNameSchema.optional(),
-  avatarEmoji: AvatarSchema.optional(),
-  hostToken: HostTokenSchema.optional(),
-});
+/**
+ * Phones must send the room code (from the QR link). The TV and admin screens
+ * display the code, so they join without it.
+ */
+export const JoinSchema = z
+  .object({
+    roomCode: RoomCodeSchema.optional(),
+    screen: z.enum(SCREENS),
+    /** Phones: present to resume, absent to register (then name is required). */
+    guestToken: GuestTokenSchema.optional(),
+    name: GuestNameSchema.optional(),
+    avatarEmoji: AvatarSchema.optional(),
+    hostToken: HostTokenSchema.optional(),
+  })
+  .refine(j => j.screen !== "phone" || j.roomCode !== undefined, {
+    message: "Phones need the room code",
+    path: ["roomCode"],
+  });
 export const JoinResultSchema = z.object({
   guestId: GuestIdSchema.nullable(),
   /** Returned only when a new guest is registered. */
