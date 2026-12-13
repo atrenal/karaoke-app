@@ -72,6 +72,12 @@ describe("config", () => {
       readConfig({ KARAOKE_TIME_SCALE: "-1", PER_SINGER_LIMIT: "2.5" })
     ).toMatchObject({ timeScale: 1, perSingerLimit: 3 });
   });
+
+  it("keeps PORT a real TCP port", () => {
+    expect(readConfig({ PORT: "65535" }).port).toBe(65535);
+    expect(readConfig({ PORT: "65536" }).port).toBe(3000);
+    expect(readConfig({ PORT: "0" }).port).toBe(3000);
+  });
 });
 
 let dir: string | null = null;

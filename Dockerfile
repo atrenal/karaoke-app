@@ -49,15 +49,22 @@ COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 # Production-only node_modules (next, socket.io, zod, qrcode; no dev deps)
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
-# SQLite lives here; mount a volume to keep the party across restarts.
-RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
-ENV KARAOKE_DB=/app/data/karaoke.db
-VOLUME ["/app/data"]
+# The party server's SQLite database: room code, guests, queue, history, PIN hash.
+# Mount a named volume here (see docker-compose.yml). A bind-mounted host folder must
+# be writable by uid 1001, or the server can't open the database. One container per
+# volume: two servers on one database would fight over the room.
+RUN mkdir /data && chown nextjs:nodejs /data && chmod 700 /data
+ENV KARAOKE_DB=/data/karaoke.db
+VOLUME ["/data"]
 
 USER nextjs
 
 EXPOSE 3000
 
 ENV PORT=3000
+
+# /healthz answers once the database does.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 
 CMD ["node", "packages/server/src/main.ts"]

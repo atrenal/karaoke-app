@@ -8,7 +8,7 @@ export type ServerConfig = {
   perSingerLimit: number;
   bumperMs: number;
   scoreMs: number;
-  /** Multiplies bumper, score and grace timers. Env only; for tests. */
+  /** Multiplies bumper, score and grace timers (0.1 = ten times shorter). Env only; for tests. */
   timeScale: number;
   /** scrypt hash from ADMIN_PIN_HASH (see packages/server/scripts/hash-pin.ts), or null. */
   adminPinHash: string | null;
@@ -21,6 +21,11 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
+function port(value: string | undefined, fallback: number): number {
+  const n = positiveInt(value, fallback);
+  return n <= 65_535 ? n : fallback;
+}
+
 function positiveNumber(value: string | undefined, fallback: number): number {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -30,7 +35,7 @@ export function readConfig(env: Env = process.env): ServerConfig {
   const timeScale = positiveNumber(env.KARAOKE_TIME_SCALE, 1);
   const scaled = (ms: number) => Math.round(ms * timeScale);
   return {
-    port: positiveInt(env.PORT, 3000),
+    port: port(env.PORT, 3000),
     dbPath: env.KARAOKE_DB || "data/karaoke.db",
     perSingerLimit: positiveInt(
       env.PER_SINGER_LIMIT,

@@ -1,78 +1,10 @@
-// Row <-> object mapping for the room. JSON columns hold contract shapes; they are
-// re-validated on load so a hand-edited or stale database can't smuggle bad data in.
-import {
-  QueueItemSchema,
-  normalizeAvatar,
-  type HistoryEntry,
-  type QueueItem,
-} from "@karaoke/shared";
+// What the room writes. JSON columns hold contract shapes; load.ts re-validates
+// them at boot so a damaged or stale database can't smuggle bad data in.
+import type { HistoryEntry } from "@karaoke/shared";
 import { transaction, type Db } from "./db.ts";
-import type { GuestRecord, MetaKey, RoomStore } from "../room/types.ts";
+import type { MetaKey, RoomStore } from "../room/types.ts";
 
-type GuestRow = {
-  id: string;
-  token_hash: string;
-  name: string;
-  avatar: string;
-  color: string;
-  joined_at: number;
-  last_seen_at: number;
-};
-
-type QueueRow = {
-  id: string;
-  track: string;
-  guest_id: string;
-  singer: string;
-  added_at: number;
-  status: string;
-};
-
-export type LoadedRoom = {
-  meta: Map<string, string>;
-  guests: GuestRecord[];
-  queue: QueueItem[];
-};
-
-export function loadRoom(db: Db): LoadedRoom {
-  const meta = new Map<string, string>();
-  for (const row of db.prepare("SELECT key, value FROM meta").all()) {
-    const { key, value } = row as { key: string; value: string };
-    meta.set(key, value);
-  }
-  const guests = (
-    db.prepare("SELECT * FROM guests ORDER BY joined_at").all() as GuestRow[]
-  ).map(guestFromRow);
-  const queue = (
-    db.prepare("SELECT * FROM queue_items ORDER BY pos").all() as QueueRow[]
-  ).flatMap(itemFromRow);
-  return { meta, guests, queue };
-}
-
-function guestFromRow(row: GuestRow): GuestRecord {
-  return {
-    id: row.id,
-    tokenHash: row.token_hash,
-    name: row.name,
-    avatarEmoji: normalizeAvatar(row.avatar),
-    color: row.color,
-    joinedAt: row.joined_at,
-    lastSeenAt: row.last_seen_at,
-  };
-}
-
-/** Drops rows that no longer match the contract rather than failing the boot. */
-function itemFromRow(row: QueueRow): QueueItem[] {
-  const parsed = QueueItemSchema.safeParse({
-    id: row.id,
-    track: JSON.parse(row.track),
-    guestId: row.guest_id,
-    singer: JSON.parse(row.singer),
-    addedAt: row.added_at,
-    status: row.status,
-  });
-  return parsed.success ? [parsed.data] : [];
-}
+export { loadRoom, type LoadedRoom } from "./load.ts";
 
 export function createRoomStore(db: Db): RoomStore {
   const upsertGuest = db.prepare(
@@ -96,6 +28,7 @@ export function createRoomStore(db: Db): RoomStore {
   );
 
   return {
+    atomic: fn => transaction(db, fn),
     saveGuest(g) {
       upsertGuest.run(
         g.id,

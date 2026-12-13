@@ -8,6 +8,7 @@ import { resolveMockTrack, searchMockTracks } from "./catalog/mock.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import type { CatalogSearch } from "./http/routes.ts";
 import { attachGateway, type Gateway } from "./net/gateway.ts";
+import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
@@ -55,10 +56,15 @@ export function createParty(options: PartyOptions): Party {
     },
     loadRoom(db)
   );
-  // Other upgrades (Next's dev hot reload) are left alone, not destroyed.
   const io = new Server(httpServer, {
     serveClient: false,
+    // Other upgrades (Next's dev hot reload) are left alone, not destroyed.
     destroyUpgrade: false,
+    // No CORS headers, and sockets from other sites are refused outright.
+    cors: { origin: false },
+    allowRequest: allowSameOrigin,
+    // Every client event is a few hundred bytes; refuse anything far bigger.
+    maxHttpBufferSize: 64 * 1024,
   });
   const gateway = attachGateway(io, room, auth, db);
   return {

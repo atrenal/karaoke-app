@@ -25,10 +25,11 @@ export const SOCKET_PATH = "/socket.io/";
 
 export function createHttpServer(
   search: CatalogSearch,
-  web: WebApp = NO_WEB_APP
+  web: WebApp = NO_WEB_APP,
+  healthy?: () => boolean
 ): Server {
   const server = createServer((req, res) => {
-    if (handlePartyRoute(req, res, search)) return;
+    if (handlePartyRoute(req, res, search, healthy)) return;
     web.handle(req, res).catch(error => {
       console.error("[party] request failed:", req.url, error);
       if (!res.headersSent) res.writeHead(500);

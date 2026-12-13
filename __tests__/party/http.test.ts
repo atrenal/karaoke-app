@@ -44,6 +44,15 @@ describe("party HTTP routes", () => {
     });
   });
 
+  it("reports unhealthy when the database doesn't answer", async () => {
+    server = createHttpServer(MOCK_CATALOG.search, undefined, () => false);
+    await new Promise<void>(r => server!.listen(0, r));
+    const port = (server.address() as AddressInfo).port;
+    const res = await fetch(`http://localhost:${port}/healthz`);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false });
+  });
+
   it("searches the catalog by title, artist or album", async () => {
     const base = await listen();
     const res = await fetch(`${base}/api/catalog/search?q=soundcheck`);

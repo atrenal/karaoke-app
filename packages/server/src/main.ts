@@ -11,6 +11,9 @@ import { createHttpServer, type WebApp } from "./http/server.ts";
 type CreateNext = (typeof import("next/dist/server/next.js"))["default"];
 const next = nextModule as unknown as CreateNext;
 
+/** How long a graceful shutdown may take before the process exits anyway. */
+const SHUTDOWN_GRACE_MS = 5_000;
+
 const withWeb = !process.argv.includes("--no-web");
 const dev = process.env.NODE_ENV !== "production";
 const config = readConfig();
@@ -27,17 +30,43 @@ async function webApp(): Promise<WebApp | undefined> {
   };
 }
 
-const httpServer = createHttpServer(MOCK_CATALOG.search, await webApp());
+/** True while the database answers a query. */
+function dbAnswers(): boolean {
+  try {
+    party.db.prepare("SELECT 1").get();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const httpServer = createHttpServer(
+  MOCK_CATALOG.search,
+  await webApp(),
+  dbAnswers
+);
 const party = createParty({ config, httpServer, catalog: MOCK_CATALOG });
 
+httpServer.on("error", error => {
+  console.error(`[party] can't listen on :${config.port}:`, error.message);
+  process.exit(1);
+});
 httpServer.listen(config.port, () => {
   console.log(
-    `[party] room ${party.room.state.roomCode} on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
+    `[party] listening on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
   );
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    void party.close().then(() => httpServer.close(() => process.exit(0)));
+    // Open sockets or a stuck close mustn't hold `docker stop` for its full timeout.
+    setTimeout(() => {
+      console.error("[party] shutdown timed out; exiting");
+      process.exit(1);
+    }, SHUTDOWN_GRACE_MS).unref();
+    void party.close().then(() => {
+      httpServer.closeAllConnections();
+      process.exit(0);
+    });
   });
 }

@@ -39,14 +39,18 @@ function catalogSearch(url: URL, res: ServerResponse, search: CatalogSearch) {
 export function handlePartyRoute(
   req: IncomingMessage,
   res: ServerResponse,
-  search: CatalogSearch
+  search: CatalogSearch,
+  healthy: () => boolean = () => true
 ): boolean {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (req.method !== "GET" && req.method !== "HEAD") return false;
   switch (url.pathname) {
-    case "/healthz":
-      sendJson(res, 200, { ok: true, contractVersion: CONTRACT_VERSION });
+    case "/healthz": {
+      // Healthy means the database answers, not just that the process is up.
+      const ok = healthy();
+      sendJson(res, ok ? 200 : 503, { ok, contractVersion: CONTRACT_VERSION });
       return true;
+    }
     case "/api/catalog/search":
       catalogSearch(url, res, search);
       return true;

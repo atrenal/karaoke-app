@@ -1,16 +1,21 @@
 services:
   karaoke-app:
-    image: mrorbitman/karaoke-for-jellyfin:latest
+    build: .
+    image: karaoke-party:local
     ports:
       - 3967:3000
     environment:
+      # Host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env; written
+      # literally in this file, every $ would need doubling to $$.
       - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
       - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
       - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
       - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
     volumes:
-      # Guests, the queue, history and scores survive restarts here.
-      - karaoke-data:/app/data
+      # The party database (KARAOKE_DB=/data/karaoke.db): guests, the queue,
+      # history and scores survive restarts. A named volume, so it's writable by
+      # the container's user; see DOCKER.md before using a host folder.
+      - karaoke-data:/data
     restart: always
 volumes:
   karaoke-data:

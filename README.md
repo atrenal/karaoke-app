@@ -37,20 +37,16 @@ Three screens, all served by one process:
 
 ### Docker Compose
 
-```yaml
-services:
-  karaoke-app:
-    image: mrorbitman/karaoke-for-jellyfin:latest
-    ports:
-      - 3967:3000
-    environment:
-      - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
-    volumes:
-      - karaoke-data:/app/data
-    restart: always
-volumes:
-  karaoke-data:
+[`docker-compose.yml`](docker-compose.yml) builds the image and keeps the party in a
+named volume:
+
+```bash
+docker compose up -d --build   # http://localhost:3967, /tv and /admin
 ```
+
+The database lives in `/data` inside the container. Use a named volume, as the compose
+file does. A host folder mounted there must be writable by uid 1001, or the server
+can't open its database. Run one container per volume. See [DOCKER.md](DOCKER.md).
 
 ### Local development
 
@@ -67,14 +63,14 @@ npm run dev          # http://localhost:3000, /tv and /admin
 
 All optional; see [`.env.example`](.env.example).
 
-| Variable                    | What it does                                                                                                                      | Default           |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `PORT`                      | Port to listen on                                                                                                                 | `3000`            |
-| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                             | `data/karaoke.db` |
-| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin -- <pin>` prints the hash). Unset: the first host to open `/admin` picks it | _unset_           |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                                                                                                 | `3`               |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                           | `15000`           |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                               | `15000`           |
+| Variable                    | What it does                                                                                                                             | Default           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `PORT`                      | Port to listen on                                                                                                                        | `3000`            |
+| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                    | `data/karaoke.db` |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it | _unset_           |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                                                                                                        | `3`               |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                                  | `15000`           |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                                      | `15000`           |
 
 ## Caching
 

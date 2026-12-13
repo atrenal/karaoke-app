@@ -2,7 +2,7 @@
 // SQLite) is exchanged for a host token that expires after 12 h. Changing the PIN
 // revokes every host token.
 import { ERROR_CODES, PARTY_RULES, fail, ok, type Ack } from "@karaoke/shared";
-import type { Db } from "../store/db.ts";
+import { transaction, type Db } from "../store/db.ts";
 import { META_KEYS } from "../room/types.ts";
 import {
   hashPin,
@@ -99,14 +99,18 @@ export class HostAuth {
       const error = this.checkPin(currentPin, client, now);
       if (error) return error;
     }
-    this.db
-      .prepare(
-        `INSERT INTO meta (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      )
-      .run(META_KEYS.pinHash, hashPin(pin));
-    this.db.exec("DELETE FROM host_tokens");
-    return ok(this.issue(now));
+    const hash = hashPin(pin);
+    // New hash, revoked tokens and the new token land together or not at all.
+    return transaction(this.db, () => {
+      this.db
+        .prepare(
+          `INSERT INTO meta (key, value) VALUES (?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+        )
+        .run(META_KEYS.pinHash, hash);
+      this.db.exec("DELETE FROM host_tokens");
+      return ok(this.issue(now));
+    });
   }
 
   private issue(now: number): HostGrant {
