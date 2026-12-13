@@ -11,7 +11,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 PORT="${KARAOKE_PORT:-3967}"
-SERVICE=karaoke-app
+SERVICE=karaoke-party
 export KARAOKE_PORT="$PORT"
 
 say() { printf '\n\033[1;35m==>\033[0m %s\n' "$*"; }
@@ -72,11 +72,11 @@ command -v docker >/dev/null 2>&1 || install_docker
 pick_docker
 
 say "Building and starting the party server on port $PORT…"
-"${DOCKER[@]}" compose up -d --build
+"${DOCKER[@]}" compose up -d --build --remove-orphans
 wait_healthy
 
 say "Running the self-test (a throwaway copy; your party isn't touched)…"
-"${DOCKER[@]}" run --rm karaoke-party:local node scripts/self-test.mjs ||
+"${DOCKER[@]}" run --rm karaoke-party node scripts/self-test.mjs ||
   die "The self-test failed. Its output is above."
 
 IP="$(lan_address)"

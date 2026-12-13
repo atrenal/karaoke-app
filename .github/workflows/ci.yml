@@ -72,11 +72,11 @@ jobs:
           cache: "npm"
 
       - name: Build image
-        run: docker build -t karaoke:ci .
+        run: docker build -t karaoke-party:ci .
 
       - name: Boot image
         run: |
-          docker run -d --name karaoke -p 3000:3000 karaoke:ci
+          docker run -d --name karaoke -p 3000:3000 karaoke-party:ci
           for i in $(seq 1 60); do curl -sf localhost:3000/healthz > /dev/null && break; sleep 1; done
           curl -sf localhost:3000/healthz
 
@@ -89,14 +89,14 @@ jobs:
       # What scripts/install-ubuntu.sh runs after an install: a throwaway server
       # inside the image, on its own database, with the demo song's audio checked.
       - name: Self-test inside the image
-        run: docker run --rm karaoke:ci node scripts/self-test.mjs
+        run: docker run --rm karaoke-party:ci node scripts/self-test.mjs
 
       # A second container on a named volume: it must report healthy, keep the
       # room across `docker restart`, and stop promptly and cleanly.
       - name: Party persists across a restart
         run: |
           docker volume create party-data
-          docker run -d --name party -p 3001:3000 -v party-data:/data karaoke:ci
+          docker run -d --name party -p 3001:3000 -v party-data:/data karaoke-party:ci
           wait_up() {
             for i in $(seq 1 60); do curl -sf localhost:3001/healthz > /dev/null && return 0; sleep 1; done
             return 1

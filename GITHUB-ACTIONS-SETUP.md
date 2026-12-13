@@ -6,7 +6,7 @@ This document explains how to set up the GitHub Actions workflow to automaticall
 
 1. **Docker Hub Account**: You need a Docker Hub account
 2. **GitHub Repository**: Your code should be in a GitHub repository
-3. **Docker Hub Repository**: Create a repository named `karaoke-for-jellyfin` on Docker Hub
+3. **Docker Hub Repository**: Create a repository named `karaoke-party` on Docker Hub
 
 ## Step 1: Create Docker Hub Access Token
 
@@ -29,7 +29,7 @@ This document explains how to set up the GitHub Actions workflow to automaticall
 
 | Secret Name          | Value               | Description                  |
 | -------------------- | ------------------- | ---------------------------- |
-| `DOCKERHUB_USERNAME` | `mrorbitman`        | Your Docker Hub username     |
+| `DOCKERHUB_USERNAME` | your username       | Your Docker Hub username     |
 | `DOCKERHUB_TOKEN`    | `your_access_token` | The access token from Step 1 |
 
 ### Adding Each Secret
@@ -94,7 +94,7 @@ git push origin v1.0.0
 ## Step 6: Verify Docker Hub
 
 1. Go to [Docker Hub](https://hub.docker.com/)
-2. Navigate to your repository: `mrorbitman/karaoke-for-jellyfin`
+2. Navigate to your repository: `<your-dockerhub-username>/karaoke-party`
 3. Verify the image was pushed successfully
 4. Check that the README was updated automatically
 
@@ -157,12 +157,12 @@ If you need to build and push manually:
 # Build for multiple architectures
 docker buildx create --use
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t mrorbitman/karaoke-for-jellyfin:latest \
+  -t <your-dockerhub-username>/karaoke-party:latest \
   --push .
 
 # Build for single architecture
-docker build -t mrorbitman/karaoke-for-jellyfin:latest .
-docker push mrorbitman/karaoke-for-jellyfin:latest
+docker build -t <your-dockerhub-username>/karaoke-party:latest .
+docker push <your-dockerhub-username>/karaoke-party:latest
 ```
 
 ## Next Steps

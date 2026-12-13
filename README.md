@@ -61,7 +61,7 @@ Run it again to update; the party stays on its volume. `KARAOKE_PORT=8080
 To check an install at any time without touching the party:
 
 ```bash
-docker run --rm karaoke-party:local node scripts/self-test.mjs
+docker run --rm karaoke-party node scripts/self-test.mjs
 ```
 
 ### Docker Compose

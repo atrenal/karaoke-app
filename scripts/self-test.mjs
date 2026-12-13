@@ -3,7 +3,7 @@
 // catalog, the demo song's audio, a phone queueing a song, host pause and skip),
 // then shuts it down. The real party and its database are never touched.
 //
-//   docker run --rm karaoke-party:local node scripts/self-test.mjs   (the image)
+//   docker run --rm karaoke-party node scripts/self-test.mjs   (the image)
 //   node scripts/self-test.mjs                                        (a checkout, after npm run build)
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";

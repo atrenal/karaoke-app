@@ -1,7 +1,8 @@
 services:
-  karaoke-app:
+  karaoke-party:
     build: .
-    image: karaoke-party:local
+    image: karaoke-party:latest
+    container_name: karaoke-party
     ports:
       # Host port: KARAOKE_PORT in .env or the shell (scripts/install-ubuntu.sh sets it).
       - ${KARAOKE_PORT:-3967}:3000
