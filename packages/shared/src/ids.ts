@@ -3,7 +3,12 @@ import { PARTY_RULES } from "./config.ts";
 
 /** Room codes skip I and O so they can't be confused with 1 and 0. */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-export const RoomCodeSchema = z.string().regex(/^[A-HJ-NP-Z]{4}$/);
+/** Typed codes are trimmed and upper-cased before matching, so "kraz " is accepted. */
+export const RoomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-HJ-NP-Z]{4}$/);
 
 /** Secret, issued by the server, kept in the phone's localStorage. Never broadcast. */
 export const GuestTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,64}$/);

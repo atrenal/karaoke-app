@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "engines": {
-    "node": ">=24"
+    "node": ">=24 <25"
   },
   "workspaces": [
     "packages/*"
@@ -45,6 +45,7 @@
     "@headlessui/react": "^2.2.4",
     "@heroicons/react": "^2.2.0",
     "@jellyfin/sdk": "^0.11.0",
+    "@karaoke/shared": "*",
     "@types/qrcode": "^1.5.5",
     "next": "16.1.0",
     "node-fetch": "^2.7.0",

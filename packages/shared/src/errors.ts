@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Every code a server reply can carry. Const object, not an enum: Node strips only erasable syntax. */
 export const ERROR_CODES = {
   INVALID_PAYLOAD: "INVALID_PAYLOAD",
+  CONTRACT_MISMATCH: "CONTRACT_MISMATCH",
   BAD_ROOM_CODE: "BAD_ROOM_CODE",
   NOT_JOINED: "NOT_JOINED",
   INVALID_NAME: "INVALID_NAME",

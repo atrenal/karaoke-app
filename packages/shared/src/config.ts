@@ -57,6 +57,14 @@ export const PARTY_RULES = {
   timeSyncIntervalMs: 30_000,
   pinMinLength: 4,
   pinMaxLength: 8,
+  /** Wrong PINs: sliding window per client address and across all clients. */
+  pinFailureWindowMs: 60_000,
+  pinFailuresPerClient: 5,
+  pinFailuresTotal: 20,
+  /** A song ended within this many seconds of its duration counts as complete. */
+  completionToleranceSec: 5,
+  historyPageDefault: 50,
+  historyPageMax: 200,
 } as const;
 
 /** Default phase lengths. Env NEXT_SONG_DURATION / RATING_ANIMATION_DURATION override. */
@@ -68,8 +76,14 @@ export const PHASE_DURATIONS_MS = {
 export const CHEER_RULES = {
   /** Phones batch taps and flush this often. */
   batchIntervalMs: 300,
-  /** Batches claiming more taps than this are dropped silently (anti-cheat, not anti-fun). */
+  /** A batch whose taps add up to more than this (all emoji together) is dropped. */
   maxTapsPerBatch: 50,
+  /**
+   * Server-side rate limit per guest: a token bucket holding up to this many batches,
+   * refilled one batch per batchRefillMs. Batches with no token are dropped silently.
+   */
+  batchBucketSize: 3,
+  batchRefillMs: 250,
   maxBurstsPerSec: 8,
   tvHeartPoolSize: 50,
   meterFillPerTap: 0.08,

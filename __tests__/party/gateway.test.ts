@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AckErrorSchema,
   AddSongResultSchema,
+  CONTRACT_VERSION,
   HostUnlockResultSchema,
   JoinResultSchema,
   RoomSnapshotSchema,
@@ -33,7 +34,14 @@ afterEach(async () => {
 async function tv(): Promise<Client> {
   const c = await h.client();
   expect(
-    JoinResultSchema.parse((await c.call("join", { screen: "tv" })).data)
+    JoinResultSchema.parse(
+      (
+        await c.call("join", {
+          contractVersion: CONTRACT_VERSION,
+          screen: "tv",
+        })
+      ).data
+    )
   ).toMatchObject({ guestId: null });
   await c.waitFor(() => true);
   return c;
@@ -42,7 +50,12 @@ async function tv(): Promise<Client> {
 async function phone(name: string, roomCode = h.party.room.state.roomCode) {
   const c = await h.client();
   const reply = okOf(JoinResultSchema).parse(
-    await c.call("join", { roomCode, screen: "phone", name })
+    await c.call("join", {
+      contractVersion: CONTRACT_VERSION,
+      roomCode,
+      screen: "phone",
+      name,
+    })
   );
   if (!reply.ok) throw new Error(reply.message);
   return { c, guestId: reply.data.guestId!, token: reply.data.guestToken! };
@@ -58,13 +71,33 @@ describe("joining", () => {
   it("needs the right room code from phones", async () => {
     const c = await h.client();
     expect(
-      AckErrorSchema.parse(await c.call("join", { screen: "phone", name: "A" }))
-        .code
+      AckErrorSchema.parse(
+        await c.call("join", {
+          contractVersion: CONTRACT_VERSION,
+          screen: "phone",
+          name: "A",
+        })
+      ).code
     ).toBe("INVALID_PAYLOAD");
     const wrong = h.party.room.state.roomCode === "ZZZZ" ? "YYYY" : "ZZZZ";
     expect(
-      await c.call("join", { roomCode: wrong, screen: "phone", name: "A" })
+      await c.call("join", {
+        contractVersion: CONTRACT_VERSION,
+        roomCode: wrong,
+        screen: "phone",
+        name: "A",
+      })
     ).toMatchObject({ code: "BAD_ROOM_CODE" });
+  });
+
+  it("refuses a client built for another contract version", async () => {
+    const c = await h.client();
+    for (const contractVersion of [CONTRACT_VERSION + 1, undefined, "x"]) {
+      expect(
+        await c.call("join", { contractVersion, screen: "tv" })
+      ).toMatchObject({ ok: false, code: "CONTRACT_MISMATCH" });
+    }
+    expect(c.snapshots).toHaveLength(0);
   });
 
   it("registers a phone once and resumes it by token", async () => {
@@ -72,6 +105,7 @@ describe("joining", () => {
     const again = await h.client();
     const reply = okOf(JoinResultSchema).parse(
       await again.call("join", {
+        contractVersion: CONTRACT_VERSION,
         roomCode: h.party.room.state.roomCode,
         screen: "phone",
         guestToken: token,
@@ -208,7 +242,10 @@ describe("queueing over the wire", () => {
 describe("host rights", () => {
   it("gates host-only events and grants them via PIN", async () => {
     const admin = await h.client();
-    await admin.call("join", { screen: "admin" });
+    await admin.call("join", {
+      contractVersion: CONTRACT_VERSION,
+      screen: "admin",
+    });
     const { c: alice } = await phone("Alice");
     await alice.call("add-song", { actionId: actionId(), trackId: LONG.id });
     const b = await alice.call("add-song", {
@@ -255,6 +292,7 @@ describe("host rights", () => {
     // A second device signs in with the PIN, or rejoins with the token.
     const other = await h.client();
     const joined = await other.call("join", {
+      contractVersion: CONTRACT_VERSION,
       screen: "admin",
       hostToken: set.data.hostToken,
     });
@@ -310,7 +348,10 @@ describe("host rights", () => {
 
   it("refuses tv-claim from a host that isn't a TV", async () => {
     const admin = await h.client();
-    await admin.call("join", { screen: "admin" });
+    await admin.call("join", {
+      contractVersion: CONTRACT_VERSION,
+      screen: "admin",
+    });
     await admin.call("set-pin", { pin: "1234" });
     expect(
       await admin.call("tv-claim", { actionId: actionId() })
@@ -332,7 +373,7 @@ describe("presence", () => {
 
   it("rejoining on the same socket swaps identities cleanly", async () => {
     const { c, guestId } = await phone("Alice");
-    await c.call("join", { screen: "tv" });
+    await c.call("join", { contractVersion: CONTRACT_VERSION, screen: "tv" });
     const snap = await c.waitFor(s => s.you.screen === "tv");
     expect(snap.guests.find(g => g.id === guestId)?.online).toBe(false);
     expect(snap.you.tvRole).toBe("main");

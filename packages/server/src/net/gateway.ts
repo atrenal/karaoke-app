@@ -5,6 +5,7 @@
 import {
   CLIENT_EVENTS,
   CLIENT_EVENT_SCHEMAS,
+  CONTRACT_VERSION,
   ERROR_CODES,
   HOST_ONLY_EVENTS,
   SERVER_EVENTS,
@@ -28,6 +29,22 @@ const OPEN_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.join,
   CLIENT_EVENTS.timeSync,
 ];
+
+const CONTRACT_MISMATCH = fail(
+  ERROR_CODES.CONTRACT_MISMATCH,
+  "This page is out of date. Reload to update it"
+);
+
+/**
+ * Checked before the schema, so a client built for another contract version is told
+ * to reload instead of getting a validation error it can't act on.
+ */
+function contractMismatch(event: ClientEvent, raw: unknown): boolean {
+  if (event !== CLIENT_EVENTS.join) return false;
+  const version = (raw as { contractVersion?: unknown } | null)
+    ?.contractVersion;
+  return version !== CONTRACT_VERSION;
+}
 
 function validationMessage(
   event: string,
@@ -131,6 +148,7 @@ export class Gateway {
     ctx: ClientCtx,
     raw: unknown
   ): Ack<unknown> | null {
+    if (contractMismatch(event, raw)) return CONTRACT_MISMATCH;
     const parsed = CLIENT_EVENT_SCHEMAS[event].safeParse(raw ?? {});
     if (!parsed.success) {
       return fail(

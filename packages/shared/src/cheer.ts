@@ -1,18 +1,30 @@
 import { z } from "zod";
 import { CHEER_EMOJIS, CHEER_RULES } from "./config.ts";
-import { GuestIdSchema } from "./ids.ts";
+import { GuestIdSchema, QueueItemIdSchema } from "./ids.ts";
 
 export const CheerEmojiSchema = z.enum(CHEER_EMOJIS);
 
+/** Sum of all taps in a batch. */
+export function batchTotal(counts: Partial<Record<string, number>>): number {
+  return Object.values(counts).reduce<number>((n, c) => n + (c ?? 0), 0);
+}
+
 /**
- * Phone -> server, at most every batchIntervalMs. Fire-and-forget (no ack): cheering is
- * lossy by design. Batches over maxTapsPerBatch taps are dropped whole.
+ * Phone -> server every batchIntervalMs. Fire-and-forget (no ack): cheering is lossy
+ * by design. A batch whose taps add up to more than maxTapsPerBatch (all emoji
+ * together) fails validation and is dropped whole. The server also rate-limits
+ * batches per guest (CHEER_RULES.batchBucketSize / batchRefillMs).
  */
 export const CheerBatchSchema = z.object({
-  counts: z.partialRecord(
-    CheerEmojiSchema,
-    z.number().int().positive().max(CHEER_RULES.maxTapsPerBatch)
-  ),
+  counts: z
+    .partialRecord(
+      CheerEmojiSchema,
+      z.number().int().positive().max(CHEER_RULES.maxTapsPerBatch)
+    )
+    .refine(counts => batchTotal(counts) <= CHEER_RULES.maxTapsPerBatch, {
+      message: `At most ${CHEER_RULES.maxTapsPerBatch} taps per batch`,
+    })
+    .refine(counts => batchTotal(counts) > 0, { message: "Empty batch" }),
 });
 export type CheerBatch = z.infer<typeof CheerBatchSchema>;
 
@@ -29,6 +41,10 @@ export type CheerBurst = z.infer<typeof CheerBurstSchema>;
  * need a snapshot to animate.
  */
 export const CheerTickSchema = z.object({
+  /** Increases by one per tick within a server boot; clients drop out-of-order ticks. */
+  seq: z.number().int().nonnegative(),
+  /** The song the meter belongs to, or null outside the song phase. */
+  queueItemId: QueueItemIdSchema.nullable(),
   bursts: z.array(CheerBurstSchema),
   /** 0..1, decays with meterHalfLifeMs, reset per song. */
   meter: z.number().min(0).max(1),

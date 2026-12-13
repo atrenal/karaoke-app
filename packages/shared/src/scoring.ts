@@ -32,14 +32,16 @@ export const RatingSchema = z.object({
 });
 export type Rating = z.infer<typeof RatingSchema>;
 
+/** "failed": the main TV reported a playback error; the song is skipped unscored. */
 export const HISTORY_STATUSES = [
   "completed",
   "vote-skipped",
   "host-skipped",
+  "failed",
 ] as const;
 export type HistoryStatus = (typeof HISTORY_STATUSES)[number];
 
-/** GET /api/history. Host skips are recorded with no rating. */
+/** One row of GET /api/history. Host skips and failures are recorded with no rating. */
 export const HistoryEntrySchema = z.object({
   queueItemId: QueueItemIdSchema,
   track: TrackSchema,
@@ -53,13 +55,24 @@ export const HistoryEntrySchema = z.object({
 });
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
+/**
+ * GET /api/history?limit=&before= : newest first (endedAt descending, then
+ * queueItemId). limit defaults to 50, max 200. Pass nextBefore back as `before` for
+ * the next page; null means there are no more.
+ */
+export const HistoryPageSchema = z.object({
+  entries: z.array(HistoryEntrySchema),
+  nextBefore: z.number().int().nullable(),
+});
+export type HistoryPage = z.infer<typeof HistoryPageSchema>;
+
 /** GET /api/leaderboard, best score first. */
 export const LeaderboardEntrySchema = z.object({
   guestId: GuestIdSchema,
   name: z.string(),
   avatarEmoji: AvatarSchema,
   color: ColorSchema,
-  bestScore: z.number().int(),
+  bestScore: z.number().int().min(0).max(100),
   bestGrade: GradeSchema,
   bestSongTitle: z.string(),
   songsSung: z.number().int().nonnegative(),
