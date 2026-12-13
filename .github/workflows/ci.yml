@@ -30,6 +30,12 @@ jobs:
       - name: Format check
         run: npm run format:check
 
+      - name: Typecheck shared contract
+        run: npm run typecheck:shared
+
+      - name: Shared contract under plain Node
+        run: npm run test:shared-node
+
       - name: Unit tests with coverage
         run: npx vitest run --coverage
 

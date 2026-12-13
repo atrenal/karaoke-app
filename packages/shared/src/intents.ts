@@ -1,0 +1,149 @@
+import { z } from "zod";
+import {
+  ActionIdSchema,
+  GuestIdSchema,
+  GuestTokenSchema,
+  HostTokenSchema,
+  PinSchema,
+  QueueItemIdSchema,
+  RoomCodeSchema,
+} from "./ids.ts";
+import { AvatarSchema, GuestNameSchema } from "./guest.ts";
+import { TrackIdSchema } from "./track.ts";
+import { SCREENS } from "./snapshot.ts";
+
+// Client -> server payloads. Every one is acked ({ok,data} | {ok:false,code,message})
+// except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
+
+export const JoinSchema = z.object({
+  roomCode: RoomCodeSchema,
+  screen: z.enum(SCREENS),
+  /** Phones: present to resume, absent to register (then name is required). */
+  guestToken: GuestTokenSchema.optional(),
+  name: GuestNameSchema.optional(),
+  avatarEmoji: AvatarSchema.optional(),
+  hostToken: HostTokenSchema.optional(),
+});
+export const JoinResultSchema = z.object({
+  guestId: GuestIdSchema.nullable(),
+  /** Returned only when a new guest is registered. */
+  guestToken: GuestTokenSchema.nullable(),
+  isHost: z.boolean(),
+});
+
+export const UpdateProfileSchema = z.object({
+  actionId: ActionIdSchema,
+  name: GuestNameSchema.optional(),
+  avatarEmoji: AvatarSchema.optional(),
+});
+
+/** Ack data is { serverNow }; the client samples RTT around it. */
+export const TimeSyncSchema = z.object({ clientSentAt: z.number() });
+export const TimeSyncResultSchema = z.object({
+  clientSentAt: z.number(),
+  serverNow: z.number().int(),
+});
+
+/** Ask for a fresh snapshot (after reconnect). Ack data is the snapshot. */
+export const ResyncSchema = z.object({});
+
+export const AddSongSchema = z.object({
+  actionId: ActionIdSchema,
+  trackId: TrackIdSchema,
+});
+export const AddSongResultSchema = z.object({
+  queueItemId: QueueItemIdSchema,
+  /** 1-based among pending songs, after fair-rotation placement. */
+  position: z.number().int().positive(),
+  etaAt: z.number().int(),
+});
+
+export const RemoveSongSchema = z.object({
+  actionId: ActionIdSchema,
+  queueItemId: QueueItemIdSchema,
+});
+
+/** Host only. beforeId null moves the item to the end. */
+export const MoveSongSchema = z.object({
+  actionId: ActionIdSchema,
+  queueItemId: QueueItemIdSchema,
+  beforeId: QueueItemIdSchema.nullable(),
+});
+
+export const PlaybackSchema = z.discriminatedUnion("action", [
+  z.object({ actionId: ActionIdSchema, action: z.literal("play") }),
+  z.object({ actionId: ActionIdSchema, action: z.literal("pause") }),
+  z.object({ actionId: ActionIdSchema, action: z.literal("restart") }),
+  z.object({ actionId: ActionIdSchema, action: z.literal("stop") }),
+  z.object({
+    actionId: ActionIdSchema,
+    action: z.literal("seek"),
+    positionSec: z.number().nonnegative(),
+  }),
+  z.object({
+    actionId: ActionIdSchema,
+    action: z.literal("volume"),
+    volume: z.number().min(0).max(1),
+  }),
+  z.object({
+    actionId: ActionIdSchema,
+    action: z.literal("mute"),
+    muted: z.boolean(),
+  }),
+]);
+
+/** Host only: ends the current song immediately, unscored. */
+export const SkipSchema = z.object({ actionId: ActionIdSchema });
+
+export const VoteSkipSchema = z.object({
+  actionId: ActionIdSchema,
+  queueItemId: QueueItemIdSchema,
+});
+
+/** Main TV only. Progress about every 5 s; ended and error once per item. */
+export const PlaybackReportSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("progress"),
+    queueItemId: QueueItemIdSchema,
+    positionSec: z.number().nonnegative(),
+  }),
+  z.object({ kind: z.literal("ended"), queueItemId: QueueItemIdSchema }),
+  z.object({
+    kind: z.literal("error"),
+    queueItemId: QueueItemIdSchema,
+    message: z.string().max(500),
+  }),
+]);
+
+export const HostUnlockSchema = z.object({ pin: PinSchema });
+export const HostUnlockResultSchema = z.object({
+  hostToken: HostTokenSchema,
+  expiresAt: z.number().int(),
+});
+
+/** First set needs no auth; changing needs the current PIN and revokes all host tokens. */
+export const SetPinSchema = z.object({
+  pin: PinSchema,
+  currentPin: PinSchema.optional(),
+});
+
+/** A mirror TV asks to become main. Requires the host token from join. */
+export const TvClaimSchema = z.object({ actionId: ActionIdSchema });
+
+export type Join = z.infer<typeof JoinSchema>;
+export type JoinResult = z.infer<typeof JoinResultSchema>;
+export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
+export type TimeSync = z.infer<typeof TimeSyncSchema>;
+export type TimeSyncResult = z.infer<typeof TimeSyncResultSchema>;
+export type AddSong = z.infer<typeof AddSongSchema>;
+export type AddSongResult = z.infer<typeof AddSongResultSchema>;
+export type RemoveSong = z.infer<typeof RemoveSongSchema>;
+export type MoveSong = z.infer<typeof MoveSongSchema>;
+export type Playback = z.infer<typeof PlaybackSchema>;
+export type Skip = z.infer<typeof SkipSchema>;
+export type VoteSkip = z.infer<typeof VoteSkipSchema>;
+export type PlaybackReport = z.infer<typeof PlaybackReportSchema>;
+export type HostUnlock = z.infer<typeof HostUnlockSchema>;
+export type HostUnlockResult = z.infer<typeof HostUnlockResultSchema>;
+export type SetPin = z.infer<typeof SetPinSchema>;
+export type TvClaim = z.infer<typeof TvClaimSchema>;

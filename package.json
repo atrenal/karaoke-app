@@ -18,7 +18,7 @@
     "start": "NODE_ENV=production node server.js",
     "start:next": "next start",
     "lint": "lint-staged",
-    "lint:check": "eslint src/ --quiet",
+    "lint:check": "eslint src/ packages/shared/ --quiet",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -26,6 +26,8 @@
     "test:coverage": "vitest run --coverage",
     "test:crap": "node scripts/crap-check.js",
     "test:acceptance": "npx bddgen && npx playwright test",
+    "test:shared-node": "node --test packages/shared/smoke/node-runtime.test.ts",
+    "typecheck:shared": "tsc -p packages/shared/tsconfig.json",
     "prepare": "husky"
   },
   "lint-staged": {

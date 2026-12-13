@@ -1,0 +1,76 @@
+import {
+  AddSongSchema,
+  HostUnlockSchema,
+  JoinSchema,
+  MoveSongSchema,
+  PlaybackReportSchema,
+  PlaybackSchema,
+  RemoveSongSchema,
+  ResyncSchema,
+  SetPinSchema,
+  SkipSchema,
+  TimeSyncSchema,
+  TvClaimSchema,
+  UpdateProfileSchema,
+  VoteSkipSchema,
+} from "./intents.ts";
+import { CheerBatchSchema } from "./cheer.ts";
+
+/** Socket.IO event names, client -> server. Kebab-case. */
+export const CLIENT_EVENTS = {
+  join: "join",
+  updateProfile: "update-profile",
+  timeSync: "time-sync",
+  resync: "resync",
+  addSong: "add-song",
+  removeSong: "remove-song",
+  moveSong: "move-song",
+  playback: "playback",
+  skip: "skip",
+  voteSkip: "vote-skip",
+  cheer: "cheer",
+  playbackReport: "playback-report",
+  hostUnlock: "host-unlock",
+  setPin: "set-pin",
+  tvClaim: "tv-claim",
+} as const;
+export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
+
+/** Server -> client. */
+export const SERVER_EVENTS = {
+  snapshot: "room-snapshot",
+  cheerTick: "cheer-tick",
+  /** Unacked failures (e.g. a dropped cheer batch is silent; this is for the rest). */
+  error: "error",
+} as const;
+export type ServerEvent = (typeof SERVER_EVENTS)[keyof typeof SERVER_EVENTS];
+
+/** Payload schema for each client event: the server validates every one with these. */
+export const CLIENT_EVENT_SCHEMAS = {
+  [CLIENT_EVENTS.join]: JoinSchema,
+  [CLIENT_EVENTS.updateProfile]: UpdateProfileSchema,
+  [CLIENT_EVENTS.timeSync]: TimeSyncSchema,
+  [CLIENT_EVENTS.resync]: ResyncSchema,
+  [CLIENT_EVENTS.addSong]: AddSongSchema,
+  [CLIENT_EVENTS.removeSong]: RemoveSongSchema,
+  [CLIENT_EVENTS.moveSong]: MoveSongSchema,
+  [CLIENT_EVENTS.playback]: PlaybackSchema,
+  [CLIENT_EVENTS.skip]: SkipSchema,
+  [CLIENT_EVENTS.voteSkip]: VoteSkipSchema,
+  [CLIENT_EVENTS.cheer]: CheerBatchSchema,
+  [CLIENT_EVENTS.playbackReport]: PlaybackReportSchema,
+  [CLIENT_EVENTS.hostUnlock]: HostUnlockSchema,
+  [CLIENT_EVENTS.setPin]: SetPinSchema,
+  [CLIENT_EVENTS.tvClaim]: TvClaimSchema,
+} as const;
+
+/** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
+export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
+  CLIENT_EVENTS.moveSong,
+  CLIENT_EVENTS.playback,
+  CLIENT_EVENTS.skip,
+  CLIENT_EVENTS.tvClaim,
+];
+
+/** Events with no ack callback. */
+export const UNACKED_EVENTS: readonly ClientEvent[] = [CLIENT_EVENTS.cheer];
