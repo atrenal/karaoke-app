@@ -8,8 +8,6 @@ import {
   RoomSnapshotSchema,
   SERVER_EVENTS,
   estimateClockOffset,
-  fail,
-  newActionId,
   type Ack,
   type ClientEvent,
   type JoinResult,
@@ -17,6 +15,8 @@ import {
   type Screen,
   type TimeSample,
 } from "@karaoke/shared";
+import { PendingIntents } from "./pending-intents";
+import { NO_ANSWER, SETUP_FAILURES, isAck } from "./replies";
 import type { PartyStore } from "./storage";
 import type { PartyEnv, PartySocket, PartyState } from "./types";
 
@@ -26,21 +26,10 @@ export const ACK_TIMEOUT_MS = 8_000;
 export const SYNC_EVERY_MS = 30_000;
 const SAMPLES_KEPT = 12;
 const FIRST_SAMPLES = 4;
+const RESYNC_TRIES = 3;
+export const OUT_OF_SYNC = "Lost track of the party. Trying to catch up";
 
 type Profile = { name: string; avatarEmoji?: string };
-
-const NO_ANSWER = fail(
-  ERROR_CODES.INTERNAL,
-  "The party server didn't answer. Check your connection and try again"
-);
-
-/** Join failures that send a phone back to the join form, and what to forget. */
-const SETUP_FAILURES: Partial<Record<string, "roomCode" | "guestToken">> = {
-  [ERROR_CODES.BAD_ROOM_CODE]: "roomCode",
-  [ERROR_CODES.UNKNOWN_GUEST]: "guestToken",
-  [ERROR_CODES.INVALID_NAME]: undefined,
-  [ERROR_CODES.INVALID_PAYLOAD]: undefined,
-};
 
 export class PartyConnection {
   private readonly socket: PartySocket;
@@ -53,6 +42,11 @@ export class PartyConnection {
   private stopSync: (() => void) | null = null;
   private profile: Profile | null = null;
   private sentHostToken = false;
+  /** Bumped by every join and disconnect; an older join stops at its next await. */
+  private joinGeneration = 0;
+  /** A baseline snapshot is owed: the last resync failed or a snapshot didn't parse. */
+  private needsResync = false;
+  private readonly intents: PendingIntents;
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -65,6 +59,7 @@ export class PartyConnection {
     this.screen = screen;
     this.store = store;
     this.env = env;
+    this.intents = new PendingIntents(env.now);
     this.state = {
       status: "connecting",
       connected: false,
@@ -130,9 +125,15 @@ export class PartyConnection {
     });
   }
 
-  /** A mutating intent: adds a fresh actionId so a retry can't apply twice. */
-  act<T>(event: ClientEvent, payload: object = {}): Promise<Ack<T>> {
-    return this.call<T>(event, { ...payload, actionId: newActionId() });
+  /**
+   * A mutating intent, with an actionId. Until the server gives a final answer, the
+   * same intent keeps the same actionId, so a retry after a lost ack can't apply twice.
+   */
+  async act<T>(event: ClientEvent, payload: object = {}): Promise<Ack<T>> {
+    const { key, actionId } = this.intents.idFor(event, payload);
+    const reply = await this.call<T>(event, { ...payload, actionId });
+    this.intents.settle(key, reply);
+    return reply;
   }
 
   /** Phone join form: remembers the room code and joins as a new guest. */
@@ -155,6 +156,7 @@ export class PartyConnection {
   }
 
   private onDisconnect(): void {
+    this.joinGeneration++;
     this.stopSync?.();
     this.stopSync = null;
     this.update({ connected: false, status: "connecting" });
@@ -173,7 +175,13 @@ export class PartyConnection {
       : { ...base, roomCode, hostToken, ...this.profile };
   }
 
+  /**
+   * Connect, the join form and becoming host can each start a join. Only the latest
+   * one may change state: an older one whose reply lands late stops there.
+   */
   private async join(): Promise<void> {
+    const generation = ++this.joinGeneration;
+    const current = () => generation === this.joinGeneration;
     const payload = this.joinPayload();
     if (!payload) {
       this.update({ status: "needs-setup" });
@@ -181,12 +189,13 @@ export class PartyConnection {
     }
     this.update({ status: "joining" });
     const reply = await this.call<JoinResult>(CLIENT_EVENTS.join, payload);
+    if (!current()) return;
     if (!reply.ok) return this.onJoinFailed(reply.code, reply.message);
     if (reply.data.guestToken) this.store.guestToken.set(reply.data.guestToken);
     this.profile = null;
     this.update({ status: "joined", setupError: null });
-    await this.resync();
-    this.startSync();
+    await this.resync(current);
+    if (current()) this.startSync();
   }
 
   private async onJoinFailed(code: string, message: string): Promise<void> {
@@ -211,24 +220,45 @@ export class PartyConnection {
     this.env.reload();
   }
 
-  /** Takes the snapshot in the ack as the new baseline, whatever its version. */
-  async resync(): Promise<void> {
-    const reply = await this.call<RoomSnapshot>(CLIENT_EVENTS.resync);
-    if (reply.ok) this.onSnapshot(reply.data, true);
+  /**
+   * Takes the snapshot in the ack as the new baseline, whatever its version. Tries a
+   * few times; if none lands, shows a notice and the next clock sync tries again.
+   */
+  async resync(current: () => boolean = () => true): Promise<void> {
+    for (let i = 0; i < RESYNC_TRIES; i++) {
+      const reply = await this.call<RoomSnapshot>(CLIENT_EVENTS.resync);
+      if (!current()) return;
+      if (reply.ok && this.onSnapshot(reply.data, true)) {
+        if (this.state.notice === OUT_OF_SYNC) this.update({ notice: null });
+        this.needsResync = false;
+        return;
+      }
+    }
+    this.needsResync = true;
+    this.update({ notice: OUT_OF_SYNC });
   }
 
-  private onSnapshot(raw: unknown, baseline: boolean): void {
+  /** Applies a snapshot; false if it doesn't parse. A bad push asks for a baseline. */
+  private onSnapshot(raw: unknown, baseline: boolean): boolean {
     const parsed = RoomSnapshotSchema.safeParse(raw);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      console.warn("[party] snapshot refused", parsed.error.issues.slice(0, 3));
+      if (!baseline && !this.needsResync) {
+        this.needsResync = true;
+        void this.resync();
+      }
+      return false;
+    }
     const next = parsed.data;
     const current = this.state.snapshot;
-    if (!baseline && current && next.version <= current.version) return;
+    if (!baseline && current && next.version <= current.version) return true;
     if (this.sentHostToken && !next.you.isHost) {
       this.store.hostToken.clear();
       this.sentHostToken = false;
     }
     if (this.screen === "phone") this.store.roomCode.set(next.roomCode);
     this.update({ snapshot: next });
+    return true;
   }
 
   private onServerError(raw: unknown): void {
@@ -241,6 +271,7 @@ export class PartyConnection {
     void this.sampleClock(FIRST_SAMPLES);
     this.stopSync = this.env.every(SYNC_EVERY_MS, () => {
       void this.sampleClock(1);
+      if (this.needsResync) void this.resync();
     });
   }
 
@@ -261,12 +292,4 @@ export class PartyConnection {
       this.update({ offsetMs: estimateClockOffset(this.samples) });
     }
   }
-}
-
-function isAck(reply: unknown): boolean {
-  return (
-    typeof reply === "object" &&
-    reply !== null &&
-    typeof (reply as { ok?: unknown }).ok === "boolean"
-  );
 }

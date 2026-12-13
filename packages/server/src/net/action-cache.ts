@@ -7,20 +7,12 @@
 import {
   ERROR_CODES,
   PARTY_RULES,
+  canonicalJson,
   fail,
+  isFinalReply,
   type Ack,
-  type ErrorCode,
 } from "@karaoke/shared";
 import type { Db } from "../store/db.ts";
-
-/** Failures a retry might not repeat: waiting, joining or unlocking can change them. */
-const NOT_REMEMBERED: ReadonlySet<ErrorCode> = new Set([
-  ERROR_CODES.RATE_LIMITED,
-  ERROR_CODES.INTERNAL,
-  ERROR_CODES.NOT_JOINED,
-  ERROR_CODES.NOT_HOST,
-  ERROR_CODES.CONTRACT_MISMATCH,
-]);
 
 export const ACTION_REUSED = fail(
   ERROR_CODES.INVALID_PAYLOAD,
@@ -29,21 +21,10 @@ export const ACTION_REUSED = fail(
 
 export type ActionKey = { identity: string; event: string; actionId: string };
 
-/** JSON with object keys sorted, so key order never makes two payloads differ. */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
-            a < b ? -1 : a > b ? 1 : 0
-          )
-        )
-      : v
-  );
-}
+export { canonicalJson };
 
 export function rememberable(reply: Ack<unknown>): boolean {
-  return reply.ok || !NOT_REMEMBERED.has(reply.code);
+  return isFinalReply(reply);
 }
 
 type Row = { payload: string; reply: string };

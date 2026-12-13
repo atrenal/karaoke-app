@@ -78,6 +78,10 @@ reply and is not applied twice.
 - **What is remembered:** successes, and failures that a retry would repeat.
   `RATE_LIMITED`, `INTERNAL`, `NOT_JOINED`, `NOT_HOST` and `CONTRACT_MISMATCH` are never
   remembered, so a retry after waiting, joining or unlocking is evaluated afresh.
+- **Clients:** a client keeps the same `actionId` for an intent (same event and payload)
+  until it gets a final reply: a success or a remembered failure. A retry after no
+  answer, or after one of the codes above, reuses it. After a final reply, doing the
+  same thing again is a new action with a new `actionId`.
 - **Lifetime:** 10 minutes, and at most 100 per identity (oldest dropped first). Kept in
   SQLite, so a retry after a server restart within the window still gets the original
   reply.
@@ -90,6 +94,17 @@ reply and is not applied twice.
   is what stops a page on another site from opening a socket and joining as the TV or
   admin screen. Clients that send no `Origin` (scripts, tests) are not browsers on
   someone else's page and are let in. No CORS headers are sent.
+- **What the Origin check doesn't stop:**
+  - DNS rebinding. A page on a hostile name that is re-pointed at the party's LAN
+    address sends matching `Origin` and `Host`, so it passes. Requiring the room code
+    on the TV and admin screens (`/tv?room=`, `/admin?room=`) closes the practical
+    risk and is planned for the hardening PR. Until then, a rebinding page can join
+    as the TV or admin screen. Host rights still need the PIN, unless none is set
+    yet (see "First-set race").
+  - `X-Forwarded-Host` is trusted as sent. That is safe when the port is reached
+    directly (`Origin` from a browser can't be forged) or through a reverse proxy
+    that sets or strips the header. Anything that can reach the port can send it, so
+    don't publish the port beyond a network you trust without such a proxy.
 - A client message over 64 KB closes its socket.
 
 ## Host rights
@@ -315,6 +330,15 @@ have no rating.
   `CatalogSearchResult` (`{ query, tracks }`); it is served from PR 2b. Phones send the
   chosen `trackId` to `add-song`. The server looks it up again and refuses unknown ids
   with `TRACK_NOT_FOUND`. Clients never send track metadata.
+- **Search is open and unmetered,** which is fine while every source is local (mock,
+  local files): a search costs only CPU. A source that spends a quota or calls a paid
+  API per search (YouTube, PR 5) must not be reachable from the open endpoint as is.
+  Before such a source is served, search must:
+  - require a joined guest or host (a guest token, host token or the socket);
+  - be rate limited per guest and per address, and cap `limit`;
+  - cache results per normalized query, so repeated searches don't spend quota;
+  - on quota exhaustion, fall back to local sources and say so in the result,
+    rather than failing every search.
 
 ## Versions
 

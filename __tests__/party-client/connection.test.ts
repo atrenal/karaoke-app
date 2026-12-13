@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { io as connect, type Socket } from "socket.io-client";
 import { CLIENT_EVENTS, ERROR_CODES, type Screen } from "@karaoke/shared";
 import {
+  OUT_OF_SYNC,
   PartyConnection,
   type PartyEnv,
   type PartySocket,
@@ -15,6 +16,7 @@ import {
   memoryStorage,
   type PartyStore,
 } from "@/party/storage";
+import { PendingIntents } from "@/party/pending-intents";
 import { hostSkip, sendPlayback, unlockHost } from "@/party/host";
 import { startHarness, type Harness } from "../party/socket-harness";
 import { snapshot } from "./fixtures";
@@ -226,8 +228,8 @@ class FakeSocket implements PartySocket {
         cb: (error: Error | null, reply: unknown) => void
       ) => {
         this.sent.push({ event, payload });
-        const reply = this.respond(event, payload);
-        queueMicrotask(() =>
+        // A responder may return a promise to hold its reply back.
+        void Promise.resolve(this.respond(event, payload)).then(reply =>
           reply === TIMEOUT
             ? cb(new Error("timeout"), undefined)
             : cb(null, reply)
@@ -330,6 +332,10 @@ describe("PartyConnection edges", () => {
     const { socket, connection } = fake(happy());
     await until(connection, s => s.snapshot?.version === 5);
     socket.fire("room-snapshot", { version: 99 });
+    // A snapshot that doesn't parse asks for a fresh baseline.
+    await vi.waitFor(() =>
+      expect(socket.sent.filter(m => m.event === "resync")).toHaveLength(2)
+    );
     socket.fire("room-snapshot", snapshot({ version: 4 }));
     expect(connection.getState().snapshot!.version).toBe(5);
     socket.fire("room-snapshot", snapshot({ version: 6 }));
@@ -351,6 +357,7 @@ describe("PartyConnection edges", () => {
     await until(failing.connection, s => s.status === "joined");
     await failing.connection.resync();
     expect(failing.connection.getState().snapshot).toBeNull();
+    expect(failing.connection.getState().notice).toBe(OUT_OF_SYNC);
     expect(connection.getState().snapshot).toBe(before);
   });
 
@@ -459,5 +466,129 @@ describe("PartyConnection edges", () => {
       setupError: "Pick a name",
     });
     expect(store.roomCode.get()).toBe("KRAZ");
+  });
+});
+
+// ---- Review fixes: retries keep their actionId, joins can't race ----
+
+function actionIds(socket: FakeSocket, event: string): unknown[] {
+  return socket.sent
+    .filter(m => m.event === event)
+    .map(m => (m.payload as { actionId: string }).actionId);
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => (resolve = r));
+  return { promise, resolve };
+}
+
+describe("PartyConnection retries and join races", () => {
+  it("reuses the actionId until the server gives a final answer", async () => {
+    const replies: unknown[] = [
+      TIMEOUT,
+      { ok: false, code: ERROR_CODES.RATE_LIMITED, message: "wait" },
+      ok({ queueItemId: "q1" }),
+      ok({ queueItemId: "q2" }),
+    ];
+    const { connection, socket } = fake((event, payload) =>
+      event === CLIENT_EVENTS.addSong
+        ? replies.shift()
+        : happy()(event, payload)
+    );
+    await until(connection, s => s.status === "joined");
+    const add = () =>
+      connection.act(CLIENT_EVENTS.addSong, { trackId: "mock:a" });
+    await add(); // no answer
+    await add(); // retryable failure
+    await add(); // final success
+    await add(); // the same song again, later: a new action
+    const ids = actionIds(socket, CLIENT_EVENTS.addSong);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).toBe(ids[0]);
+    expect(ids[3]).not.toBe(ids[0]);
+  });
+
+  it("gives a different intent its own actionId while one is pending", async () => {
+    const { connection, socket } = fake((event, payload) =>
+      event === CLIENT_EVENTS.addSong ? TIMEOUT : happy()(event, payload)
+    );
+    await until(connection, s => s.status === "joined");
+    await connection.act(CLIENT_EVENTS.addSong, { trackId: "mock:a" });
+    await connection.act(CLIENT_EVENTS.addSong, { trackId: "mock:b" });
+    const [a, b] = actionIds(socket, CLIENT_EVENTS.addSong);
+    expect(a).not.toBe(b);
+  });
+
+  it("lets a pending actionId lapse after the server's window", () => {
+    let now = 0;
+    const intents = new PendingIntents(() => now, 1_000);
+    const first = intents.idFor("skip", {});
+    expect(intents.idFor("skip", {}).actionId).toBe(first.actionId);
+    now = 1_000;
+    expect(intents.idFor("skip", {}).actionId).not.toBe(first.actionId);
+    intents.settle(first.key, ok(null) as never);
+    expect(intents.size).toBe(0);
+  });
+
+  it("drops a slow join's reply once a newer join has started", async () => {
+    const slow = deferred<unknown>();
+    let joins = 0;
+    let syncs = 0;
+    const env = testEnv({ every: () => (syncs++, () => {}) });
+    const { connection } = fake(
+      (event, payload) => {
+        if (event !== CLIENT_EVENTS.join) return happy()(event, payload);
+        return ++joins === 1 ? slow.promise : ok({ isHost: true });
+      },
+      "tv",
+      newStore(),
+      env
+    );
+    await connection.becomeHost("h".repeat(40));
+    await until(connection, s => s.status === "joined");
+    slow.resolve({ ok: false, code: ERROR_CODES.RATE_LIMITED, message: "x" });
+    await new Promise(r => setTimeout(r, 10));
+    expect(connection.getState()).toMatchObject({
+      status: "joined",
+      notice: null,
+    });
+    expect(syncs).toBe(1);
+  });
+
+  it("drops a join reply that lands after a disconnect", async () => {
+    const slow = deferred<unknown>();
+    const { connection, socket } = fake((event, payload) =>
+      event === CLIENT_EVENTS.join ? slow.promise : happy()(event, payload)
+    );
+    await until(connection, s => s.status === "joining");
+    socket.fire("disconnect");
+    slow.resolve(ok({ isHost: false }));
+    await new Promise(r => setTimeout(r, 10));
+    expect(connection.getState().status).toBe("connecting");
+    expect(socket.sent.some(m => m.event === CLIENT_EVENTS.resync)).toBe(false);
+  });
+
+  it("retries a failed resync on the next sync and clears the notice", async () => {
+    let tick: (() => void) | null = null;
+    let resyncs = 0;
+    const env = testEnv({
+      every: (_ms, fn) => ((tick = fn), () => (tick = null)),
+    });
+    const { connection } = fake(
+      (event, payload) =>
+        event === CLIENT_EVENTS.resync && ++resyncs <= 3
+          ? TIMEOUT
+          : happy()(event, payload),
+      "tv",
+      newStore(),
+      env
+    );
+    await until(connection, s => s.notice === OUT_OF_SYNC);
+    expect(resyncs).toBe(3);
+    expect(connection.getState().snapshot).toBeNull();
+    tick!();
+    const state = await until(connection, s => s.snapshot !== null);
+    expect(state.notice).toBeNull();
   });
 });

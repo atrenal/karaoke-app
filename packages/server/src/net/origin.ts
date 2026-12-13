@@ -3,6 +3,14 @@
 // the admin screen. A browser always sends Origin; it must name this host.
 // Clients without an Origin header (scripts, tests, the CLI smoke) aren't
 // browsers on someone else's page, so they are let through.
+//
+// Limits (see CONTRACT.md, "Connections"):
+// - DNS rebinding beats this check: a hostile name re-pointed at the party's LAN
+//   address makes Origin and Host match. Requiring the room code on every screen
+//   is the planned answer; until then a rebinding page can join as TV or admin.
+// - X-Forwarded-Host is trusted as sent. That is safe only when the port is
+//   reached directly or through a proxy that sets or strips the header; any client
+//   that can reach the port can send it.
 import type { IncomingMessage } from "node:http";
 
 function first(value: string | string[] | undefined): string | undefined {
