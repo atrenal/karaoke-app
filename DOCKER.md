@@ -5,6 +5,15 @@ serves the web app (phone `/`, TV `/tv`, host `/admin`), `/healthz`,
 `/api/catalog/search` and Socket.IO on port 3000. Songs come from the built-in mock
 catalog until a real source lands.
 
+## Quick start on Ubuntu
+
+```bash
+./scripts/install-ubuntu.sh      # installs Docker if needed, builds, starts, self-tests
+```
+
+It prints the phone link with the room code, a QR code to scan, and the TV and host
+links. Run it again to update. `KARAOKE_PORT` changes the host port (default 3967).
+
 ## Quick start
 
 ```bash
@@ -63,6 +72,17 @@ survives `docker restart`, `docker compose up --build` and image upgrades.
   room.
 - **Backups:** stop the container (or copy `karaoke.db`, `karaoke.db-wal` and
   `karaoke.db-shm` together), since SQLite runs in WAL mode.
+
+## Self-test
+
+The image carries a self-test. It boots a second, throwaway server inside a
+temporary container, on its own database and port, then checks the pages,
+`/healthz`, catalog search, the demo song's audio, a phone queueing a song, and host
+pause and skip. The real party is never touched.
+
+```bash
+docker run --rm karaoke-party:local node scripts/self-test.mjs
+```
 
 ## Health and shutdown
 

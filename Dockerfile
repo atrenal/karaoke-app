@@ -46,6 +46,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 # Workspaces: the shared contract and the party server (node_modules/@karaoke/* link here)
 COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 
+# The self-test (scripts/self-test.mjs) and the smoke test it runs, so an install can
+# check itself: `docker run --rm <image> node scripts/self-test.mjs`.
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/self-test.mjs /app/scripts/smoke-party.mjs ./scripts/
+
 # Production-only node_modules (next, socket.io, zod, qrcode; no dev deps)
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 

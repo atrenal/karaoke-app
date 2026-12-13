@@ -53,7 +53,7 @@ httpServer.on("error", error => {
 });
 httpServer.listen(config.port, () => {
   console.log(
-    `[party] listening on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
+    `[party] room ${party.room.state.roomCode} listening on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
   );
 });
 

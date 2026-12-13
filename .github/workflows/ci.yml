@@ -86,6 +86,11 @@ jobs:
       - name: Smoke the container
         run: node scripts/smoke-party.mjs
 
+      # What scripts/install-ubuntu.sh runs after an install: a throwaway server
+      # inside the image, on its own database, with the demo song's audio checked.
+      - name: Self-test inside the image
+        run: docker run --rm karaoke:ci node scripts/self-test.mjs
+
       # A second container on a named volume: it must report healthy, keep the
       # room across `docker restart`, and stop promptly and cleanly.
       - name: Party persists across a restart
