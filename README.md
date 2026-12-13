@@ -53,7 +53,7 @@ starts the server, waits until it's healthy, runs the self-test, then prints a Q
 code and the links:
 
 - **Phone:** scan the QR code, type your name, and tap **Try the demo song**.
-- **TV:** open the printed `/tv` link on the TV or a laptop. The demo song plays
+- **TV:** open the printed `/tv?room=CODE` link on the TV or a laptop. The demo song plays
   40 seconds of music with lyrics. If the TV asks, tap **Tap to turn on the music**.
 - **Host:** open the printed `/admin` link and choose the host PIN.
 

@@ -31,7 +31,7 @@ docker volume create karaoke-data
 docker run -d --name karaoke-party -p 3000:3000 -v karaoke-data:/data karaoke-party
 ```
 
-Open `/tv` on the TV and scan its QR code from a phone. The first person to open
+Open `/tv?room=CODE` (the installer prints it) on the TV and scan its QR code from a phone. The first person to open
 `/admin` chooses the host PIN, unless `ADMIN_PIN_HASH` is set.
 
 ## Settings

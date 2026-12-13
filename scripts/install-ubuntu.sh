@@ -82,12 +82,13 @@ say "Running the self-test (a throwaway copy; your party isn't touched)…"
 IP="$(lan_address)"
 CODE="$(room_code)"
 PHONE_URL="http://$IP:$PORT/${CODE:+?room=$CODE}"
+TV_URL="http://$IP:$PORT/tv${CODE:+?room=$CODE}"
 
 say "Ready! Scan this with your phone to join (same Wi-Fi):"
 print_qr "$PHONE_URL"
 cat <<EOF
   Phone:  $PHONE_URL
-  TV:     http://$IP:$PORT/tv      (open on the TV or a laptop, full screen)
+  TV:     $TV_URL   (open on the TV or a laptop, full screen)
   Host:   http://$IP:$PORT/admin   (pause, skip, volume; you pick the host PIN)
   Room:   ${CODE:-shown on the TV}
 
