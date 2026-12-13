@@ -50,15 +50,15 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The existing app on Node 24 with no Jellyfin: pages, /api/config, and a
-      # join → queue → auto-play → pause → skip socket flow.
-      - name: Legacy app smoke (no Jellyfin)
+      # The party server as `npm start` runs it: pages, health, catalog, and a
+      # join → queue → song → pause → skip flow over the socket contract.
+      - name: Party server smoke
         run: |
-          npm start > app.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
-          node scripts/smoke-legacy.mjs || { cat app.log; exit 1; }
+          KARAOKE_DB=$RUNNER_TEMP/smoke.db npm start > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/healthz > /dev/null && break; sleep 1; done
+          node scripts/smoke-party.mjs || { cat app.log; exit 1; }
 
-  # The production image: workspaces, standalone tracing and the prod-deps copy.
+  # The production image: workspaces, the Next build and the prod-deps copy.
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -77,14 +77,14 @@ jobs:
       - name: Boot image
         run: |
           docker run -d --name karaoke -p 3000:3000 karaoke:ci
-          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
-          curl -sf localhost:3000/api/config
+          for i in $(seq 1 60); do curl -sf localhost:3000/healthz > /dev/null && break; sleep 1; done
+          curl -sf localhost:3000/healthz
 
       # Only for socket.io-client, which the smoke script uses to talk to the container.
       - run: npm ci
 
       - name: Smoke the container
-        run: node scripts/smoke-legacy.mjs
+        run: node scripts/smoke-party.mjs
 
       - name: Container logs
         if: always()

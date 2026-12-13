@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
 import { CONTRACT_VERSION } from "@karaoke/shared";
-import { getServerConfig } from "@/lib/config";
 
+/** The contract version this server speaks, for the client's reload guard. */
 export async function GET() {
-  try {
-    const config = getServerConfig();
-    return NextResponse.json({ ...config, contractVersion: CONTRACT_VERSION });
-  } catch (error) {
-    console.error("Error getting server config:", error);
-    return NextResponse.json(
-      { error: "Failed to get configuration" },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json(
+    { contractVersion: CONTRACT_VERSION },
+    { headers: { "cache-control": "no-store" } }
+  );
 }

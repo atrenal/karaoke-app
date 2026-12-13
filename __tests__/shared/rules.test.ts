@@ -14,6 +14,7 @@ import {
   songEndsAt,
   votesNeeded,
   waitBeforeSec,
+  type ApplauseState,
 } from "@karaoke/shared";
 
 describe("clock", () => {
@@ -151,7 +152,7 @@ describe("applauseStep", () => {
   });
 
   it("needs a drop below the re-arm level before firing again", () => {
-    let s = { on: true, armed: true, highSince: 0 };
+    let s: ApplauseState = { on: true, armed: true, highSince: 0 };
     s = applauseStep(s, 0.5, 2000);
     expect(s).toEqual({ on: false, armed: false, highSince: null });
     s = applauseStep(s, 0.9, 3000);

@@ -1,4 +1,4 @@
-# Multi-stage build for Karaoke For Jellyfin
+# Multi-stage build for the karaoke party server (Next.js + Socket.IO in one process)
 FROM node:24-alpine AS base
 
 # Install ALL dependencies (needed for build)
@@ -19,13 +19,13 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/server/package.json ./packages/server/
 RUN npm ci --omit=dev --ignore-scripts
 
-# Build the application
+# Build the web app
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN npm run build && rm -rf .next/cache
 
 # Production image
 FROM base AS runner
@@ -37,33 +37,27 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
+# The party server boots Next programmatically, so it needs the full build output
+# and the config next.config.ts, not the standalone server.
+COPY --from=builder --chown=nextjs:nodejs /app/package.json /app/next.config.ts ./
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 
-RUN mkdir .next
-RUN chown nextjs:nodejs .next
-
-# Next.js standalone output (traced minimal deps)
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-
-# Custom server and the modules it requires
-COPY --from=builder --chown=nextjs:nodejs /app/server.js ./
-COPY --from=builder --chown=nextjs:nodejs /app/server ./server
-
-# Workspaces: the shared contract and the party server (node_modules/@karaoke/* symlink here)
+# Workspaces: the shared contract and the party server (node_modules/@karaoke/* link here)
 COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 
-# Production-only node_modules (socket.io, jellyfin sdk, etc. — no dev deps)
+# Production-only node_modules (next, socket.io, zod, qrcode; no dev deps)
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
-RUN mkdir -p /app/lyrics /app/media
-RUN chown nextjs:nodejs /app/lyrics /app/media
+# SQLite lives here; mount a volume to keep the party across restarts.
+RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
+ENV KARAOKE_DB=/app/data/karaoke.db
+VOLUME ["/app/data"]
 
 USER nextjs
 
 EXPOSE 3000
 
 ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
 
-CMD ["node", "server.js"]
+CMD ["node", "packages/server/src/main.ts"]
