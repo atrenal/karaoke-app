@@ -14,6 +14,7 @@ import {
   StoppedScreen,
   joinUrl,
 } from "./PhaseScreens";
+import { CrowdLayer } from "./CrowdLayer";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { TvHostPanel } from "./TvHostPanel";
@@ -117,6 +118,7 @@ export function TvApp() {
         </p>
       )}
       <Stage snapshot={snapshot} serverNow={serverNow} />
+      <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {hostOpen && (
         <TvHostPanel

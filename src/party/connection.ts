@@ -8,6 +8,7 @@ import {
   SERVER_EVENTS,
   estimateClockOffset,
   type Ack,
+  type CheerEmoji,
   type ClientEvent,
   type JoinResult,
   type RoomSnapshot,
@@ -15,9 +16,10 @@ import {
   type TimeSample,
 } from "@karaoke/shared";
 import { joinPayload, type Profile } from "./join-payload";
+import { CheerTicks } from "./cheer-ticks";
 import { takeTimeSample } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
-import { NO_ANSWER, SETUP_FAILURES, isAck } from "./replies";
+import { NO_ANSWER, forgetAfterJoinFailure, isAck } from "./replies";
 import type { PartyStore } from "./storage";
 import {
   INITIAL_PARTY_STATE,
@@ -53,6 +55,7 @@ export class PartyConnection {
   private needsResync = false;
   private staleSnapshot = true; // held snapshot is from an earlier connection
   private readonly intents: PendingIntents;
+  readonly ticks = new CheerTicks();
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -72,6 +75,7 @@ export class PartyConnection {
       ["disconnect", () => this.onDisconnect()],
       [SERVER_EVENTS.snapshot, (raw: unknown) => this.onSnapshot(raw, false)],
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
+      [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
     ];
   }
 
@@ -99,7 +103,7 @@ export class PartyConnection {
     for (const listener of this.listeners) listener(this.state);
   }
 
-  /** The room code this phone last joined or was linked to, for the join form. */
+  /** The room code last joined or linked to, for the join form. */
   storedRoomCode(): string | null {
     return this.store.roomCode.get();
   }
@@ -135,6 +139,11 @@ export class PartyConnection {
     return reply;
   }
 
+  cheer(counts: Partial<Record<CheerEmoji, number>>): void {
+    if (this.state.status !== "joined") return;
+    this.socket.emit(CLIENT_EVENTS.cheer, { counts });
+  }
+
   /** TV and admin setup: remembers the typed room code and joins with it. */
   enterRoomCode(roomCode: string): void {
     this.store.roomCode.set(roomCode);
@@ -163,6 +172,7 @@ export class PartyConnection {
 
   private onDisconnect(): void {
     this.joinGeneration++;
+    this.ticks.reset(); // a restarted server counts ticks from 1 again
     this.staleSnapshot = true;
     this.stopSync?.();
     this.stopSync = null;
@@ -201,17 +211,11 @@ export class PartyConnection {
 
   private async onJoinFailed(code: string, message: string): Promise<void> {
     if (code === ERROR_CODES.CONTRACT_MISMATCH) return this.onOutdated();
-    if (code in SETUP_FAILURES) {
-      const forget = SETUP_FAILURES[code];
-      if (forget) this.store[forget].clear();
-      // A TV or admin screen refused without a code: its host token has lapsed.
-      if (code === ERROR_CODES.BAD_ROOM_CODE && !this.sentRoomCode) {
-        this.store.hostToken.clear();
-      }
-      this.update({ status: "needs-setup", setupError: message });
-      return;
-    }
-    this.update({ status: "connecting", notice: message });
+    this.update(
+      forgetAfterJoinFailure(this.store, code, this.sentRoomCode)
+        ? { status: "needs-setup", setupError: message }
+        : { status: "connecting", notice: message }
+    );
   }
 
   /** Reloads once per server contract version; after that, asks for an update. */

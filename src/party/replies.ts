@@ -1,6 +1,7 @@
 // How PartyConnection reads replies: what counts as an ack, the stand-in for no
 // answer, and which join failures send a phone back to the join form.
 import { ERROR_CODES, fail } from "@karaoke/shared";
+import type { PartyStore } from "./storage";
 
 export const NO_ANSWER = fail(
   ERROR_CODES.INTERNAL,
@@ -14,6 +15,25 @@ const SETUP_FAILURES: Partial<Record<string, "roomCode" | "guestToken">> = {
   [ERROR_CODES.INVALID_NAME]: undefined,
   [ERROR_CODES.INVALID_PAYLOAD]: undefined,
 };
+
+/**
+ * After a join failure that sends a screen back to its setup form, forgets what
+ * the failure says is wrong. False for failures that don't need setup.
+ */
+export function forgetAfterJoinFailure(
+  store: PartyStore,
+  code: string,
+  sentRoomCode: boolean
+): boolean {
+  if (!(code in SETUP_FAILURES)) return false;
+  const forget = SETUP_FAILURES[code];
+  if (forget) store[forget].clear();
+  // A TV or admin screen refused without a code: its host token has lapsed.
+  if (code === ERROR_CODES.BAD_ROOM_CODE && !sentRoomCode) {
+    store.hostToken.clear();
+  }
+  return true;
+}
 
 export function isAck(reply: unknown): boolean {
   return (

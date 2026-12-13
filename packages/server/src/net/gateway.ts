@@ -125,6 +125,11 @@ export class Gateway {
       roomCodeFailures: new SlidingWindow(PARTY_RULES.roomCodeFailureWindowMs),
     };
     room.onChange(() => this.scheduleBroadcast());
+    room.onCheerTick(tick => {
+      for (const { socket, ctx } of this.contexts.values()) {
+        if (ctx.joined) socket.emit(SERVER_EVENTS.cheerTick, tick);
+      }
+    });
     io.on("connection", socket => this.bind(socket));
   }
 

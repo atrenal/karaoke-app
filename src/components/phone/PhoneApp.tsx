@@ -17,7 +17,9 @@ import type { PartyConnection, PartyState } from "@/party/connection";
 import { useParty, useServerNow } from "@/party/PartyProvider";
 import { formatEta } from "@/party/format";
 import { useTrackHistory } from "@/party/useTrackHistory";
+import { useCheering } from "@/party/useCheering";
 import { CatalogBrowser } from "./CatalogBrowser";
+import { CheerPad } from "./CheerPad";
 import { JoinForm } from "./JoinForm";
 import { MySongs } from "./MySongs";
 import { PhoneQueue } from "./PhoneQueue";
@@ -88,6 +90,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
     setDialog
   );
   const me = snapshot.guests.find(g => g.id === snapshot.you.guestId);
+  const cheer = useCheering(connection);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -96,6 +99,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         userName={me ? `${me.avatarEmoji} ${me.name}` : ""}
         error={state.notice}
       />
+      <CheerPad connection={connection} snapshot={snapshot} onCheer={cheer} />
       <NavigationTabs
         activeTab={tab}
         onTabChange={setTab}

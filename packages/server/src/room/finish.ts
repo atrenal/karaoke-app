@@ -33,7 +33,8 @@ function record(
   room: Room,
   item: QueueItem,
   status: HistoryStatus,
-  rating: Rating | null
+  rating: Rating | null,
+  cheers = 0
 ): void {
   const { store } = room.deps;
   room.state.scoresVersion += 1;
@@ -46,7 +47,7 @@ function record(
     endedAt: room.now(),
     status,
     rating,
-    cheers: 0,
+    cheers,
   });
   room.saveQueue(room.state.queue.filter(i => i.id !== item.id));
 }
@@ -55,11 +56,17 @@ function record(
 export function finishCurrent(room: Room, status: HistoryStatus): void {
   const item = room.current();
   if (!item) return;
+  const crowd = room.cheering.result(item.id);
   const rating = UNSCORED.has(status)
     ? null
-    : rateSong(item.id, completion(room, item), 0, status === "vote-skipped");
+    : rateSong(
+        item.id,
+        completion(room, item),
+        crowd.points,
+        status === "vote-skipped"
+      );
   room.deps.store.atomic(() => {
-    record(room, item, status, rating);
+    record(room, item, status, rating, crowd.taps);
     if (!rating) return room.startNext();
     room.scoredItem = item;
     room.state.lastScore = {
