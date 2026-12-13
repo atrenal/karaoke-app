@@ -1,8 +1,8 @@
 // add-song, remove-song, move-song, and the ETAs phones see.
 import {
   ERROR_CODES,
-  PARTY_RULES,
   fail,
+  fairInsertionIndex,
   ok,
   positionAt,
   randomId,
@@ -13,12 +13,7 @@ import {
   type QueueItem,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
-import {
-  fairPendingIndex,
-  insertPending,
-  movePending,
-  pendingItems,
-} from "./queue-ops.ts";
+import { insertPending, movePending, pendingItems } from "./queue-ops.ts";
 
 /** Seconds left before the next pending song's bumper can start. */
 function stageRemaining(room: Room): { sec: number; songOnStage: boolean } {
@@ -39,8 +34,18 @@ function stageRemaining(room: Room): { sec: number; songOnStage: boolean } {
   return { sec: phase === "score" ? left : 0, songOnStage: false };
 }
 
-/** Server ms estimate of when the pending song at `index` starts singing. */
-export function etaAt(room: Room, index: number): number {
+/** Stopped, or a song paused on stage: nothing moves, so any estimate would be wrong. */
+function frozen(room: Room): boolean {
+  const { phase, clock } = room.state.phase;
+  return phase === "stopped" || (phase === "song" && clock?.rate === 0);
+}
+
+/**
+ * Server ms estimate of when the pending song at `index` starts singing, or null
+ * while the room is stopped or paused.
+ */
+export function etaAt(room: Room, index: number): number | null {
+  if (frozen(room)) return null;
   const remaining = stageRemaining(room);
   const wait = waitBeforeSec(
     {
@@ -93,11 +98,7 @@ export function addSong(
     addedAt: room.now(),
     status: "pending",
   };
-  const index = fairPendingIndex(
-    room.state.queue,
-    guestId,
-    PARTY_RULES.comingSoonCount
-  );
+  const index = fairInsertionIndex(room.state.queue, guestId);
   room.saveQueue(insertPending(room.state.queue, item, index));
   if (room.state.phase.phase === "lobby") room.startNext();
   else room.changed();

@@ -74,6 +74,23 @@ describe("phase lifecycle", () => {
     expect(room.state.phase.phase).toBe("score");
     expect(etaAt(room, 0)).toBe(clock.t + (10 + 15) * 1000);
   });
+  it("has no ETA while paused or stopped", () => {
+    const { room, clock, alice, bob } = setup();
+    addSong(room, alice, LONG.id);
+    clock.advance(15_000);
+    const pause = { actionId: act(1), action: "pause" } as const;
+    expect(playback(room, pause).ok).toBe(true);
+    const queued = addSong(room, bob, SHORT.id);
+    expect(queued).toMatchObject({
+      ok: true,
+      data: { position: 1, etaAt: null },
+    });
+    expect(etaAt(room, 0)).toBeNull();
+    playback(room, { actionId: act(2), action: "stop" });
+    expect(etaAt(room, 0)).toBeNull();
+    playback(room, { actionId: act(3), action: "play" });
+    expect(etaAt(room, 1)).toBeGreaterThan(clock.t);
+  });
 });
 
 describe("queue rules", () => {

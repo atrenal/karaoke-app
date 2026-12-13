@@ -1,6 +1,7 @@
 // Host playback controls, host skip, and the main TV's playback reports.
 import {
   ERROR_CODES,
+  clampSeek,
   fail,
   needsReanchor,
   ok,
@@ -56,10 +57,9 @@ function seek(room: Room, positionSec: number): Ack<null> {
   if (phase !== "song" || !clock || !item) {
     return fail(ERROR_CODES.INVALID_PHASE, NOT_PLAYING);
   }
-  const last = Math.max(0, item.track.durationSec - 1);
   room.setClock({
     anchorServerMs: room.now(),
-    anchorPositionSec: Math.min(positionSec, last),
+    anchorPositionSec: clampSeek(positionSec, item.track.durationSec),
     rate: clock.rate,
   });
   return ok(null);
@@ -133,7 +133,7 @@ export function playbackReport(room: Room, report: PlaybackReport): Ack<null> {
   if (report.kind === "ended") {
     room.finishCurrent("completed");
   } else if (report.kind === "error") {
-    room.finishCurrent("host-skipped");
+    room.finishCurrent("failed");
   } else if (clock.rate === 1) {
     const expected = positionAt(clock, room.now(), item.track.durationSec);
     if (needsReanchor(expected, report.positionSec)) {

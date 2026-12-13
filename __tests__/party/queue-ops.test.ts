@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { QueueItem } from "@karaoke/shared";
+import { fairInsertionIndex, type QueueItem } from "@karaoke/shared";
 import {
-  fairPendingIndex,
   insertPending,
   movePending,
 } from "../../packages/server/src/room/queue-ops.ts";
@@ -22,33 +21,33 @@ const item = (
 });
 const order = (queue: QueueItem[]) => queue.map(i => i.guestId).join("");
 
-describe("fairPendingIndex", () => {
+describe("fairInsertionIndex on server queue items", () => {
   it("appends to an empty queue", () => {
-    expect(fairPendingIndex([], "a", 0)).toBe(0);
+    expect(fairInsertionIndex([], "a", 0)).toBe(0);
   });
 
   it("puts a new singer at the end of round one", () => {
     const q = [item("1", "a"), item("2", "b"), item("3", "a")];
-    expect(fairPendingIndex(q, "c", 0)).toBe(2);
+    expect(fairInsertionIndex(q, "c", 0)).toBe(2);
   });
 
   it("treats the singer on stage as having had their round-one turn", () => {
     const q = [item("0", "a", "on-stage"), item("1", "b"), item("2", "a")];
-    expect(fairPendingIndex(q, "c", 0)).toBe(1);
+    expect(fairInsertionIndex(q, "c", 0)).toBe(1);
   });
 
   it("lets every other singer go once before a repeat singer", () => {
     const q = [item("1", "a"), item("2", "b"), item("3", "c")];
-    expect(fairPendingIndex(q, "a", 0)).toBe(3);
+    expect(fairInsertionIndex(q, "a", 0)).toBe(3);
     const q2 = [item("1", "a"), item("2", "b"), item("3", "c"), item("4", "b")];
-    expect(fairPendingIndex(q2, "a", 0)).toBe(3);
+    expect(fairInsertionIndex(q2, "a", 0)).toBe(3);
   });
 
   it("never jumps ahead of the songs already shown as coming soon", () => {
     const q = ["a", "a", "a", "b", "b", "b"].map((g, i) => item(String(i), g));
-    expect(fairPendingIndex(q, "c", 0)).toBe(1);
-    expect(fairPendingIndex(q, "c", 5)).toBe(5);
-    expect(fairPendingIndex(q.slice(0, 2), "c", 5)).toBe(2);
+    expect(fairInsertionIndex(q, "c", 0)).toBe(1);
+    expect(fairInsertionIndex(q, "c", 5)).toBe(5);
+    expect(fairInsertionIndex(q.slice(0, 2), "c", 5)).toBe(2);
   });
 });
 

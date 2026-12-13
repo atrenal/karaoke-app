@@ -3,6 +3,7 @@
 import {
   PARTY_RULES,
   ROOM_CODE_ALPHABET,
+  completionFor,
   positionAt,
   songEndsAt,
   type Clock as PlaybackClock,
@@ -33,6 +34,11 @@ export type RoomDeps = {
   scoreMs: number;
   graceMs: number;
 };
+
+const UNSCORED: ReadonlySet<HistoryStatus> = new Set([
+  "host-skipped",
+  "failed",
+]);
 
 export function newRoomCode(): string {
   let code = "";
@@ -169,14 +175,21 @@ export class Room {
     this.changed();
   }
 
-  /** Removes the on-stage song and records it. Host skips are not scored. */
-  finishCurrent(status: HistoryStatus, completion = 1): void {
+  /** How much of the song on stage was sung, by the server clock. 0 before it starts. */
+  private completion(item: QueueItem): number {
+    const { phase, clock } = this.state.phase;
+    if (phase !== "song" || !clock) return 0;
+    const duration = item.track.durationSec;
+    return completionFor(positionAt(clock, this.now(), duration), duration);
+  }
+
+  /** Removes the on-stage song and records it. Host skips and failures are not scored. */
+  finishCurrent(status: HistoryStatus): void {
     const item = this.current();
     if (!item) return;
-    const rating =
-      status === "host-skipped"
-        ? null
-        : rateSong(item.id, completion, 0, status === "vote-skipped");
+    const rating = UNSCORED.has(status)
+      ? null
+      : rateSong(item.id, this.completion(item), 0, status === "vote-skipped");
     this.record(item, status, rating);
     if (!rating) return this.startNext();
     this.scoredItem = item;

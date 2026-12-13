@@ -7,6 +7,7 @@ import {
   playback,
   playbackReport,
 } from "../../packages/server/src/room/playback.ts";
+import { rateSong } from "../../packages/server/src/room/scoring.ts";
 import { makeRoom, guest, SHORT, LONG, VIDEO_YT } from "./helpers.ts";
 
 const actionId = "act_00000001";
@@ -187,13 +188,31 @@ describe("main TV playback reports", () => {
     expect(room.state.phase.clock).toBe(before);
   });
 
-  it("ends the song on 'ended' and skips it on 'error'", () => {
-    const { room } = singing();
+  it("scores an early 'ended' by how far the server clock got", () => {
+    const { room, clock } = singing();
+    const id = room.state.phase.currentItemId!;
+    clock.advance(LONG.durationSec * 500);
     report(room, { kind: "ended" });
     expect(room.state.phase.phase).toBe("score");
-    const other = singing();
-    report(other.room, { kind: "error", message: "decode failed" });
-    expect(other.room.state.phase.phase).toBe("lobby");
+    expect(room.state.lastScore?.rating).toEqual(rateSong(id, 0.5, 0, false));
+  });
+
+  it("counts the last few seconds as the whole song", () => {
+    const { room, clock } = singing();
+    const id = room.state.phase.currentItemId!;
+    clock.advance((LONG.durationSec - 3) * 1000);
+    report(room, { kind: "ended" });
+    expect(room.state.lastScore?.rating).toEqual(rateSong(id, 1, 0, false));
+  });
+
+  it("records an 'error' as failed and unscored, with no retry", () => {
+    const { room, db } = singing();
+    report(room, { kind: "error", message: "decode failed" });
+    expect(room.state.phase.phase).toBe("lobby");
+    expect(room.state.lastScore).toBeNull();
+    expect(room.state.scoresVersion).toBe(0);
+    const row = db.prepare("SELECT status, rating FROM history").get();
+    expect(row).toEqual({ status: "failed", rating: null });
   });
 
   it("ends real media at duration + 5 s if the TV never reports", () => {
