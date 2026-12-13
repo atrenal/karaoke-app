@@ -4,16 +4,26 @@
 import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { HostAuth } from "./auth/host-auth.ts";
-import { resolveMockTrack } from "./catalog/mock.ts";
+import { resolveMockTrack, searchMockTracks } from "./catalog/mock.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
+import type { CatalogSearch } from "./http/routes.ts";
 import { attachGateway, type Gateway } from "./net/gateway.ts";
 import { Room } from "./room/core.ts";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
 import { createRoomStore, loadRoom } from "./store/repo.ts";
 
+/** Where songs come from: mock now, YouTube and local files later. */
+export type Catalog = { resolve: TrackResolver; search: CatalogSearch };
+
+export const MOCK_CATALOG: Catalog = {
+  resolve: resolveMockTrack,
+  search: searchMockTracks,
+};
+
 export type Party = {
   db: Db;
+  catalog: Catalog;
   room: Room;
   auth: HostAuth;
   io: Server;
@@ -25,18 +35,19 @@ export type PartyOptions = {
   config: ServerConfig;
   httpServer: HttpServer;
   clock?: Clock;
-  resolveTrack?: TrackResolver;
+  catalog?: Catalog;
 };
 
 export function createParty(options: PartyOptions): Party {
   const { config, httpServer } = options;
+  const catalog = options.catalog ?? MOCK_CATALOG;
   const db = openDb(config.dbPath);
   const auth = new HostAuth(db, config.adminPinHash);
   const room = new Room(
     {
       clock: options.clock ?? realClock,
       store: createRoomStore(db),
-      resolveTrack: options.resolveTrack ?? resolveMockTrack,
+      resolveTrack: catalog.resolve,
       perSingerLimit: config.perSingerLimit,
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,
@@ -44,10 +55,15 @@ export function createParty(options: PartyOptions): Party {
     },
     loadRoom(db)
   );
-  const io = new Server(httpServer, { serveClient: false });
+  // Other upgrades (Next's dev hot reload) are left alone, not destroyed.
+  const io = new Server(httpServer, {
+    serveClient: false,
+    destroyUpgrade: false,
+  });
   const gateway = attachGateway(io, room, auth, db);
   return {
     db,
+    catalog,
     room,
     auth,
     io,

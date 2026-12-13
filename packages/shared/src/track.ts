@@ -64,9 +64,28 @@ export function trackId(source: TrackSource, sourceId: string): TrackId {
   return `${source}:${sourceId}`;
 }
 
+/** Query string of GET /api/catalog/search. An empty `q` lists the catalog. */
+export const CATALOG_SEARCH = {
+  queryMax: 100,
+  limitDefault: 50,
+  limitMax: 200,
+};
+
+export const CatalogSearchQuerySchema = z.object({
+  q: z.string().trim().max(CATALOG_SEARCH.queryMax).default(""),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(CATALOG_SEARCH.limitMax)
+    .default(CATALOG_SEARCH.limitDefault),
+});
+export type CatalogSearchQuery = z.infer<typeof CatalogSearchQuerySchema>;
+
 /**
- * GET /api/catalog/search?q=&limit= (served from PR 2b). Results carry full tracks;
- * phones then send only the chosen track's id to add-song.
+ * GET /api/catalog/search?q=&limit= results carry full tracks; phones then send only
+ * the chosen track's id to add-song. A bad query string gets 400 with an
+ * INVALID_PAYLOAD error body.
  */
 export const CatalogSearchResultSchema = z.object({
   query: z.string(),

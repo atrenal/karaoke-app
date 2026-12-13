@@ -29,7 +29,7 @@
     "test:shared-node": "node --test packages/shared/smoke/node-runtime.test.ts",
     "typecheck:shared": "tsc -p packages/shared/tsconfig.json",
     "typecheck:server": "tsc -p packages/server/tsconfig.json",
-    "party:server": "node packages/server/src/main.ts",
+    "party:server": "node packages/server/src/main.ts --no-web",
     "hash-pin": "node packages/server/scripts/hash-pin.ts",
     "prepare": "husky"
   },
