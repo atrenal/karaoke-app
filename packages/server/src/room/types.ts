@@ -1,0 +1,62 @@
+import type {
+  Avatar,
+  HistoryEntry,
+  LastScore,
+  PhaseState,
+  QueueItem,
+  Track,
+} from "@karaoke/shared";
+
+/** A guest as the server stores it. Only the token's hash is kept. */
+export type GuestRecord = {
+  id: string;
+  tokenHash: string;
+  name: string;
+  avatarEmoji: Avatar;
+  color: string;
+  joinedAt: number;
+  lastSeenAt: number;
+};
+
+export type RoomState = {
+  roomCode: string;
+  phase: PhaseState;
+  /** Ordered. The on-stage item, if any, is always first. */
+  queue: QueueItem[];
+  guests: Map<string, GuestRecord>;
+  lastScore: LastScore | null;
+  scoresVersion: number;
+};
+
+/** Everything the room needs from the outside world. Injected so tests control time. */
+export type Clock = {
+  now(): number;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+};
+
+export const realClock: Clock = {
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+/** Looks up a track by id. Mock now; YouTube and local sources plug in later. */
+export type TrackResolver = (trackId: string) => Track | undefined;
+
+/** Persistence the room writes through. Implemented over SQLite in store/repo.ts. */
+export type RoomStore = {
+  saveGuest(guest: GuestRecord): void;
+  saveQueue(queue: readonly QueueItem[]): void;
+  appendHistory(entry: HistoryEntry): void;
+  saveMeta(key: MetaKey, value: string): void;
+};
+
+export const META_KEYS = {
+  roomCode: "room_code",
+  pinHash: "pin_hash",
+  volume: "volume",
+  muted: "muted",
+  scoresVersion: "scores_version",
+} as const;
+export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

@@ -33,6 +33,9 @@ jobs:
       - name: Typecheck shared contract
         run: npm run typecheck:shared
 
+      - name: Typecheck party server
+        run: npm run typecheck:server
+
       - name: Shared contract under plain Node
         run: npm run test:shared-node
 

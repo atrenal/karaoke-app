@@ -7,6 +7,7 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json* ./
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/server/package.json ./packages/server/
 RUN npm ci
 
 # Install only production dependencies (for the final image)
@@ -15,6 +16,7 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json* ./
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/server/package.json ./packages/server/
 RUN npm ci --omit=dev --ignore-scripts
 
 # Build the application
@@ -48,8 +50,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/server.js ./
 COPY --from=builder --chown=nextjs:nodejs /app/server ./server
 
-# Shared contract (node_modules/@karaoke/shared is a workspace symlink to it)
-COPY --from=builder --chown=nextjs:nodejs /app/packages/shared ./packages/shared
+# Workspaces: the shared contract and the party server (node_modules/@karaoke/* symlink here)
+COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 
 # Production-only node_modules (socket.io, jellyfin sdk, etc. — no dev deps)
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules

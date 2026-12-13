@@ -1,0 +1,61 @@
+// Wires one party together: SQLite store, host auth, room and Socket.IO gateway.
+// Used by the standalone entry (main.ts) and by tests; PR 2b mounts Next on the
+// same HTTP server.
+import type { Server as HttpServer } from "node:http";
+import { Server } from "socket.io";
+import { HostAuth } from "./auth/host-auth.ts";
+import { resolveMockTrack } from "./catalog/mock.ts";
+import { scaledGraceMs, type ServerConfig } from "./config.ts";
+import { attachGateway, type Gateway } from "./net/gateway.ts";
+import { Room } from "./room/core.ts";
+import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
+import { openDb, type Db } from "./store/db.ts";
+import { createRoomStore, loadRoom } from "./store/repo.ts";
+
+export type Party = {
+  db: Db;
+  room: Room;
+  auth: HostAuth;
+  io: Server;
+  gateway: Gateway;
+  close(): Promise<void>;
+};
+
+export type PartyOptions = {
+  config: ServerConfig;
+  httpServer: HttpServer;
+  clock?: Clock;
+  resolveTrack?: TrackResolver;
+};
+
+export function createParty(options: PartyOptions): Party {
+  const { config, httpServer } = options;
+  const db = openDb(config.dbPath);
+  const auth = new HostAuth(db, config.adminPinHash);
+  const room = new Room(
+    {
+      clock: options.clock ?? realClock,
+      store: createRoomStore(db),
+      resolveTrack: options.resolveTrack ?? resolveMockTrack,
+      perSingerLimit: config.perSingerLimit,
+      bumperMs: config.bumperMs,
+      scoreMs: config.scoreMs,
+      graceMs: scaledGraceMs(config),
+    },
+    loadRoom(db)
+  );
+  const io = new Server(httpServer, { serveClient: false });
+  const gateway = attachGateway(io, room, auth);
+  return {
+    db,
+    room,
+    auth,
+    io,
+    gateway,
+    async close() {
+      room.dispose();
+      await io.close();
+      db.close();
+    },
+  };
+}
