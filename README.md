@@ -44,8 +44,8 @@ On the machine that will host the party (same Wi-Fi as the TV and the phones):
 git clone https://github.com/atrenal/karaoke-app.git
 cd karaoke-app
 ./scripts/install-ubuntu.sh
-# If your firewall is active, comment this out:
-sudo ufw allow 3967/tcp
+# If your firewall is active, uncomment this line:
+# sudo ufw allow 3967/tcp
 ```
 
 The script installs Docker if it's missing (it asks for your password), builds and

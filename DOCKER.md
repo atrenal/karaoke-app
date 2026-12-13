@@ -9,8 +9,8 @@ catalog until a real source lands.
 
 ```bash
 ./scripts/install-ubuntu.sh      # installs Docker if needed, builds, starts, self-tests
-# If your firewall is active, comment this out:
-sudo ufw allow 3967/tcp
+# If your firewall is active, uncomment this line:
+# sudo ufw allow 3967/tcp
 ```
 
 It prints the phone link with the room code, a QR code to scan, and the TV and host
