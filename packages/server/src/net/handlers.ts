@@ -26,6 +26,8 @@ import { buildSnapshot } from "../room/snapshot.ts";
 /** Per-socket state. */
 export type ClientCtx = {
   clientId: string;
+  /** Remote address of the socket. PIN failures are counted per address. */
+  address: string;
   joined: boolean;
   screen: Screen;
   guestId: string | null;
@@ -126,7 +128,7 @@ export const HANDLERS: Handlers = {
       ? playbackReport(room, p)
       : fail(ERROR_CODES.NOT_MAIN_TV, "Only the main TV reports playback"),
   [CLIENT_EVENTS.hostUnlock]: (ctx, p, { room, auth }) => {
-    const result = auth.unlock(p.pin, ctx.clientId, room.now());
+    const result = auth.unlock(p.pin, ctx.address, room.now());
     if (result.ok) {
       ctx.hostToken = result.data.hostToken;
       room.changed();
@@ -134,7 +136,7 @@ export const HANDLERS: Handlers = {
     return result;
   },
   [CLIENT_EVENTS.setPin]: (ctx, p, { room, auth }) => {
-    const result = auth.setPin(p.pin, p.currentPin, ctx.clientId, room.now());
+    const result = auth.setPin(p.pin, p.currentPin, ctx.address, room.now());
     if (result.ok) {
       ctx.hostToken = result.data.hostToken;
       room.changed();

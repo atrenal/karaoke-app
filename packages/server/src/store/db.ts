@@ -44,6 +44,17 @@ export const MIGRATIONS: readonly string[] = [
      token_hash TEXT PRIMARY KEY,
      expires_at INTEGER NOT NULL
    );`,
+  // v2: idempotency replies and the last snapshot version survive restarts.
+  `CREATE TABLE actions (
+     identity TEXT NOT NULL,
+     event TEXT NOT NULL,
+     action_id TEXT NOT NULL,
+     payload TEXT NOT NULL,
+     reply TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     PRIMARY KEY (identity, event, action_id)
+   );
+   CREATE INDEX actions_at ON actions(at);`,
 ];
 
 export type Db = DatabaseSync;

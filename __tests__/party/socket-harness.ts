@@ -1,7 +1,11 @@
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { io as connect, type Socket } from "socket.io-client";
-import { RoomSnapshotSchema, type RoomSnapshot } from "@karaoke/shared";
+import {
+  RoomSnapshotSchema,
+  snapshotViolations,
+  type RoomSnapshot,
+} from "@karaoke/shared";
 import { createParty, type Party } from "../../packages/server/src/app.ts";
 import { readConfig } from "../../packages/server/src/config.ts";
 import { FakeClock } from "./helpers.ts";
@@ -38,16 +42,23 @@ export async function startHarness(
   await new Promise<void>(resolve => http.listen(0, resolve));
   const url = `http://localhost:${(http.address() as AddressInfo).port}`;
   const clients: Socket[] = [];
+  /** Every snapshot any client received that broke a contract invariant. */
+  const violations: string[] = [];
 
   async function client(): Promise<Client> {
     const socket = connect(url, { transports: ["websocket"], forceNew: true });
     clients.push(socket);
     const snapshots: RoomSnapshot[] = [];
     const errors: unknown[] = [];
-    // Every pushed snapshot must satisfy the contract.
-    socket.on("room-snapshot", s =>
-      snapshots.push(RoomSnapshotSchema.parse(s))
-    );
+    // Every pushed snapshot must satisfy the contract: its shape, and the
+    // invariants that tie its parts together (checked again in close()).
+    socket.on("room-snapshot", s => {
+      const snapshot = RoomSnapshotSchema.parse(s);
+      for (const v of snapshotViolations(snapshot)) {
+        violations.push(`v${snapshot.version} ${snapshot.phase.phase}: ${v}`);
+      }
+      snapshots.push(snapshot);
+    });
     socket.on("error", e => errors.push(e));
     await new Promise<void>(resolve => socket.on("connect", () => resolve()));
     const waitFor = async (predicate: (s: RoomSnapshot) => boolean) => {
@@ -79,6 +90,11 @@ export async function startHarness(
       for (const s of clients) s.close();
       await party.close();
       await new Promise(r => http.close(r));
+      if (violations.length > 0) {
+        throw new Error(
+          `Snapshot invariants broken:\n${violations.join("\n")}`
+        );
+      }
     },
   };
 }

@@ -15,9 +15,12 @@ import {
 } from "@karaoke/shared";
 import type { Server, Socket } from "socket.io";
 import type { HostAuth } from "../auth/host-auth.ts";
+import { hashToken } from "../auth/secrets.ts";
 import type { Room } from "../room/core.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
-import { ActionCache } from "./action-cache.ts";
+import { META_KEYS } from "../room/types.ts";
+import type { Db } from "../store/db.ts";
+import { ActionCache, canonicalJson, type ActionKey } from "./action-cache.ts";
 import {
   HANDLERS,
   leave,
@@ -64,14 +67,39 @@ type AnyHandler = (
   d: HandlerDeps
 ) => Ack<unknown> | null;
 
-function newContext(clientId: string): ClientCtx {
+function newContext(clientId: string, address: string): ClientCtx {
   return {
     clientId,
+    address,
     joined: false,
     screen: "phone",
     guestId: null,
     hostToken: null,
   };
+}
+
+/** Who an actionId belongs to: the guest, else the host device, else the socket. */
+export function identityOf(ctx: ClientCtx): string {
+  if (ctx.guestId) return ctx.guestId;
+  if (ctx.hostToken) return `h:${hashToken(ctx.hostToken)}`;
+  return `s:${ctx.clientId}`;
+}
+
+/** The idempotency key and canonical payload, or null for events without an actionId. */
+function actionOf(event: ClientEvent, ctx: ClientCtx, data: unknown) {
+  const { actionId, ...rest } = data as { actionId?: string };
+  if (!actionId) return null;
+  const key: ActionKey = { identity: identityOf(ctx), event, actionId };
+  return { key, payload: canonicalJson(rest) };
+}
+
+/** Starts above both the last stored version and the clock, so it never goes back. */
+function bootVersion(db: Db, now: number): number {
+  const row = db
+    .prepare("SELECT value FROM meta WHERE key = ?")
+    .get(META_KEYS.snapshotVersion) as { value: string } | undefined;
+  const stored = Number(row?.value ?? 0);
+  return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
 }
 
 /** Splits Socket.IO's (payload?, ack?) arguments. */
@@ -88,15 +116,16 @@ export class Gateway {
   private readonly room: Room;
   private readonly auth: HostAuth;
   private readonly contexts = new Map<string, Bound>();
-  private readonly actions = new ActionCache();
-  /** Starts at boot time so versions keep increasing across restarts. */
+  private readonly actions: ActionCache;
+  /** Stored as it goes, so versions keep increasing across restarts. */
   private current: number;
   private pending = false;
 
-  constructor(io: Server, room: Room, auth: HostAuth) {
+  constructor(io: Server, room: Room, auth: HostAuth, db: Db) {
     this.room = room;
     this.auth = auth;
-    this.current = room.now();
+    this.actions = new ActionCache(db);
+    this.current = bootVersion(db, room.now());
     this.deps = {
       room,
       auth,
@@ -121,6 +150,10 @@ export class Gateway {
   broadcastNow(): void {
     this.pending = false;
     this.current += 1;
+    this.room.deps.store.saveMeta(
+      META_KEYS.snapshotVersion,
+      String(this.current)
+    );
     const pinSet = this.auth.pinSet();
     for (const { socket, ctx } of this.contexts.values()) {
       if (!ctx.joined) continue;
@@ -158,19 +191,30 @@ export class Gateway {
     }
     const blocked = this.gate(event, ctx);
     if (blocked) return blocked;
-    const { actionId } = parsed.data as { actionId?: string };
-    const client = ctx.guestId ?? ctx.clientId;
     const now = this.room.now();
-    const seen = actionId ? this.actions.get(client, actionId, now) : undefined;
+    this.markSeen(ctx, now);
+    const action = actionOf(event, ctx, parsed.data);
+    const seen = action && this.actions.get(action.key, action.payload, now);
     if (seen) return seen;
     const handler = HANDLERS[event] as AnyHandler;
     const reply = runSafely(() => handler(ctx, parsed.data, this.deps));
-    if (reply && actionId) this.actions.set(client, actionId, reply, now);
+    if (reply && action) {
+      this.actions.set(action.key, action.payload, reply, now);
+    }
     return reply;
   }
 
+  /** Any event counts as being seen (skip-vote eligibility). Memory only. */
+  private markSeen(ctx: ClientCtx, now: number): void {
+    const guest = ctx.guestId && this.room.state.guests.get(ctx.guestId);
+    if (guest) guest.lastSeenAt = now;
+  }
+
   private bind(socket: Socket): void {
-    const bound = { socket, ctx: newContext(socket.id) };
+    const bound = {
+      socket,
+      ctx: newContext(socket.id, socket.handshake.address),
+    };
     this.contexts.set(socket.id, bound);
     for (const event of Object.values(CLIENT_EVENTS)) {
       socket.on(event, (...args: unknown[]) =>
@@ -202,8 +246,13 @@ export class Gateway {
   }
 }
 
-export function attachGateway(io: Server, room: Room, auth: HostAuth): Gateway {
-  return new Gateway(io, room, auth);
+export function attachGateway(
+  io: Server,
+  room: Room,
+  auth: HostAuth,
+  db: Db
+): Gateway {
+  return new Gateway(io, room, auth, db);
 }
 
 /** A bug in a handler becomes an INTERNAL reply instead of a dead socket. */

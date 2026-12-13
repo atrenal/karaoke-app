@@ -14,7 +14,7 @@ import {
 
 export type HostGrant = { hostToken: string; expiresAt: number };
 
-/** Failed PIN attempts allowed per client, and in total, per minute. */
+/** Failed PIN attempts allowed per client address, and in total, in a sliding minute. */
 export const PIN_ATTEMPTS = { perClient: 5, total: 20, windowMs: 60_000 };
 
 export class HostAuth {

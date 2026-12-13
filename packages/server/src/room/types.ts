@@ -58,5 +58,6 @@ export const META_KEYS = {
   volume: "volume",
   muted: "muted",
   scoresVersion: "scores_version",
+  snapshotVersion: "snapshot_version",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

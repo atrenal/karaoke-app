@@ -45,7 +45,7 @@ export function createParty(options: PartyOptions): Party {
     loadRoom(db)
   );
   const io = new Server(httpServer, { serveClient: false });
-  const gateway = attachGateway(io, room, auth);
+  const gateway = attachGateway(io, room, auth, db);
   return {
     db,
     room,
