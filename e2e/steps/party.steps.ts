@@ -74,6 +74,26 @@ Then("{string} sees the song paused", async ({ people }, name) => {
   await expect(page.getByTestId("now-playing")).toContainText("Paused");
 });
 
+When("{string} cheers {string}", async ({ people }, name, emoji) => {
+  const page = await people.get(name);
+  await page.getByRole("button", { name: `Cheer ${emoji}` }).click();
+  await page.getByRole("button", { name: `Cheer ${emoji}` }).click();
+});
+
+When("{string} votes to skip", async ({ people }, name) => {
+  const page = await people.get(name);
+  await page.getByTestId("vote-skip-button").click();
+  await expect(page.getByTestId("vote-skip-button")).toHaveText(
+    "You voted to skip"
+  );
+});
+
+Then("{string} can't vote to skip", async ({ people }, name) => {
+  const page = await people.get(name);
+  await expect(page.getByTestId("cheer-pad")).toContainText("You're on!");
+  await expect(page.getByTestId("vote-skip-button")).toHaveCount(0);
+});
+
 // ---- TV ----
 
 Given("the TV is open", async ({ people, room }) => {
@@ -181,6 +201,18 @@ Then("the TV shows the score", async ({ people }) => {
   });
   await expect(page.getByTestId("performance-rating")).toHaveText(
     /^[A-F][+-]?$/
+  );
+});
+
+Then("the TV shows a {string} cheer", async ({ people }, emoji) => {
+  await expect(
+    (await tv(people)).getByTestId("cheer-floater").filter({ hasText: emoji })
+  ).not.toHaveCount(0, { timeout: 15_000 });
+});
+
+Then("the TV counts a skip vote", async ({ people }) => {
+  await expect((await tv(people)).getByTestId("tv-skip-votes")).toContainText(
+    "Skip votes: 1 of"
   );
 });
 

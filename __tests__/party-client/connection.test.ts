@@ -256,7 +256,12 @@ class FakeSocket implements PartySocket {
   connected = true;
   private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
   sent: { event: string; payload: unknown }[] = [];
+  emitted: { event: string; payload: unknown }[] = [];
   constructor(public respond: Responder) {}
+
+  emit(event: string, payload: unknown) {
+    this.emitted.push({ event, payload });
+  }
 
   on(event: string, fn: (...args: unknown[]) => void) {
     if (!this.listeners.has(event)) this.listeners.set(event, new Set());
@@ -653,5 +658,31 @@ describe("PartyConnection retries and join races", () => {
     tick!();
     const state = await until(connection, s => s.snapshot !== null);
     expect(state.notice).toBeNull();
+  });
+});
+
+describe("cheering on the connection", () => {
+  it("emits cheer batches only once joined, and feeds ticks in order", async () => {
+    const { socket, connection } = fake(happy());
+    connection.cheer({ "🔥": 1 });
+    await until(connection, s => s.status === "joined");
+    connection.cheer({ "🔥": 2 });
+    expect(socket.emitted).toEqual([
+      { event: "cheer", payload: { counts: { "🔥": 2 } } },
+    ]);
+    const seqs: number[] = [];
+    connection.ticks.subscribe(t => seqs.push(t.seq));
+    const tick = (seq: number) => ({
+      seq,
+      queueItemId: null,
+      bursts: [],
+      meter: 0,
+      applause: false,
+    });
+    socket.fire("cheer-tick", tick(5));
+    socket.fire("cheer-tick", tick(4));
+    socket.fire("disconnect");
+    socket.fire("cheer-tick", tick(1));
+    expect(seqs).toEqual([5, 1]);
   });
 });

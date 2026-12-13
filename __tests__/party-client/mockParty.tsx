@@ -3,6 +3,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { vi } from "vitest";
 import type { Ack, RoomSnapshot } from "@karaoke/shared";
+import { CheerTicks } from "@/party/cheer-ticks";
 import type { PartyConnection, PartyState } from "@/party/connection";
 import { NOW } from "./fixtures";
 
@@ -17,6 +18,8 @@ export function fakeConnection() {
     act: vi.fn((event: string, _payload?: object) => reply(event)),
     call: vi.fn((event: string, _payload?: unknown) => reply(event)),
     register: vi.fn(),
+    cheer: vi.fn(),
+    ticks: new CheerTicks(),
     enterRoomCode: vi.fn(),
     becomeHost: vi.fn(async () => {}),
     storedRoomCode: vi.fn((): string | null => null),

@@ -6,6 +6,8 @@ export type PartySocket = {
   connected: boolean;
   on(event: string, listener: (...args: unknown[]) => void): unknown;
   off(event: string, listener: (...args: unknown[]) => void): unknown;
+  /** Fire-and-forget (cheer batches). */
+  emit(event: string, payload: unknown): unknown;
   timeout(ms: number): {
     emit(
       event: string,

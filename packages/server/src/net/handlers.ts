@@ -24,6 +24,7 @@ import {
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
+import { voteSkip } from "../room/vote-skip.ts";
 import type { SlidingWindow } from "./limits.ts";
 
 /** Per-socket state. */
@@ -168,10 +169,14 @@ export const HANDLERS: Handlers = {
     moveSong(room, p.queueItemId, p.beforeId),
   [CLIENT_EVENTS.playback]: (_ctx, p, { room }) => playback(room, p),
   [CLIENT_EVENTS.skip]: (_ctx, _p, { room }) => hostSkip(room),
-  // Arrives with PR 4 (cheering + vote skip).
-  [CLIENT_EVENTS.voteSkip]: () =>
-    fail(ERROR_CODES.VOTING_CLOSED, "Skip voting isn't open yet"),
-  [CLIENT_EVENTS.cheer]: () => null,
+  [CLIENT_EVENTS.voteSkip]: (ctx, p, { room }) =>
+    asGuest(ctx, id => voteSkip(room, id, p.queueItemId)),
+  // Unacked and lossy: a batch from a TV or admin screen, or one over the guest's
+  // rate limit, is dropped silently.
+  [CLIENT_EVENTS.cheer]: (ctx, p, { room }) => {
+    if (ctx.guestId) room.cheering.receive(ctx.guestId, p);
+    return null;
+  },
   [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>
     room.tv.main === ctx.clientId
       ? playbackReport(room, p)
