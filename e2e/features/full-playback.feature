@@ -1,31 +1,27 @@
-@full-playback
-Feature: Full Song Playback End-to-End
-  As a karaoke host
-  I want to verify the complete playback flow works
-  Including lyrics display, progress tracking, and song transitions
+@playback
+Feature: A song from start to finish
+  As the party
+  We want a song to play to its end, get a score, and hand over to the next one
+  So that the night runs by itself
 
-  Scenario: Complete song playback with lyrics and progress
-    Given "Singer" has joined the karaoke session
-    And the TV display is connected
-    When the singer adds a song to the queue
-    Then the TV should start playing the song
-    And the TV should display the song title and artist
-    And the TV should show the lyrics display
-    And the playback progress bar should be visible
-    And the current time should advance past "0:00"
-    When the song finishes playing naturally
-    Then the TV should show the rating animation
-    And the TV should return to the waiting screen
+  Scenario: A short song plays to the end, is scored, and the TV returns to the lobby
+    Given the TV is open
+    And "Singer" has joined the party
+    When "Singer" adds "One Two One Two" to the queue
+    Then the TV is playing "One Two One Two"
+    And the TV shows the lyrics and progress
+    And the TV shows the score
+    And the TV shows the lobby
 
-  Scenario: Two songs play back-to-back with transition
-    Given "Singer" has joined the karaoke session
-    And the TV display is connected
-    When the singer adds two songs to the queue
-    Then the TV should start playing the song
-    And the TV should display the song title and artist
-    And the playback progress bar should be visible
-    When the song finishes playing naturally
-    Then the TV should show the rating animation
-    And the TV should show the next song splash
-    And the TV should start playing the second song
-    And the TV should display the second song title and artist
+  Scenario: After the score, the next song comes up
+    Given the TV is open
+    And "Singer" has joined the party
+    And "Friend" has joined the party
+    And the host has unlocked the host page
+    When "Singer" adds "Neon Nights" to the queue
+    And "Friend" adds "Static Hearts" to the queue
+    Then the TV is playing "Neon Nights"
+    When the host seeks to the end of the song
+    Then the TV shows the score
+    And the TV shows "Static Hearts" coming up
+    And the TV is playing "Static Hearts"

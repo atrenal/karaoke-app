@@ -1,49 +1,32 @@
-@mobile
-Feature: Song Search
-  As a karaoke participant
-  I want to search for songs by artist, album, or song name
-  So that I can find and add songs to the queue
+@phone
+Feature: Finding songs
+  As a guest
+  I want to browse artists and search the catalog
+  So that I can find a song to sing
 
   Background:
-    Given the user has completed setup with name "TestUser"
-    And the search interface is visible
+    Given I have joined the party as "Searcher"
 
-  Scenario: Search input is displayed
-    Then I should see the search input field
-    And the placeholder text should indicate searching for artists, albums, and songs
+  Scenario: Artists are listed without searching
+    Then I see the artists in the catalog
 
-  Scenario: Search for a song by title
-    When I type "Bohemian" in the search input
-    Then I should see search results displayed
-    And the results should include song items
+  Scenario: Opening an artist shows their songs, and back returns to the list
+    When I open the artist "Soundcheck"
+    Then I see the song "One Two One Two"
+    When I go back to the artists
+    Then I see the artists in the catalog
 
-  Scenario: Search for an artist
-    When I type "Queen" in the search input
-    Then I should see search results displayed
-    And the results should include artist items
+  Scenario: Search by song title
+    When I search for "neon"
+    Then the search results include "Neon Nights"
 
-  Scenario: Browse artists without searching
-    When the search interface loads
-    Then I should see a list of artists
+  Scenario: Search by artist
+    When I search for "velvet static"
+    Then the search results include "Static Hearts"
 
-  Scenario: Select an artist to view their songs
-    Given artists are listed in the results
-    When I click on an artist item
-    Then I should see the artist's songs
-    And I should see a back button to return to artists
+  Scenario: A search with no matches says so
+    When I search for "zzzz"
+    Then I see no search results
 
-  Scenario: Navigate back from artist songs
-    Given I am viewing songs for a selected artist
-    When I click the back button
-    Then I should see the artist list again
-
-  Scenario: View playlists tab
-    When I click the playlists tab
-    Then I should see the playlists list
-
-  Scenario: Select a playlist to view its songs
-    Given the playlists tab is active
-    And playlists are listed
-    When I click on a playlist item
-    Then I should see the playlist's songs
-    And I should see a back button to return to playlists
+  Scenario: Adding a song confirms its place in the queue
+    When I add "Neon Nights" and it is confirmed as number 1

@@ -1,288 +1,99 @@
-# Docker Setup for Karaoke For Jellyfin
+# Running Karaoke Party in Docker
 
-This document provides instructions for building and running the Karaoke For Jellyfin application using Docker.
+The image runs one process, the party server (`node packages/server/src/main.ts`). It
+serves the web app (phone `/`, TV `/tv`, host `/admin`), `/healthz`,
+`/api/catalog/search` and Socket.IO on port 3000. Songs come from the built-in mock
+catalog until a real source lands.
 
-## Quick Start
-
-### Using Docker Compose (Recommended)
-
-1. **Copy the environment file:**
-
-   ```bash
-   cp .env.local.example .env.local
-   ```
-
-2. **Edit `.env.local` with your configuration:**
-
-   ```bash
-   # Jellyfin Configuration
-   JELLYFIN_SERVER_URL=http://host.docker.internal:8096
-   JELLYFIN_API_KEY=your_jellyfin_api_key_here
-   JELLYFIN_USERNAME=your_jellyfin_username_here
-
-   # Lyrics Configuration (adjust paths as needed)
-   LYRICS_PATH=./lyrics
-   JELLYFIN_MEDIA_PATH=/path/to/your/jellyfin/media
-   ```
-
-3. **Start the application:**
-
-   ```bash
-   docker-compose up -d
-   ```
-
-4. **Access the application:**
-   - Mobile interface: http://localhost:3000
-   - TV display: http://localhost:3000/tv
-
-### Using Docker directly
-
-1. **Build the image:**
-
-   ```bash
-   docker build -t karaoke-for-jellyfin .
-   ```
-
-2. **Run the container:**
-   ```bash
-   docker run -d \
-     --name karaoke-app \
-     -p 3000:3000 \
-     -e JELLYFIN_SERVER_URL=http://host.docker.internal:8096 \
-     -e JELLYFIN_API_KEY=your_api_key \
-     -e JELLYFIN_USERNAME=your_username \
-     -v $(pwd)/lyrics:/app/lyrics:ro \
-     -v /path/to/jellyfin/media:/app/media:ro \
-     --add-host host.docker.internal:host-gateway \
-     karaoke-for-jellyfin
-   ```
-
-## Configuration
-
-### Environment Variables
-
-#### Core Configuration
-
-| Variable                | Description                                                                        | Default                 | Required |
-| ----------------------- | ---------------------------------------------------------------------------------- | ----------------------- | -------- |
-| `JELLYFIN_SERVER_URL`   | URL to your Jellyfin server                                                        | `http://localhost:8096` | Yes      |
-| `JELLYFIN_API_KEY`      | Jellyfin API key                                                                   | -                       | Yes      |
-| `JELLYFIN_USERNAME`     | Jellyfin username                                                                  | -                       | Yes      |
-| `LYRICS_PATH`           | Path to lyrics folder                                                              | `/app/lyrics`           | No       |
-| `JELLYFIN_MEDIA_PATH`   | Path to Jellyfin media                                                             | `/app/media`            | No       |
-| `KARAOKE_VIDEO_LIBRARY` | Jellyfin library (name or id) with karaoke videos; unset = `MusicVideo` items only | -                       | No       |
-
-#### TV Display Timing Configuration (milliseconds)
-
-| Variable                    | Description                            | Default | Required |
-| --------------------------- | -------------------------------------- | ------- | -------- |
-| `RATING_ANIMATION_DURATION` | Rating screen display duration         | `15000` | No       |
-| `NEXT_SONG_DURATION`        | Next song splash screen duration       | `15000` | No       |
-| `CONTROLS_AUTO_HIDE_DELAY`  | Auto-hide TV controls after inactivity | `10000` | No       |
-| `AUTOPLAY_DELAY`            | Initial autoplay delay                 | `500`   | No       |
-| `QUEUE_AUTOPLAY_DELAY`      | Queue autoplay delay                   | `1000`  | No       |
-| `TIME_UPDATE_INTERVAL`      | Time update sync interval              | `2000`  | No       |
-
-#### Playlist Configuration
-
-| Variable                    | Description                                                                                           | Default | Required |
-| --------------------------- | ----------------------------------------------------------------------------------------------------- | ------- | -------- |
-| `PLAYLIST_FILTER_REGEX`     | Only show playlists whose names match this regex (case-insensitive) in the phone UI                   | -       | No       |
-| `AUTOPLAY_PLAYLIST`         | Playlist name or Jellyfin id to auto-queue whenever the queue is empty (TV connects / last song ends) | -       | No       |
-| `AUTOPLAY_PLAYLIST_SHUFFLE` | Shuffle the autoplay playlist each time it is queued (`true`/`false`)                                 | `false` | No       |
-
-#### Timing Configuration Examples
-
-**Fast-Paced Party Setup:**
+## Quick start
 
 ```bash
-RATING_ANIMATION_DURATION=8000   # 8 seconds
-NEXT_SONG_DURATION=5000          # 5 seconds
-CONTROLS_AUTO_HIDE_DELAY=5000    # 5 seconds
+cp .env.docker.example .env      # optional: ADMIN_PIN_HASH, PER_SINGER_LIMIT, …
+docker compose up -d --build     # http://localhost:3967
 ```
 
-**Relaxed Home Setup:**
+Or without Compose:
 
 ```bash
-RATING_ANIMATION_DURATION=20000  # 20 seconds
-NEXT_SONG_DURATION=10000         # 10 seconds
-CONTROLS_AUTO_HIDE_DELAY=15000   # 15 seconds
+docker build -t karaoke-party .
+docker volume create karaoke-data
+docker run -d --name karaoke -p 3000:3000 -v karaoke-data:/data karaoke-party
 ```
 
-**Commercial Venue Setup:**
+Open `/tv` on the TV and scan its QR code from a phone. The first person to open
+`/admin` chooses the host PIN, unless `ADMIN_PIN_HASH` is set.
+
+## Settings
+
+All optional.
+
+| Variable                    | What it does                                         | Default            |
+| --------------------------- | ---------------------------------------------------- | ------------------ |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash | _unset_            |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                    | `3`                |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                              | `15000`            |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms                                  | `15000`            |
+| `PORT`                      | Port inside the container                            | `3000`             |
+| `KARAOKE_DB`                | SQLite file                                          | `/data/karaoke.db` |
+
+Make the PIN hash with the image itself. It asks for the PIN, so it never lands in
+your shell history:
 
 ```bash
-RATING_ANIMATION_DURATION=12000  # 12 seconds
-NEXT_SONG_DURATION=8000          # 8 seconds
-TIME_UPDATE_INTERVAL=1000        # 1 second (tighter sync)
+docker run --rm -it karaoke-party node packages/server/scripts/hash-pin.ts
 ```
 
-### Volume Mounts
+Put the hash in `.env`. Written directly into `docker-compose.yml`, every `$` in it
+would have to be doubled to `$$`.
 
-- **Lyrics Directory**: Mount your lyrics folder to `/app/lyrics` (read-only)
-- **Media Directory**: Mount your Jellyfin media folder to `/app/media` (read-only)
-- **Party database**: `/data` holds the party server's SQLite database
-  (`KARAOKE_DB=/data/karaoke.db`): room code, guests, queue, history and the host PIN
-  hash. `docker-compose.yml` mounts the named volume `karaoke-data` there, so the
-  party survives `docker restart` and image upgrades.
-  - **Bind-mount trap:** the container runs as uid 1001. If you mount a host folder
-    instead (`-v ./data:/data`), that folder must be writable by uid 1001
-    (`sudo chown 1001:1001 ./data`), or the server can't open the database and exits.
-    A named volume avoids this.
-  - The volume is private to the container (`/data` is mode 700). Treat it like any
-    file holding a password hash: don't share it or mount it into other containers.
-  - **One container per volume.** Two servers on one database would fight over the
-    room.
+## The database volume
 
-### Network Configuration
+`/data` holds the party's SQLite database: the room code, guests, the queue, history
+and scores, host sessions and the PIN hash. Keep it on a volume and the party
+survives `docker restart`, `docker compose up --build` and image upgrades.
 
-The application needs to communicate with your Jellyfin server. There are several ways to configure this:
+- **Use a named volume** (as `docker-compose.yml` does). Docker copies the image's
+  `/data` ownership into a new named volume, so the container's user can write it.
+- **Bind-mount trap:** the container runs as uid 1001. A host folder mounted on
+  `/data` (`-v ./data:/data`) must be writable by that uid
+  (`sudo chown 1001:1001 ./data`), or the server can't open its database and exits.
+- **Private:** `/data` is mode 700. Treat the volume like any file holding a
+  password hash: don't share it or mount it into other containers.
+- **One container per volume.** Two servers on one database would fight over the
+  room.
+- **Backups:** stop the container (or copy `karaoke.db`, `karaoke.db-wal` and
+  `karaoke.db-shm` together), since SQLite runs in WAL mode.
 
-#### Option 1: Host Gateway (Recommended)
+## Health and shutdown
 
-Use `host.docker.internal` in your Jellyfin URL and add the host gateway:
+- The image has a `HEALTHCHECK` on `/healthz`, which answers 200 only when the
+  database does (503 otherwise). `docker ps` shows `healthy` once the web app has
+  booted.
+- `docker stop` sends SIGTERM. The server closes sockets and the database and exits
+  with code 0, or forces an exit after 5 s.
+- CI builds the image, runs it on a named volume, checks it turns healthy, checks the
+  room code, PIN, guest and queue survive `docker restart`, and checks `docker stop`
+  exits promptly with code 0 (`.github/workflows/ci.yml`, `scripts/smoke-restart.mjs`).
 
-```bash
---add-host host.docker.internal:host-gateway
-```
+## Reverse proxies
 
-#### Option 2: Host Network
-
-Use host networking to access services on localhost:
-
-```yaml
-network_mode: host
-```
-
-#### Option 3: External Network
-
-If Jellyfin is running in another container, use a shared network.
-
-## Development
-
-### Development with Docker
-
-For development, you can mount the source code and use hot reloading:
-
-```bash
-docker run -it \
-  --name karaoke-dev \
-  -p 3000:3000 \
-  -v $(pwd):/app \
-  -v /app/node_modules \
-  -e NODE_ENV=development \
-  node:18-alpine \
-  sh -c "cd /app && npm install && npm run dev"
-```
-
-### Building for Different Architectures
-
-To build for multiple architectures (useful for deployment on different systems):
-
-```bash
-# Build for AMD64 and ARM64
-docker buildx build --platform linux/amd64,linux/arm64 -t karaoke-for-jellyfin .
-```
+- Forward WebSocket upgrades on `/socket.io/`.
+- Sockets are same-origin only: the browser's `Origin` must match the `Host` header
+  (or `X-Forwarded-Host`). Keep the original `Host`, or set `X-Forwarded-Host`.
+- The PIN rate limit counts per client address. Behind a proxy every client shares
+  the proxy's address, so only the overall limit (20 wrong PINs a minute) applies.
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **Cannot connect to Jellyfin server**
-   - Ensure `JELLYFIN_SERVER_URL` is accessible from within the container
-   - Use `host.docker.internal` instead of `localhost` if Jellyfin is on the host
-   - Check firewall settings
-
-2. **Lyrics not loading**
-   - Verify the lyrics directory is mounted correctly
-   - Check file permissions (container runs as user `nextjs` with UID 1001)
-
-3. **WebSocket connection issues**
-   - Ensure port 3000 is properly exposed
-   - Check if reverse proxy is configured correctly for WebSocket upgrades
-
-4. **Permission denied errors**
-   - The container runs as a non-root user (nextjs:nodejs)
-   - Ensure mounted volumes have appropriate permissions
-
-### Logs
-
-View application logs:
-
 ```bash
-# Docker Compose
-docker-compose logs -f karaoke-app
-
-# Docker directly
-docker logs -f karaoke-app
+docker logs karaoke                      # [party] lines from the server
+curl -s localhost:3000/healthz           # {"ok":true,"contractVersion":…}
+docker inspect -f '{{.State.Health.Status}}' karaoke
 ```
 
-### Health Check
-
-The image has a Docker `HEALTHCHECK`, so `docker ps` shows `healthy` once the server
-answers. To check by hand:
-
-```bash
-curl http://localhost:3000/api/config   # the current app
-curl http://localhost:3000/healthz      # the party server (also checks its database)
-```
-
-## Production Deployment
-
-### Security Considerations
-
-1. **Secure API keys**: Store Jellyfin API keys securely (consider using Docker secrets)
-2. **Network security**: Use proper firewall rules and consider using a reverse proxy
-3. **Regular updates**: Keep the Docker image updated with security patches
-
-### Performance Optimization
-
-1. **Resource limits**: Set appropriate CPU and memory limits
-2. **Persistent storage**: Use named volumes for better performance
-3. **Reverse proxy**: Use nginx or similar for SSL termination and caching
-
-### Example Production docker-compose.yml
-
-```yaml
-version: "3.8"
-
-services:
-  karaoke-app:
-    build: .
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000" # Only bind to localhost
-    environment:
-      - NODE_ENV=production
-      - JELLYFIN_SERVER_URL=https://your-jellyfin-server.com
-      - JELLYFIN_API_KEY_FILE=/run/secrets/jellyfin_api_key
-    volumes:
-      - lyrics_data:/app/lyrics:ro
-      - media_data:/app/media:ro
-    secrets:
-      - jellyfin_api_key
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-          cpus: "0.5"
-
-volumes:
-  lyrics_data:
-    external: true
-  media_data:
-    external: true
-
-secrets:
-  jellyfin_api_key:
-    external: true
-```
-
-## Support
-
-If you encounter issues with the Docker setup, please check:
-
-1. Docker and Docker Compose versions
-2. System requirements and available resources
-3. Network connectivity to Jellyfin server
-4. File permissions for mounted volumes
+- **Exits at boot with a database error:** the volume isn't writable by uid 1001
+  (see the bind-mount trap).
+- **`[party] ignored … damaged … row(s)`:** the database had rows it couldn't read.
+  The server drops them and keeps going.
+- **Phones can't connect through a proxy:** check WebSocket forwarding and the `Host`
+  header (see above).

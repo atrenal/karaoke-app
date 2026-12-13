@@ -14,14 +14,7 @@ vi.mock("next/font/google", () => ({
   }),
 }));
 
-// Mock the ConfigProvider
-vi.mock("@/contexts/ConfigContext", () => ({
-  ConfigProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="config-provider">{children}</div>
-  ),
-}));
-
-import RootLayout from "@/app/layout";
+import RootLayout, { metadata } from "@/app/layout";
 
 describe("RootLayout", () => {
   it("renders children within the layout", () => {
@@ -33,18 +26,6 @@ describe("RootLayout", () => {
 
     expect(screen.getByTestId("child-content")).toBeInTheDocument();
     expect(screen.getByText("Hello World")).toBeInTheDocument();
-  });
-
-  it("wraps children in ConfigProvider", () => {
-    render(
-      <RootLayout>
-        <div data-testid="child-content">Test</div>
-      </RootLayout>
-    );
-
-    const provider = screen.getByTestId("config-provider");
-    expect(provider).toBeInTheDocument();
-    expect(provider).toContainElement(screen.getByTestId("child-content"));
   });
 
   it("renders multiple children correctly", () => {
@@ -59,18 +40,6 @@ describe("RootLayout", () => {
     expect(screen.getByTestId("second")).toBeInTheDocument();
   });
 
-  it("ConfigProvider is an ancestor of all children", () => {
-    render(
-      <RootLayout>
-        <span data-testid="nested-child">Nested Content</span>
-      </RootLayout>
-    );
-
-    const provider = screen.getByTestId("config-provider");
-    const child = screen.getByTestId("nested-child");
-    expect(provider).toContainElement(child);
-  });
-
   it("renders without crashing when children are text nodes", () => {
     render(<RootLayout>Simple text content</RootLayout>);
 
@@ -80,8 +49,10 @@ describe("RootLayout", () => {
   it("renders without crashing when children are empty", () => {
     const { container } = render(<RootLayout>{null}</RootLayout>);
 
-    // Should still render the provider wrapper
-    expect(screen.getByTestId("config-provider")).toBeInTheDocument();
     expect(container).toBeTruthy();
+  });
+
+  it("no longer advertises Jellyfin", () => {
+    expect(JSON.stringify(metadata)).not.toMatch(/jellyfin/i);
   });
 });

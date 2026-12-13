@@ -4,6 +4,7 @@
 export * from "./config.ts";
 export * from "./ids.ts";
 export * from "./errors.ts";
+export * from "./canonical.ts";
 export * from "./track.ts";
 export * from "./guest.ts";
 export * from "./queue.ts";

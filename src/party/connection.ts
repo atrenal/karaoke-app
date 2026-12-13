@@ -1,0 +1,295 @@
+// The client side of the party contract: join, versioned snapshots, acks, clock
+// sync and the contract-version reload guard. Framework-free so it can be tested
+// with a fake socket; React reads it through useParty.
+import {
+  CLIENT_EVENTS,
+  CONTRACT_VERSION,
+  ERROR_CODES,
+  RoomSnapshotSchema,
+  SERVER_EVENTS,
+  estimateClockOffset,
+  type Ack,
+  type ClientEvent,
+  type JoinResult,
+  type RoomSnapshot,
+  type Screen,
+  type TimeSample,
+} from "@karaoke/shared";
+import { PendingIntents } from "./pending-intents";
+import { NO_ANSWER, SETUP_FAILURES, isAck } from "./replies";
+import type { PartyStore } from "./storage";
+import type { PartyEnv, PartySocket, PartyState } from "./types";
+
+export type { PartyEnv, PartySocket, PartyState, PartyStatus } from "./types";
+
+export const ACK_TIMEOUT_MS = 8_000;
+export const SYNC_EVERY_MS = 30_000;
+const SAMPLES_KEPT = 12;
+const FIRST_SAMPLES = 4;
+const RESYNC_TRIES = 3;
+export const OUT_OF_SYNC = "Lost track of the party. Trying to catch up";
+
+type Profile = { name: string; avatarEmoji?: string };
+
+export class PartyConnection {
+  private readonly socket: PartySocket;
+  private readonly screen: Screen;
+  private readonly store: PartyStore;
+  private readonly env: PartyEnv;
+  private state: PartyState;
+  private readonly listeners = new Set<(state: PartyState) => void>();
+  private samples: TimeSample[] = [];
+  private stopSync: (() => void) | null = null;
+  private profile: Profile | null = null;
+  private sentHostToken = false;
+  /** Bumped by every join and disconnect; an older join stops at its next await. */
+  private joinGeneration = 0;
+  /** A baseline snapshot is owed: the last resync failed or a snapshot didn't parse. */
+  private needsResync = false;
+  private readonly intents: PendingIntents;
+  private readonly handlers: [string, (...args: unknown[]) => void][];
+
+  constructor(
+    socket: PartySocket,
+    screen: Screen,
+    store: PartyStore,
+    env: PartyEnv
+  ) {
+    this.socket = socket;
+    this.screen = screen;
+    this.store = store;
+    this.env = env;
+    this.intents = new PendingIntents(env.now);
+    this.state = {
+      status: "connecting",
+      connected: false,
+      snapshot: null,
+      offsetMs: 0,
+      notice: null,
+      setupError: null,
+    };
+    this.handlers = [
+      ["connect", () => void this.onConnect()],
+      ["disconnect", () => this.onDisconnect()],
+      [SERVER_EVENTS.snapshot, (raw: unknown) => this.onSnapshot(raw, false)],
+      [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
+    ];
+  }
+
+  start(): void {
+    for (const [event, fn] of this.handlers) this.socket.on(event, fn);
+    if (this.socket.connected) void this.onConnect();
+  }
+
+  stop(): void {
+    for (const [event, fn] of this.handlers) this.socket.off(event, fn);
+    this.stopSync?.();
+    this.stopSync = null;
+    this.listeners.clear();
+  }
+
+  getState = (): PartyState => this.state;
+
+  subscribe = (listener: (state: PartyState) => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private update(patch: Partial<PartyState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener(this.state);
+  }
+
+  /** The room code this phone last joined or was linked to, for the join form. */
+  storedRoomCode(): string | null {
+    return this.store.roomCode.get();
+  }
+
+  dismissNotice(): void {
+    this.update({ notice: null });
+  }
+
+  /** Server time now, by this client's clock estimate. */
+  serverNow(): number {
+    return this.env.now() + this.state.offsetMs;
+  }
+
+  /** Emits with an ack. A dropped connection or a silent server becomes NO_ANSWER. */
+  call<T>(event: ClientEvent, payload: unknown = {}): Promise<Ack<T>> {
+    return new Promise(resolve => {
+      this.socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit(event, payload, (error, reply) =>
+          resolve(error || !isAck(reply) ? NO_ANSWER : (reply as Ack<T>))
+        );
+    });
+  }
+
+  /**
+   * A mutating intent, with an actionId. Until the server gives a final answer, the
+   * same intent keeps the same actionId, so a retry after a lost ack can't apply twice.
+   */
+  async act<T>(event: ClientEvent, payload: object = {}): Promise<Ack<T>> {
+    const { key, actionId } = this.intents.idFor(event, payload);
+    const reply = await this.call<T>(event, { ...payload, actionId });
+    this.intents.settle(key, reply);
+    return reply;
+  }
+
+  /** Phone join form: remembers the room code and joins as a new guest. */
+  register(name: string, roomCode: string, avatarEmoji?: string): void {
+    this.store.roomCode.set(roomCode);
+    this.profile = { name, avatarEmoji };
+    this.update({ setupError: null });
+    if (this.socket.connected) void this.join();
+  }
+
+  /** Stores a host token from host-unlock or set-pin and rejoins with it. */
+  async becomeHost(hostToken: string): Promise<void> {
+    this.store.hostToken.set(hostToken);
+    await this.join();
+  }
+
+  private async onConnect(): Promise<void> {
+    this.update({ connected: true });
+    await this.join();
+  }
+
+  private onDisconnect(): void {
+    this.joinGeneration++;
+    this.stopSync?.();
+    this.stopSync = null;
+    this.update({ connected: false, status: "connecting" });
+  }
+
+  private joinPayload(): object | null {
+    const hostToken = this.store.hostToken.get() ?? undefined;
+    this.sentHostToken = hostToken !== undefined;
+    const base = { contractVersion: CONTRACT_VERSION, screen: this.screen };
+    if (this.screen !== "phone") return { ...base, hostToken };
+    const roomCode = this.store.roomCode.get();
+    const guestToken = this.store.guestToken.get() ?? undefined;
+    if (!roomCode || (!guestToken && !this.profile)) return null;
+    return guestToken
+      ? { ...base, roomCode, guestToken, hostToken }
+      : { ...base, roomCode, hostToken, ...this.profile };
+  }
+
+  /**
+   * Connect, the join form and becoming host can each start a join. Only the latest
+   * one may change state: an older one whose reply lands late stops there.
+   */
+  private async join(): Promise<void> {
+    const generation = ++this.joinGeneration;
+    const current = () => generation === this.joinGeneration;
+    const payload = this.joinPayload();
+    if (!payload) {
+      this.update({ status: "needs-setup" });
+      return;
+    }
+    this.update({ status: "joining" });
+    const reply = await this.call<JoinResult>(CLIENT_EVENTS.join, payload);
+    if (!current()) return;
+    if (!reply.ok) return this.onJoinFailed(reply.code, reply.message);
+    if (reply.data.guestToken) this.store.guestToken.set(reply.data.guestToken);
+    this.profile = null;
+    this.update({ status: "joined", setupError: null });
+    await this.resync(current);
+    if (current()) this.startSync();
+  }
+
+  private async onJoinFailed(code: string, message: string): Promise<void> {
+    if (code === ERROR_CODES.CONTRACT_MISMATCH) return this.onOutdated();
+    if (this.screen === "phone" && code in SETUP_FAILURES) {
+      const forget = SETUP_FAILURES[code];
+      if (forget) this.store[forget].clear();
+      this.update({ status: "needs-setup", setupError: message });
+      return;
+    }
+    this.update({ status: "connecting", notice: message });
+  }
+
+  /** Reloads once per server contract version; after that, asks for an update. */
+  private async onOutdated(): Promise<void> {
+    const server = String((await this.env.serverContract()) ?? "unknown");
+    if (this.store.reloadedFor.get() === server) {
+      this.update({ status: "outdated" });
+      return;
+    }
+    this.store.reloadedFor.set(server);
+    this.env.reload();
+  }
+
+  /**
+   * Takes the snapshot in the ack as the new baseline, whatever its version. Tries a
+   * few times; if none lands, shows a notice and the next clock sync tries again.
+   */
+  async resync(current: () => boolean = () => true): Promise<void> {
+    for (let i = 0; i < RESYNC_TRIES; i++) {
+      const reply = await this.call<RoomSnapshot>(CLIENT_EVENTS.resync);
+      if (!current()) return;
+      if (reply.ok && this.onSnapshot(reply.data, true)) {
+        if (this.state.notice === OUT_OF_SYNC) this.update({ notice: null });
+        this.needsResync = false;
+        return;
+      }
+    }
+    this.needsResync = true;
+    this.update({ notice: OUT_OF_SYNC });
+  }
+
+  /** Applies a snapshot; false if it doesn't parse. A bad push asks for a baseline. */
+  private onSnapshot(raw: unknown, baseline: boolean): boolean {
+    const parsed = RoomSnapshotSchema.safeParse(raw);
+    if (!parsed.success) {
+      console.warn("[party] snapshot refused", parsed.error.issues.slice(0, 3));
+      if (!baseline && !this.needsResync) {
+        this.needsResync = true;
+        void this.resync();
+      }
+      return false;
+    }
+    const next = parsed.data;
+    const current = this.state.snapshot;
+    if (!baseline && current && next.version <= current.version) return true;
+    if (this.sentHostToken && !next.you.isHost) {
+      this.store.hostToken.clear();
+      this.sentHostToken = false;
+    }
+    if (this.screen === "phone") this.store.roomCode.set(next.roomCode);
+    this.update({ snapshot: next });
+    return true;
+  }
+
+  private onServerError(raw: unknown): void {
+    const message = (raw as { message?: unknown } | null)?.message;
+    if (typeof message === "string") this.update({ notice: message });
+  }
+
+  private startSync(): void {
+    this.stopSync?.();
+    void this.sampleClock(FIRST_SAMPLES);
+    this.stopSync = this.env.every(SYNC_EVERY_MS, () => {
+      void this.sampleClock(1);
+      if (this.needsResync) void this.resync();
+    });
+  }
+
+  private async sampleClock(count: number): Promise<void> {
+    for (let i = 0; i < count; i++) {
+      const clientSentAt = this.env.now();
+      const reply = await this.call<{ serverNow: number }>(
+        CLIENT_EVENTS.timeSync,
+        { clientSentAt }
+      );
+      if (!reply.ok) return;
+      const sample = {
+        clientSentAt,
+        serverNow: reply.data.serverNow,
+        clientReceivedAt: this.env.now(),
+      };
+      this.samples = [...this.samples, sample].slice(-SAMPLES_KEPT);
+      this.update({ offsetMs: estimateClockOffset(this.samples) });
+    }
+  }
+}

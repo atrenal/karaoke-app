@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { ConfigProvider } from "@/contexts/ConfigContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,13 +13,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Karaoke For Jellyfin",
+  title: "Karaoke Party",
   description:
-    "A web-based karaoke system that integrates with Jellyfin media server to provide karaoke functionality",
-  keywords: ["karaoke", "jellyfin", "music", "singing", "entertainment"],
-  authors: [{ name: "Karaoke For Jellyfin" }],
-  creator: "Karaoke For Jellyfin",
-  publisher: "Karaoke For Jellyfin",
+    "Karaoke for a room full of friends: queue songs from your phone, sing along on the TV",
+  keywords: ["karaoke", "party", "music", "singing", "entertainment"],
+  authors: [{ name: "Karaoke Party" }],
+  creator: "Karaoke Party",
+  publisher: "Karaoke Party",
   formatDetection: {
     email: false,
     address: false,
@@ -52,24 +51,24 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "Karaoke For Jellyfin",
-    title: "Karaoke For Jellyfin",
+    siteName: "Karaoke Party",
+    title: "Karaoke Party",
     description:
-      "A web-based karaoke system that integrates with Jellyfin media server",
+      "Karaoke for a room full of friends: queue songs from your phone, sing along on the TV",
     images: [
       {
         url: "/icons/icon-512x512.png",
         width: 512,
         height: 512,
-        alt: "Karaoke For Jellyfin Logo",
+        alt: "Karaoke Party logo",
       },
     ],
   },
   twitter: {
     card: "summary",
-    title: "Karaoke For Jellyfin",
+    title: "Karaoke Party",
     description:
-      "A web-based karaoke system that integrates with Jellyfin media server",
+      "Karaoke for a room full of friends: queue songs from your phone, sing along on the TV",
     images: ["/icons/icon-512x512.png"],
   },
 };
@@ -124,7 +123,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ConfigProvider>{children}</ConfigProvider>
+        {children}
       </body>
     </html>
   );

@@ -50,15 +50,15 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The existing app on Node 24 with no Jellyfin: pages, /api/config, and a
-      # join → queue → auto-play → pause → skip socket flow.
-      - name: Legacy app smoke (no Jellyfin)
+      # The party server as `npm start` runs it: pages, health, catalog, and a
+      # join → queue → song → pause → skip flow over the socket contract.
+      - name: Party server smoke
         run: |
-          npm start > app.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
-          node scripts/smoke-legacy.mjs || { cat app.log; exit 1; }
+          KARAOKE_DB=$RUNNER_TEMP/smoke.db npm start > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/healthz > /dev/null && break; sleep 1; done
+          node scripts/smoke-party.mjs || { cat app.log; exit 1; }
 
-  # The production image: workspaces, standalone tracing and the prod-deps copy.
+  # The production image: workspaces, the Next build and the prod-deps copy.
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -77,22 +77,21 @@ jobs:
       - name: Boot image
         run: |
           docker run -d --name karaoke -p 3000:3000 karaoke:ci
-          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
-          curl -sf localhost:3000/api/config
+          for i in $(seq 1 60); do curl -sf localhost:3000/healthz > /dev/null && break; sleep 1; done
+          curl -sf localhost:3000/healthz
 
       # Only for socket.io-client, which the smoke script uses to talk to the container.
       - run: npm ci
 
       - name: Smoke the container
-        run: node scripts/smoke-legacy.mjs
+        run: node scripts/smoke-party.mjs
 
-      # The party server from the same image, on a named volume: it must report
-      # healthy, keep the room across `docker restart`, and stop promptly and cleanly.
-      - name: Party server persists across a restart
+      # A second container on a named volume: it must report healthy, keep the
+      # room across `docker restart`, and stop promptly and cleanly.
+      - name: Party persists across a restart
         run: |
           docker volume create party-data
-          docker run -d --name party -p 3001:3000 -v party-data:/data karaoke:ci \
-            node packages/server/src/main.ts
+          docker run -d --name party -p 3001:3000 -v party-data:/data karaoke:ci
           wait_up() {
             for i in $(seq 1 60); do curl -sf localhost:3001/healthz > /dev/null && return 0; sleep 1; done
             return 1
@@ -120,13 +119,12 @@ jobs:
           docker logs karaoke || true
           docker logs party || true
 
-  # Acceptance suites against a real Jellyfin server (repository secrets). Kept as
-  # their own job so a missing or unreachable server can't hide the results above.
-  # PR 2b moves these to mock songs and drops the secrets.
-  e2e-jellyfin:
+  # Acceptance suites (every Playwright project) against the production build,
+  # with mock songs and a fast time scale: no media server or secrets needed.
+  e2e:
     runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
     needs: test
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -144,14 +142,13 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Create .env.local for acceptance tests
-        run: |
-          echo "JELLYFIN_SERVER_URL=${{ secrets.JELLYFIN_SERVER_URL }}" > .env.local
-          echo "JELLYFIN_API_KEY=${{ secrets.JELLYFIN_API_KEY }}" >> .env.local
-          echo "JELLYFIN_USERNAME=${{ secrets.JELLYFIN_USERNAME }}" >> .env.local
+      - name: Acceptance tests
+        run: npx bddgen && npx playwright test
 
-      - name: Acceptance tests (headless)
-        run: npx bddgen && npx playwright test --project=single-user --project=multi-user
-
-      - name: Full playback tests (headed via xvfb)
-        run: xvfb-run npx playwright test --project=full-playback
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

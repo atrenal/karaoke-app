@@ -14,7 +14,11 @@ import {
 
 export type HostGrant = { hostToken: string; expiresAt: number };
 
-/** Failed PIN attempts allowed per client address, and in total, in a sliding minute. */
+/**
+ * Failed PIN attempts allowed per client address, and in total, in a sliding minute.
+ * The address is the socket's remote address: behind a reverse proxy every client
+ * shares the proxy's, so only the total limit really applies there.
+ */
 export const PIN_ATTEMPTS = { perClient: 5, total: 20, windowMs: 60_000 };
 
 export class HostAuth {

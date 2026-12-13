@@ -10,13 +10,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run kill-server && node server.js",
-    "dev:next": "next dev --turbopack",
+    "dev": "node packages/server/src/main.ts",
     "build": "next build",
-    "kill-server": "pkill -f \"node.*server.js\" || true",
     "build:android-tv": "node scripts/build-tv-apk.js",
-    "start": "NODE_ENV=production node server.js",
-    "start:next": "next start",
+    "start": "NODE_ENV=production node packages/server/src/main.ts",
     "lint": "lint-staged",
     "lint:check": "eslint src/ packages/ --quiet",
     "format": "prettier --write .",
@@ -29,7 +26,7 @@
     "test:shared-node": "node --test packages/shared/smoke/node-runtime.test.ts",
     "typecheck:shared": "tsc -p packages/shared/tsconfig.json",
     "typecheck:server": "tsc -p packages/server/tsconfig.json",
-    "party:server": "node packages/server/src/main.ts",
+    "party:server": "node packages/server/src/main.ts --no-web",
     "hash-pin": "node packages/server/scripts/hash-pin.ts",
     "prepare": "husky"
   },
@@ -42,19 +39,15 @@
     ]
   },
   "dependencies": {
-    "@headlessui/react": "^2.2.4",
     "@heroicons/react": "^2.2.0",
-    "@jellyfin/sdk": "^0.11.0",
     "@karaoke/shared": "*",
     "@types/qrcode": "^1.5.5",
     "next": "16.1.0",
-    "node-fetch": "^2.7.0",
     "qrcode": "^1.5.4",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "socket.io": "^4.8.1",
-    "socket.io-client": "^4.8.1",
-    "ws": "^8.18.3"
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@cypress/code-coverage": "^3.14.5",
@@ -66,7 +59,6 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^6.0.2",
     "@vitest/coverage-istanbul": "^4.1.8",
     "cypress": "^14.5.3",

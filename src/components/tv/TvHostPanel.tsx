@@ -1,0 +1,59 @@
+"use client";
+
+import { XMarkIcon } from "@heroicons/react/24/outline";
+import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
+import { HostUnlock } from "@/components/host/HostUnlock";
+import { PlaybackButtons } from "@/components/host/PlaybackButtons";
+import type { PartyConnection } from "@/party/connection";
+
+type Props = {
+  connection: PartyConnection;
+  snapshot: RoomSnapshot;
+  onClose(): void;
+};
+
+/** Press H on the TV: host playback controls, behind the host PIN. */
+export function TvHostPanel({ connection, snapshot, onClose }: Props) {
+  const mirror = snapshot.you.tvRole === "mirror";
+  return (
+    <div
+      data-testid="host-controls"
+      role="dialog"
+      aria-label="Host controls"
+      className="absolute left-6 top-20 z-50 w-96 space-y-4 rounded-xl bg-gray-900/95 p-6 shadow-xl"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Host controls</h2>
+        <button
+          type="button"
+          aria-label="Close host controls"
+          onClick={onClose}
+          className="rounded-full p-1 hover:bg-gray-800 focus:ring-2 focus:ring-purple-400"
+        >
+          <XMarkIcon className="w-6 h-6" aria-hidden />
+        </button>
+      </div>
+      {snapshot.you.isHost ? (
+        <>
+          <PlaybackButtons connection={connection} snapshot={snapshot} dark />
+          {mirror && (
+            <button
+              type="button"
+              data-testid="tv-claim-button"
+              onClick={() => connection.act(CLIENT_EVENTS.tvClaim)}
+              className="w-full rounded-lg bg-purple-600 py-3 font-semibold focus:ring-2 focus:ring-purple-400"
+            >
+              Take over as main TV
+            </button>
+          )}
+        </>
+      ) : (
+        <HostUnlock
+          connection={connection}
+          pinSet={snapshot.rules.pinSet}
+          dark
+        />
+      )}
+    </div>
+  );
+}

@@ -49,6 +49,24 @@ export function ackSchema<T extends z.ZodType>(data: T) {
   ]);
 }
 
+/**
+ * Failures a retry might not repeat: waiting, joining or unlocking can change them.
+ * The server never remembers these for an actionId, and a client keeps the same
+ * actionId when it retries after one (or after no answer at all).
+ */
+export const RETRYABLE_ERROR_CODES: ReadonlySet<ErrorCode> = new Set([
+  ERROR_CODES.RATE_LIMITED,
+  ERROR_CODES.INTERNAL,
+  ERROR_CODES.NOT_JOINED,
+  ERROR_CODES.NOT_HOST,
+  ERROR_CODES.CONTRACT_MISMATCH,
+]);
+
+/** A reply the server remembers for its actionId: a success or a lasting failure. */
+export function isFinalReply(reply: Ack<unknown>): boolean {
+  return reply.ok || !RETRYABLE_ERROR_CODES.has(reply.code);
+}
+
 export function ok<T>(data: T): AckOk<T> {
   return { ok: true, data };
 }

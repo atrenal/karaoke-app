@@ -1,33 +1,16 @@
-@admin
-Feature: Playback Controls
-  As the karaoke admin
-  I want to control playback of the current song
-  So that I can manage the karaoke experience
+@tv @host
+Feature: Host controls on the TV
+  As the host standing at the TV
+  I want to press H and control playback there
+  So that I don't need my phone
 
-  Background:
-    Given the admin has completed setup with name "Admin"
-    And the admin is on the playback tab
-
-  Scenario: Playback controls are displayed
-    Then I should see the playback controls section
-    And I should see the play/pause button
-    And I should see the skip button
-
-  Scenario: Volume slider adjusts volume
-    Then I should see the volume slider
-    When I set the volume to 50
-    Then the volume display should show "50%"
-
-  Scenario: Mute button toggles audio
-    When I click the mute button
-    Then the audio should be muted
-    When I click the mute button again
-    Then the audio should be unmuted
-
-  Scenario: Lyrics timing offset adjustment
-    Then I should see the lyrics timing control
-    When I click the lyrics offset plus button
-    Then the lyrics offset should increase by 1 second
-    When I click the lyrics offset minus button
-    Then the lyrics offset should decrease by 1 second
-
+  Scenario: The TV's host controls need the PIN, then pause the song
+    Given the TV is open
+    And "Alice" has joined the party
+    When "Alice" adds "Neon Nights" to the queue
+    Then the TV is playing "Neon Nights"
+    When I press "h" on the TV
+    Then the TV shows the host controls
+    When I unlock the TV's host controls
+    And I press pause in the TV's host controls
+    Then the TV shows the song as paused

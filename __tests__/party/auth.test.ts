@@ -25,6 +25,25 @@ describe("secrets", () => {
     expect(hashPin("4821")).not.toBe(hash);
   });
 
+  it("accepts only scrypt parameters this server could have used", () => {
+    const [, , , , salt, key] = hashPin("4821").split("$");
+    const make = (N: number, r: number, p: number, s = salt, k = key) =>
+      ["scrypt", N, r, p, s, k].join("$");
+    expect(isPinHash(make(16384, 8, 1))).toBe(true);
+    expect(isPinHash(make(32768, 8, 1))).toBe(true);
+    expect(isPinHash(make(8192, 8, 1))).toBe(false); // too weak
+    expect(isPinHash(make(20000, 8, 1))).toBe(false); // not a power of two
+    expect(isPinHash(make(16384, 0, 1))).toBe(false);
+    expect(isPinHash(make(16384, 17, 1))).toBe(false);
+    expect(isPinHash(make(16384, 8, 0))).toBe(false);
+    expect(isPinHash(make(16384, 8, 5))).toBe(false);
+    expect(isPinHash(make(1 << 20, 8, 1))).toBe(false); // over Node's memory limit
+    expect(isPinHash(make(16384, 8, 1, "c2FsdA"))).toBe(false); // short salt
+    expect(isPinHash(make(16384, 8, 1, salt, "a2V5"))).toBe(false); // short key
+    expect(isPinHash(make(16384, 8, 1, salt, key + key + key))).toBe(false);
+    expect(isPinHash("scrypt$1")).toBe(false);
+  });
+
   it("issues URL-safe tokens and hashes them", () => {
     const token = newToken();
     expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);

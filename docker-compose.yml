@@ -1,4 +1,3 @@
-version: "3.8"
 services:
   karaoke-app:
     build: .
@@ -6,39 +5,17 @@ services:
     ports:
       - 3967:3000
     environment:
-      # Jellyfin Configuration
-      - JELLYFIN_SERVER_URL=${JELLYFIN_SERVER_URL:-http://host.docker.internal:8096}
-      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
-      - JELLYFIN_USERNAME=${JELLYFIN_USERNAME}
-
-      # OPTIONAL Karaoke video library (name or id). Unset = MusicVideo items only
-      - KARAOKE_VIDEO_LIBRARY=${KARAOKE_VIDEO_LIBRARY}
-      # Optional: auto-queue a playlist whenever the queue is empty
-      - AUTOPLAY_PLAYLIST=${AUTOPLAY_PLAYLIST}
-      - AUTOPLAY_PLAYLIST_SHUFFLE=${AUTOPLAY_PLAYLIST_SHUFFLE:-false}
-
-      # Party server: host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env;
-      # written literally in this file, every $ would need doubling to $$.
+      # Host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env; written
+      # literally in this file, every $ would need doubling to $$.
       - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
       - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
-
-      # TV Display Timing Configuration (in milliseconds)
-      - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
       - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
-      - CONTROLS_AUTO_HIDE_DELAY=${CONTROLS_AUTO_HIDE_DELAY:-10000}
-      - AUTOPLAY_DELAY=${AUTOPLAY_DELAY:-500}
-      - QUEUE_AUTOPLAY_DELAY=${QUEUE_AUTOPLAY_DELAY:-1000}
-      - TIME_UPDATE_INTERVAL=${TIME_UPDATE_INTERVAL:-2000}
-
-      # System Configuration
-      - NODE_ENV=production
-      - PORT=3000
-      - HOSTNAME=0.0.0.0
+      - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
     volumes:
-      # The party database (KARAOKE_DB=/data/karaoke.db). A named volume, so it's
-      # writable by the container's user; see DOCKER.md before using a host folder.
+      # The party database (KARAOKE_DB=/data/karaoke.db): guests, the queue,
+      # history and scores survive restarts. A named volume, so it's writable by
+      # the container's user; see DOCKER.md before using a host folder.
       - karaoke-data:/data
     restart: always
-networks: {}
 volumes:
   karaoke-data:

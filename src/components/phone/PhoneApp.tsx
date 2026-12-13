@@ -1,0 +1,161 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import {
+  CLIENT_EVENTS,
+  type AddSongResult,
+  type RoomSnapshot,
+  type Track,
+} from "@karaoke/shared";
+import { AppHeader } from "@/components/mobile/AppHeader";
+import { ConfirmationDialog } from "@/components/mobile/ConfirmationDialog";
+import {
+  NavigationTabs,
+  type TabType,
+} from "@/components/mobile/NavigationTabs";
+import type { PartyConnection, PartyState } from "@/party/connection";
+import { useParty, useServerNow } from "@/party/PartyProvider";
+import { formatEta } from "@/party/format";
+import { useTrackHistory } from "@/party/useTrackHistory";
+import { CatalogBrowser } from "./CatalogBrowser";
+import { JoinForm } from "./JoinForm";
+import { MySongs } from "./MySongs";
+import { PhoneQueue } from "./PhoneQueue";
+import { StatusScreen } from "./StatusScreen";
+
+type Dialog = { title: string; message: string; type: "success" | "error" };
+
+function queueCount(snapshot: RoomSnapshot): number {
+  return snapshot.queue.scope === "full"
+    ? snapshot.queue.items.length
+    : snapshot.queue.total;
+}
+
+type ShowDialog = (dialog: Dialog) => void;
+
+/** Add and remove, with the reply shown in the dialog. */
+function useSongActions(
+  connection: PartyConnection,
+  record: (track: Track) => void,
+  show: ShowDialog
+) {
+  const addSong = async (track: Track) => {
+    const reply = await connection.act<AddSongResult>(CLIENT_EVENTS.addSong, {
+      trackId: track.id,
+    });
+    if (!reply.ok) {
+      show({ title: "Not added", message: reply.message, type: "error" });
+      return;
+    }
+    record(track);
+    const { position, etaAt } = reply.data;
+    show({
+      title: "Added to the queue!",
+      message: `${track.title} is number ${position}, ${formatEta(etaAt, connection.serverNow())}.`,
+      type: "success",
+    });
+  };
+
+  const removeSong = async (queueItemId: string) => {
+    const reply = await connection.act(CLIENT_EVENTS.removeSong, {
+      queueItemId,
+    });
+    if (!reply.ok) {
+      show({ title: "Not removed", message: reply.message, type: "error" });
+    }
+  };
+
+  return { addSong, removeSong };
+}
+
+type JoinedProps = {
+  connection: PartyConnection;
+  state: PartyState;
+  snapshot: RoomSnapshot;
+};
+
+/** The phone once it's in the party: search, the queue and My Songs. */
+function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
+  const serverNow = useServerNow(1000);
+  const [tab, setTab] = useState<TabType>("search");
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const history = useTrackHistory(snapshot.you.guestId);
+  // Stable, so the dialog's auto-close timer survives the clock re-rendering.
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const { addSong, removeSong } = useSongActions(
+    connection,
+    history.record,
+    setDialog
+  );
+  const me = snapshot.guests.find(g => g.id === snapshot.you.guestId);
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <AppHeader
+        isConnected={state.connected}
+        userName={me ? `${me.avatarEmoji} ${me.name}` : ""}
+        error={state.notice}
+      />
+      <NavigationTabs
+        activeTab={tab}
+        onTabChange={setTab}
+        queueCount={queueCount(snapshot)}
+      />
+      {tab === "search" && (
+        <div data-testid="search-content">
+          <CatalogBrowser onAdd={addSong} />
+        </div>
+      )}
+      {tab === "queue" && (
+        <div data-testid="queue-content">
+          <PhoneQueue
+            snapshot={snapshot}
+            serverNow={serverNow}
+            onRemove={removeSong}
+          />
+        </div>
+      )}
+      {tab === "my-songs" && (
+        <div data-testid="my-songs-content">
+          <MySongs
+            entries={history.entries}
+            onToggleFavorite={history.toggle}
+            onAdd={addSong}
+          />
+        </div>
+      )}
+      <ConfirmationDialog
+        isOpen={dialog !== null}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        type={dialog?.type ?? "success"}
+        autoCloseDelay={dialog?.type === "error" ? 0 : 2000}
+        onClose={closeDialog}
+      />
+    </div>
+  );
+}
+
+/** Shows the join form until the phone is in a party, then the party screens. */
+export function PhoneApp() {
+  const { connection, state } = useParty();
+  const snapshot = state.snapshot;
+
+  if (state.status === "outdated") return <StatusScreen kind="outdated" />;
+  const onForm =
+    state.status === "needs-setup" || (state.status === "joining" && !snapshot);
+  if (onForm) {
+    return (
+      <JoinForm
+        roomCode={connection?.storedRoomCode() ?? null}
+        error={state.setupError}
+        busy={state.status === "joining"}
+        onJoin={(name, code) => connection?.register(name, code)}
+      />
+    );
+  }
+  if (!connection || !snapshot) return <StatusScreen kind="connecting" />;
+  return (
+    <JoinedPhone connection={connection} state={state} snapshot={snapshot} />
+  );
+}
