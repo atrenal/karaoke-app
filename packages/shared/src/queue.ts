@@ -22,8 +22,11 @@ export const MyQueuedSongSchema = z.object({
   item: QueueItemSchema,
   /** 1-based position among pending songs. */
   position: z.number().int().positive(),
-  /** Server ms estimate of when it starts. */
-  etaAt: z.number().int(),
+  /**
+   * Server ms estimate of when it starts, or null while the room is stopped or the
+   * song on stage is paused (any estimate would be confidently wrong).
+   */
+  etaAt: z.number().int().nullable(),
 });
 export type MyQueuedSong = z.infer<typeof MyQueuedSongSchema>;
 

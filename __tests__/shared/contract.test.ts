@@ -51,7 +51,7 @@ describe("ids", () => {
   it("room codes are 4 letters without I or O", () => {
     expect(RoomCodeSchema.safeParse("KRAZ").success).toBe(true);
     expect(RoomCodeSchema.safeParse("KRAI").success).toBe(false);
-    expect(RoomCodeSchema.safeParse("kraz").success).toBe(false);
+    expect(RoomCodeSchema.parse(" kraz ")).toBe("KRAZ");
   });
 
   it("action ids are URL-safe and random", () => {
@@ -102,20 +102,33 @@ describe("tracks", () => {
 describe("intents", () => {
   it("join needs a valid room code and screen", () => {
     expect(
-      JoinSchema.safeParse({ roomCode: "KRAZ", screen: "phone", name: "Bo" })
-        .success
+      JoinSchema.safeParse({
+        contractVersion: 1,
+        roomCode: "KRAZ",
+        screen: "phone",
+        name: "Bo",
+      }).success
     ).toBe(true);
     expect(
-      JoinSchema.safeParse({ roomCode: "KRAZ", screen: "fridge" }).success
+      JoinSchema.safeParse({
+        contractVersion: 1,
+        roomCode: "KRAZ",
+        screen: "fridge",
+      }).success
     ).toBe(false);
   });
 
   it("only phones need the room code", () => {
-    expect(JoinSchema.safeParse({ screen: "phone", name: "Bo" }).success).toBe(
-      false
-    );
-    expect(JoinSchema.safeParse({ screen: "tv" }).success).toBe(true);
-    expect(JoinSchema.safeParse({ screen: "admin" }).success).toBe(true);
+    expect(
+      JoinSchema.safeParse({ contractVersion: 1, screen: "phone", name: "Bo" })
+        .success
+    ).toBe(false);
+    expect(
+      JoinSchema.safeParse({ contractVersion: 1, screen: "tv" }).success
+    ).toBe(true);
+    expect(
+      JoinSchema.safeParse({ contractVersion: 1, screen: "admin" }).success
+    ).toBe(true);
   });
 
   it("add-song sends only a track id", () => {

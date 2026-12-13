@@ -8,7 +8,7 @@ import {
   QueueItemIdSchema,
   RoomCodeSchema,
 } from "./ids.ts";
-import { AvatarSchema, GuestNameSchema } from "./guest.ts";
+import { AvatarInputSchema, GuestNameSchema } from "./guest.ts";
 import { TrackIdSchema } from "./track.ts";
 import { SCREENS } from "./snapshot.ts";
 
@@ -17,16 +17,18 @@ import { SCREENS } from "./snapshot.ts";
 
 /**
  * Phones must send the room code (from the QR link). The TV and admin screens
- * display the code, so they join without it.
+ * display the code, so they join without it. A contractVersion other than the
+ * server's is refused with CONTRACT_MISMATCH.
  */
 export const JoinSchema = z
   .object({
+    contractVersion: z.number().int().positive(),
     roomCode: RoomCodeSchema.optional(),
     screen: z.enum(SCREENS),
     /** Phones: present to resume, absent to register (then name is required). */
     guestToken: GuestTokenSchema.optional(),
     name: GuestNameSchema.optional(),
-    avatarEmoji: AvatarSchema.optional(),
+    avatarEmoji: AvatarInputSchema.optional(),
     hostToken: HostTokenSchema.optional(),
   })
   .refine(j => j.screen !== "phone" || j.roomCode !== undefined, {
@@ -43,7 +45,7 @@ export const JoinResultSchema = z.object({
 export const UpdateProfileSchema = z.object({
   actionId: ActionIdSchema,
   name: GuestNameSchema.optional(),
-  avatarEmoji: AvatarSchema.optional(),
+  avatarEmoji: AvatarInputSchema.optional(),
 });
 
 /** Ack data is { serverNow }; the client samples RTT around it. */
@@ -64,7 +66,8 @@ export const AddSongResultSchema = z.object({
   queueItemId: QueueItemIdSchema,
   /** 1-based among pending songs, after fair-rotation placement. */
   position: z.number().int().positive(),
-  etaAt: z.number().int(),
+  /** Null while the room is stopped or the current song is paused. */
+  etaAt: z.number().int().nullable(),
 });
 
 export const RemoveSongSchema = z.object({

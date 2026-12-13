@@ -11,8 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Everything that needs no external service.
   test:
-    runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +43,67 @@ jobs:
 
       - name: CRAP score analysis
         run: node scripts/crap-check.js
+
+      - name: Build
+        run: npm run build
+
+      # The existing app on Node 24 with no Jellyfin: pages, /api/config, and a
+      # join → queue → auto-play → pause → skip socket flow.
+      - name: Legacy app smoke (no Jellyfin)
+        run: |
+          npm start > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
+          node scripts/smoke-legacy.mjs || { cat app.log; exit 1; }
+
+  # The production image: workspaces, standalone tracing and the prod-deps copy.
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Build image
+        run: docker build -t karaoke:ci .
+
+      - name: Boot image
+        run: |
+          docker run -d --name karaoke -p 3000:3000 karaoke:ci
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/config > /dev/null && break; sleep 1; done
+          curl -sf localhost:3000/api/config
+
+      # Only for socket.io-client, which the smoke script uses to talk to the container.
+      - run: npm ci
+
+      - name: Smoke the container
+        run: node scripts/smoke-legacy.mjs
+
+      - name: Container logs
+        if: always()
+        run: docker logs karaoke || true
+
+  # Acceptance suites against a real Jellyfin server (repository secrets). Kept as
+  # their own job so a missing or unreachable server can't hide the results above.
+  # PR 2b moves these to mock songs and drops the secrets.
+  e2e-jellyfin:
+    runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
+    needs: test
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - run: npm ci
 
       - name: Build
         run: npm run build
