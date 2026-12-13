@@ -3,8 +3,10 @@
 import { useState } from "react";
 import type { RoomSnapshot } from "@karaoke/shared";
 import { HostUnlock } from "@/components/host/HostUnlock";
+import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
+import { useRoomLink } from "@/party/useRoomLink";
 import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
 
@@ -47,8 +49,19 @@ export function AdminApp() {
   const serverNow = useServerNow(500);
   const [tab, setTab] = useState<Tab>("playback");
   const snapshot = state.snapshot;
+  useRoomLink(snapshot?.roomCode);
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" />;
+  if (connection && state.status === "needs-setup") {
+    return (
+      <ScreenSetup
+        connection={connection}
+        screen="admin"
+        error={state.setupError}
+        busy={false}
+      />
+    );
+  }
   if (!connection || !snapshot) return <StatusScreen kind="connecting" />;
 
   return (

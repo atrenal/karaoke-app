@@ -72,5 +72,13 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.tvClaim,
 ];
 
+/** Events a socket may send before it has joined. */
+export const PRE_JOIN_EVENTS: readonly ClientEvent[] = [
+  CLIENT_EVENTS.join,
+  CLIENT_EVENTS.timeSync,
+  CLIENT_EVENTS.hostUnlock,
+  CLIENT_EVENTS.setPin,
+];
+
 /** Events with no ack callback. */
 export const UNACKED_EVENTS: readonly ClientEvent[] = [CLIENT_EVENTS.cheer];

@@ -101,6 +101,26 @@ export function skipReached(
   return counted > 0 && counted >= votesNeeded(eligible.size);
 }
 
+export type TokenBucket = { tokens: number; updatedAt: number };
+
+/**
+ * Token bucket: refills one token per refillMs up to size; an event is allowed only
+ * if a whole token is there. Always returns a fresh bucket.
+ */
+export function takeToken(
+  bucket: TokenBucket,
+  now: number,
+  limits: { size: number; refillMs: number }
+): { allowed: boolean; bucket: TokenBucket } {
+  const elapsed = Math.max(0, now - bucket.updatedAt);
+  const tokens = Math.min(
+    limits.size,
+    bucket.tokens + elapsed / limits.refillMs
+  );
+  if (tokens < 1) return { allowed: false, bucket: { tokens, updatedAt: now } };
+  return { allowed: true, bucket: { tokens: tokens - 1, updatedAt: now } };
+}
+
 /** Guest colors cycle through the palette by join order. */
 export function colorForIndex(index: number): string {
   const n = COLORS.length;

@@ -38,7 +38,7 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 
 ## Environment
 
-Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`. `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
+Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `ROOM_CODE` (pins the room code; the TV and admin screens join with `?room=` or a host token), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`. `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
 
 ## Commands
 

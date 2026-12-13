@@ -31,9 +31,15 @@ function testEnv(over: Partial<PartyEnv> = {}): PartyEnv {
   };
 }
 
-function newStore(): PartyStore {
-  return createPartyStore(memoryStorage(), memoryStorage());
+function newStore(roomCode?: string): PartyStore {
+  const store = createPartyStore(memoryStorage(), memoryStorage());
+  if (roomCode) store.roomCode.set(roomCode);
+  return store;
 }
+
+/** TV and admin screens open with their `?room=` link; phones start empty. */
+const storeFor = (screen: Screen, roomCode: string) =>
+  newStore(screen === "phone" ? undefined : roomCode);
 
 async function until(
   connection: PartyConnection,
@@ -65,7 +71,11 @@ describe("PartyConnection on the party server", () => {
     await h.close();
   });
 
-  function open(screen: Screen, store = newStore(), env = testEnv()) {
+  function open(
+    screen: Screen,
+    store = storeFor(screen, h.party.room.state.roomCode),
+    env = testEnv()
+  ) {
     const socket = connect(h.url, {
       transports: ["websocket"],
       forceNew: true,
@@ -163,10 +173,51 @@ describe("PartyConnection on the party server", () => {
   });
 
   it("forgets a host token that no longer grants host rights", async () => {
-    const store = newStore();
+    const store = newStore(h.party.room.state.roomCode);
     store.hostToken.set("y".repeat(40));
     const { connection } = open("admin", store);
     await until(connection, s => s.snapshot !== null);
+    expect(store.hostToken.get()).toBeNull();
+  });
+
+  it("shows the TV's setup form without a room code, then joins with one", async () => {
+    const store = newStore();
+    const { connection } = open("tv", store);
+    await until(connection, s => s.status === "needs-setup");
+    connection.enterRoomCode(
+      "ZZZZ" === h.party.room.state.roomCode ? "YYYY" : "ZZZZ"
+    );
+    const refused = await until(connection, s => s.setupError !== null);
+    expect(refused.status).toBe("needs-setup");
+    expect(store.roomCode.get()).toBeNull();
+    connection.enterRoomCode(h.party.room.state.roomCode);
+    const joined = await until(connection, s => s.snapshot !== null);
+    expect(joined.snapshot!.you.screen).toBe("tv");
+    expect(store.roomCode.get()).toBe(h.party.room.state.roomCode);
+  });
+
+  it("unlocks an admin screen with the PIN before it knows the room code", async () => {
+    const store = newStore();
+    const { connection } = open("admin", store);
+    await until(connection, s => s.status === "needs-setup");
+    const reply = await unlockHost(connection, "2468", true);
+    expect(reply).toMatchObject({ ok: false, code: ERROR_CODES.PIN_NOT_SET });
+    expect((await unlockHost(connection, "2468", false)).ok).toBe(true);
+    const joined = await until(
+      connection,
+      s => s.snapshot?.you.isHost === true
+    );
+    expect(joined.snapshot!.you.screen).toBe("admin");
+    // It learns the code from its snapshot, so it can rejoin without the token.
+    expect(store.roomCode.get()).toBe(h.party.room.state.roomCode);
+  });
+
+  it("forgets a lapsed host token when it was the screen's only way in", async () => {
+    const store = newStore();
+    store.hostToken.set("y".repeat(40));
+    const { connection } = open("tv", store);
+    const state = await until(connection, s => s.setupError !== null);
+    expect(state.status).toBe("needs-setup");
     expect(store.hostToken.get()).toBeNull();
   });
 
@@ -256,7 +307,7 @@ function happy(over: Record<string, unknown> = {}): Responder {
 function fake(
   respond: Responder,
   screen: Screen = "tv",
-  store = newStore(),
+  store = storeFor(screen, "ABCD"),
   env = testEnv()
 ) {
   const socket = new FakeSocket(respond);
@@ -288,7 +339,7 @@ describe("PartyConnection edges", () => {
       code: ERROR_CODES.CONTRACT_MISMATCH,
       message: "x",
     };
-    const store = newStore();
+    const store = newStore("ABCD");
     const env = testEnv({ serverContract: async () => 3 });
     fake(happy({ join: mismatch }), "tv", store, env);
     await vi.waitFor(() => expect(env.reload).toHaveBeenCalledTimes(1));
@@ -308,7 +359,7 @@ describe("PartyConnection edges", () => {
     const { store, env } = fake(
       happy({ join: mismatch }),
       "tv",
-      newStore(),
+      newStore("ABCD"),
       testEnv({ serverContract: async () => null })
     );
     await vi.waitFor(() => expect(env.reload).toHaveBeenCalled());
@@ -340,9 +391,16 @@ describe("PartyConnection edges", () => {
     expect(connection.getState().snapshot!.version).toBe(5);
     socket.fire("room-snapshot", snapshot({ version: 6 }));
     expect(connection.getState().snapshot!.version).toBe(6);
-    // A resync is a new baseline even when its version is lower.
+    // On the same connection, a resync ack that a newer push overtook is older.
     await connection.resync();
-    expect(connection.getState().snapshot!.version).toBe(5);
+    expect(connection.getState().snapshot!.version).toBe(6);
+    // After a reconnect, the resync is the new baseline even with a lower version.
+    socket.fire("disconnect");
+    socket.fire("connect");
+    await until(
+      connection,
+      s => s.status === "joined" && s.snapshot?.version === 5
+    );
   });
 
   it("keeps a failed resync from replacing the snapshot", async () => {
@@ -379,7 +437,7 @@ describe("PartyConnection edges", () => {
         return () => (tick = null);
       },
     });
-    const { connection, socket } = fake(happy(), "tv", newStore(), env);
+    const { connection, socket } = fake(happy(), "tv", newStore("ABCD"), env);
     socket.respond = event => {
       if (event === "time-sync") {
         syncs++;
@@ -403,7 +461,12 @@ describe("PartyConnection edges", () => {
   it("joins when the socket connects later, and stop removes every listener", async () => {
     const socket = new FakeSocket(happy());
     socket.connected = false;
-    const connection = new PartyConnection(socket, "tv", newStore(), testEnv());
+    const connection = new PartyConnection(
+      socket,
+      "tv",
+      newStore("ABCD"),
+      testEnv()
+    );
     const seen: string[] = [];
     connection.subscribe(s => seen.push(s.status));
     connection.start();
@@ -542,7 +605,7 @@ describe("PartyConnection retries and join races", () => {
         return ++joins === 1 ? slow.promise : ok({ isHost: true });
       },
       "tv",
-      newStore(),
+      newStore("ABCD"),
       env
     );
     await connection.becomeHost("h".repeat(40));
@@ -581,7 +644,7 @@ describe("PartyConnection retries and join races", () => {
           ? TIMEOUT
           : happy()(event, payload),
       "tv",
-      newStore(),
+      newStore("ABCD"),
       env
     );
     await until(connection, s => s.notice === OUT_OF_SYNC);

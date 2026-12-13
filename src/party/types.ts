@@ -41,3 +41,12 @@ export type PartyState = {
   /** Why the phone is back on the join form. */
   setupError: string | null;
 };
+
+export const INITIAL_PARTY_STATE: PartyState = {
+  status: "connecting",
+  connected: false,
+  snapshot: null,
+  offsetMs: 0,
+  notice: null,
+  setupError: null,
+};

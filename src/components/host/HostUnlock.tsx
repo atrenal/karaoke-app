@@ -1,27 +1,53 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LockClosedIcon } from "@heroicons/react/24/outline";
-import { PinSchema } from "@karaoke/shared";
+import { ERROR_CODES, PinSchema, type Ack } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
 import { unlockHost } from "@/party/host";
 
+/**
+ * What the form shows after a reply: the server may know better than the form
+ * whether a PIN is set (a screen setting up before it joined guesses "set").
+ */
+export function afterUnlock(
+  reply: Ack<unknown>,
+  pinSet: boolean
+): { pinSet: boolean; error: string | null } {
+  if (reply.ok) return { pinSet: true, error: null };
+  if (reply.code === ERROR_CODES.PIN_NOT_SET) {
+    return {
+      pinSet: false,
+      error: "No host PIN yet. Choose one to run this party",
+    };
+  }
+  const known = reply.code === ERROR_CODES.PIN_ALREADY_SET || pinSet;
+  return { pinSet: known, error: reply.message };
+}
+
 type HostUnlockProps = {
   connection: PartyConnection;
+  /** From the snapshot. A screen that hasn't joined yet can't know: assume set. */
   pinSet: boolean;
   dark?: boolean;
 };
 
-/** Enter the host PIN, or choose one when the party has none yet. */
+/**
+ * Enter the host PIN, or choose one when the party has none yet. If the server
+ * says otherwise than `pinSet` (a screen setting up before it joined), the form
+ * switches to match.
+ */
 export function HostUnlock({
   connection,
-  pinSet,
+  pinSet: knownPinSet,
   dark = false,
 }: HostUnlockProps) {
   const [pin, setPin] = useState("");
+  const [pinSet, setPinSet] = useState(knownPinSet);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const valid = PinSchema.safeParse(pin).success;
+  useEffect(() => setPinSet(knownPinSet), [knownPinSet]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,7 +56,9 @@ export function HostUnlock({
     const reply = await unlockHost(connection, pin, pinSet);
     setBusy(false);
     if (reply.ok) setPin("");
-    setError(reply.ok ? null : reply.message);
+    const next = afterUnlock(reply, pinSet);
+    setPinSet(next.pinSet);
+    setError(next.error);
   };
 
   const text = dark ? "text-white" : "text-gray-900";

@@ -126,6 +126,7 @@ describe("party HTTP routes", () => {
     const socket = connect(base, { transports: ["websocket"], forceNew: true });
     const reply = await socket.emitWithAck("join", {
       contractVersion: CONTRACT_VERSION,
+      roomCode: party.room.state.roomCode,
       screen: "tv",
     });
     expect(reply.ok).toBe(true);

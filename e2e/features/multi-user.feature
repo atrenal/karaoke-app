@@ -33,3 +33,9 @@ Feature: Singing together
   Scenario: The TV shows the lobby when nothing is queued
     Given the TV is open
     Then the TV shows the lobby
+
+  Scenario: A TV opened without the room code asks for it, then keeps it
+    Given the TV is opened without its room code
+    When the TV is given the room code
+    Then the TV shows the lobby
+    And the TV address keeps the room code

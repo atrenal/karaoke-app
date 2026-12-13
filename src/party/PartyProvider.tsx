@@ -12,16 +12,10 @@ import {
 } from "react";
 import type { Screen } from "@karaoke/shared";
 import { openBrowserParty } from "./browser";
+import { INITIAL_PARTY_STATE } from "./types";
 import type { PartyConnection, PartyState } from "./connection";
 
-const INITIAL: PartyState = {
-  status: "connecting",
-  connected: false,
-  snapshot: null,
-  offsetMs: 0,
-  notice: null,
-  setupError: null,
-};
+const INITIAL: PartyState = INITIAL_PARTY_STATE;
 
 type PartyContextValue = {
   connection: PartyConnection | null;

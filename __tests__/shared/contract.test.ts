@@ -12,6 +12,7 @@ import {
   MoveSongSchema,
   PinSchema,
   PlaybackSchema,
+  CONTRACT_VERSION,
   QueueViewSchema,
   RoomCodeSchema,
   RoomSnapshotSchema,
@@ -118,17 +119,17 @@ describe("intents", () => {
     ).toBe(false);
   });
 
-  it("only phones need the room code", () => {
-    expect(
-      JoinSchema.safeParse({ contractVersion: 1, screen: "phone", name: "Bo" })
-        .success
-    ).toBe(false);
-    expect(
-      JoinSchema.safeParse({ contractVersion: 1, screen: "tv" }).success
-    ).toBe(true);
-    expect(
-      JoinSchema.safeParse({ contractVersion: 1, screen: "admin" }).success
-    ).toBe(true);
+  it("needs the room code, or a host token on the TV and admin screens", () => {
+    const hostToken = "h".repeat(32);
+    const join = (more: object) =>
+      JoinSchema.safeParse({ contractVersion: 2, ...more }).success;
+    expect(join({ screen: "phone", name: "Bo" })).toBe(false);
+    expect(join({ screen: "phone", name: "Bo", hostToken })).toBe(false);
+    expect(join({ screen: "tv" })).toBe(false);
+    expect(join({ screen: "admin" })).toBe(false);
+    expect(join({ screen: "tv", roomCode: "kraz" })).toBe(true);
+    expect(join({ screen: "tv", hostToken })).toBe(true);
+    expect(join({ screen: "admin", hostToken })).toBe(true);
   });
 
   it("add-song sends only a track id", () => {
@@ -239,7 +240,7 @@ describe("snapshots", () => {
     const snapshot = {
       version: 3,
       serverNow: 1000,
-      contractVersion: 1,
+      contractVersion: CONTRACT_VERSION,
       roomCode: "KRAZ",
       phase: {
         phase: "song",
@@ -275,7 +276,7 @@ describe("snapshots", () => {
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);
     expect(
-      RoomSnapshotSchema.safeParse({ ...snapshot, contractVersion: 2 }).success
+      RoomSnapshotSchema.safeParse({ ...snapshot, contractVersion: 1 }).success
     ).toBe(false);
   });
 });

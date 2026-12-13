@@ -13,10 +13,10 @@ Three screens, all served by one process:
 1. **Phone** (`/`): join with a name and the room code from the TV (or scan its QR
    code), browse artists or search, queue songs, see your place in line and an
    estimated start time, and requeue from **My Songs**.
-2. **TV** (`/tv`): the lobby with the room code and QR code, an "Up next" splash,
-   the song with lyrics and progress, then the score. Press **H** for host
+2. **TV** (`/tv?room=CODE`): the lobby with the room code and QR code, an "Up next"
+   splash, the song with lyrics and progress, then the score. Press **H** for host
    controls.
-3. **Host** (`/admin`): unlock with the host PIN, then play/pause, restart, skip,
+3. **Host** (`/admin?room=CODE`): unlock with the host PIN, then play/pause, restart, skip,
    stop, seek, volume and mute, reorder or remove queued songs, and see who's in
    the party.
 
@@ -63,14 +63,15 @@ npm run dev          # http://localhost:3000, /tv and /admin
 
 All optional; see [`.env.example`](.env.example).
 
-| Variable                    | What it does                                                                                                                             | Default           |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `PORT`                      | Port to listen on                                                                                                                        | `3000`            |
-| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                    | `data/karaoke.db` |
-| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it | _unset_           |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                                                                                                        | `3`               |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                                  | `15000`           |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                                      | `15000`           |
+| Variable                    | What it does                                                                                                                                         | Default           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `PORT`                      | Port to listen on                                                                                                                                    | `3000`            |
+| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                                | `data/karaoke.db` |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it             | _unset_           |
+| `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts | random, then kept |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                                                                                                                    | `3`               |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                                              | `15000`           |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                                                  | `15000`           |
 
 ## Caching
 

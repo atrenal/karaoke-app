@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 export const AVATARS = [
   "🎤",
@@ -57,10 +57,30 @@ export const PARTY_RULES = {
   timeSyncIntervalMs: 30_000,
   pinMinLength: 4,
   pinMaxLength: 8,
-  /** Wrong PINs: sliding window per client address and across all clients. */
+  /**
+   * Wrong PINs, per client address: every pinFailuresPerLockout-th wrong PIN locks
+   * the address out for pinLockoutBaseMs, doubling with each lockout up to
+   * pinLockoutMaxMs. Kept in SQLite, so a restart doesn't reset it. A correct PIN,
+   * or pinFailureResetMs without a wrong one, clears the count.
+   */
+  pinFailuresPerLockout: 5,
+  pinLockoutBaseMs: 60_000,
+  pinLockoutMaxMs: 60 * 60_000,
+  pinFailureResetMs: 24 * 60 * 60_000,
+  /** Wrong PINs across all clients: a sliding window, in memory. */
   pinFailureWindowMs: 60_000,
-  pinFailuresPerClient: 5,
   pinFailuresTotal: 20,
+  /** Wrong room codes per client address in a sliding minute, before RATE_LIMITED. */
+  roomCodeFailuresPerClient: 10,
+  roomCodeFailureWindowMs: 60_000,
+  /**
+   * Every socket's events, cheer batches included: a token bucket of this many
+   * events, refilled one per socketEventRefillMs. A socket that keeps sending
+   * after socketAbuseLimit refusals in a row is disconnected.
+   */
+  socketEventBurst: 30,
+  socketEventRefillMs: 100,
+  socketAbuseLimit: 200,
   /** A song ended within this many seconds of its duration counts as complete. */
   completionToleranceSec: 5,
   historyPageDefault: 50,

@@ -46,6 +46,7 @@ describe("config", () => {
       scoreMs: PHASE_DURATIONS_MS.score,
       timeScale: 1,
       adminPinHash: null,
+      roomCode: null,
     });
   });
 
