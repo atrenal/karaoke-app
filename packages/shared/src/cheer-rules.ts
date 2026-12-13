@@ -1,8 +1,6 @@
 // Cheering: rate limiting, the meter, applause hysteresis and crowd points.
 import { CHEER_RULES } from "./config.ts";
-import { clamp } from "./rules.ts";
-
-export type TokenBucket = { tokens: number; updatedAt: number };
+import { clamp, takeToken, type TokenBucket } from "./rules.ts";
 
 export function fullBucket(now: number): TokenBucket {
   return { tokens: CHEER_RULES.batchBucketSize, updatedAt: now };
@@ -12,17 +10,11 @@ export function fullBucket(now: number): TokenBucket {
  * Per-guest cheer rate limit. Refills one token per batchRefillMs up to
  * batchBucketSize; a batch is allowed only if a whole token is available.
  */
-export function takeCheerToken(
-  bucket: TokenBucket,
-  now: number
-): { allowed: boolean; bucket: TokenBucket } {
-  const elapsed = Math.max(0, now - bucket.updatedAt);
-  const tokens = Math.min(
-    CHEER_RULES.batchBucketSize,
-    bucket.tokens + elapsed / CHEER_RULES.batchRefillMs
-  );
-  if (tokens < 1) return { allowed: false, bucket: { tokens, updatedAt: now } };
-  return { allowed: true, bucket: { tokens: tokens - 1, updatedAt: now } };
+export function takeCheerToken(bucket: TokenBucket, now: number) {
+  return takeToken(bucket, now, {
+    size: CHEER_RULES.batchBucketSize,
+    refillMs: CHEER_RULES.batchRefillMs,
+  });
 }
 
 /** Cheer meter after `dtMs` of decay (negative treated as 0) plus `taps` new taps. */

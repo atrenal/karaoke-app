@@ -13,6 +13,7 @@ import type { Room } from "./core.ts";
 import { isOnline } from "./guests.ts";
 import { etaAt } from "./queue-commands.ts";
 import { pendingItems } from "./queue-ops.ts";
+import { skipVoteView } from "./vote-skip.ts";
 
 export type Viewer = {
   clientId: string;
@@ -82,7 +83,7 @@ export function buildSnapshot(
       color: g.color,
       online: isOnline(room, g.id),
     })),
-    skipVote: null,
+    skipVote: skipVoteView(room, viewer.guestId),
     lastScore: state.lastScore,
     scoresVersion: state.scoresVersion,
     you: {

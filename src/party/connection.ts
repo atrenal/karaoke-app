@@ -3,22 +3,30 @@
 // with a fake socket; React reads it through useParty.
 import {
   CLIENT_EVENTS,
-  CONTRACT_VERSION,
   ERROR_CODES,
   RoomSnapshotSchema,
   SERVER_EVENTS,
   estimateClockOffset,
   type Ack,
+  type CheerEmoji,
   type ClientEvent,
   type JoinResult,
   type RoomSnapshot,
   type Screen,
   type TimeSample,
 } from "@karaoke/shared";
+import { joinPayload, type Profile } from "./join-payload";
+import { CheerTicks } from "./cheer-ticks";
+import { takeTimeSample } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
-import { NO_ANSWER, SETUP_FAILURES, isAck } from "./replies";
+import { NO_ANSWER, forgetAfterJoinFailure, isAck } from "./replies";
 import type { PartyStore } from "./storage";
-import type { PartyEnv, PartySocket, PartyState } from "./types";
+import {
+  INITIAL_PARTY_STATE,
+  type PartyEnv,
+  type PartySocket,
+  type PartyState,
+} from "./types";
 
 export type { PartyEnv, PartySocket, PartyState, PartyStatus } from "./types";
 
@@ -28,8 +36,6 @@ const SAMPLES_KEPT = 12;
 const FIRST_SAMPLES = 4;
 const RESYNC_TRIES = 3;
 export const OUT_OF_SYNC = "Lost track of the party. Trying to catch up";
-
-type Profile = { name: string; avatarEmoji?: string };
 
 export class PartyConnection {
   private readonly socket: PartySocket;
@@ -42,11 +48,14 @@ export class PartyConnection {
   private stopSync: (() => void) | null = null;
   private profile: Profile | null = null;
   private sentHostToken = false;
+  private sentRoomCode = false;
   /** Bumped by every join and disconnect; an older join stops at its next await. */
   private joinGeneration = 0;
   /** A baseline snapshot is owed: the last resync failed or a snapshot didn't parse. */
   private needsResync = false;
+  private staleSnapshot = true; // held snapshot is from an earlier connection
   private readonly intents: PendingIntents;
+  readonly ticks = new CheerTicks();
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -60,19 +69,13 @@ export class PartyConnection {
     this.store = store;
     this.env = env;
     this.intents = new PendingIntents(env.now);
-    this.state = {
-      status: "connecting",
-      connected: false,
-      snapshot: null,
-      offsetMs: 0,
-      notice: null,
-      setupError: null,
-    };
+    this.state = INITIAL_PARTY_STATE;
     this.handlers = [
       ["connect", () => void this.onConnect()],
       ["disconnect", () => this.onDisconnect()],
       [SERVER_EVENTS.snapshot, (raw: unknown) => this.onSnapshot(raw, false)],
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
+      [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
     ];
   }
 
@@ -100,7 +103,7 @@ export class PartyConnection {
     for (const listener of this.listeners) listener(this.state);
   }
 
-  /** The room code this phone last joined or was linked to, for the join form. */
+  /** The room code last joined or linked to, for the join form. */
   storedRoomCode(): string | null {
     return this.store.roomCode.get();
   }
@@ -136,6 +139,18 @@ export class PartyConnection {
     return reply;
   }
 
+  cheer(counts: Partial<Record<CheerEmoji, number>>): void {
+    if (this.state.status !== "joined") return;
+    this.socket.emit(CLIENT_EVENTS.cheer, { counts });
+  }
+
+  /** TV and admin setup: remembers the typed room code and joins with it. */
+  enterRoomCode(roomCode: string): void {
+    this.store.roomCode.set(roomCode);
+    this.update({ setupError: null });
+    if (this.socket.connected) void this.join();
+  }
+
   /** Phone join form: remembers the room code and joins as a new guest. */
   register(name: string, roomCode: string, avatarEmoji?: string): void {
     this.store.roomCode.set(roomCode);
@@ -157,22 +172,18 @@ export class PartyConnection {
 
   private onDisconnect(): void {
     this.joinGeneration++;
+    this.ticks.reset(); // a restarted server counts ticks from 1 again
+    this.staleSnapshot = true;
     this.stopSync?.();
     this.stopSync = null;
     this.update({ connected: false, status: "connecting" });
   }
 
   private joinPayload(): object | null {
-    const hostToken = this.store.hostToken.get() ?? undefined;
-    this.sentHostToken = hostToken !== undefined;
-    const base = { contractVersion: CONTRACT_VERSION, screen: this.screen };
-    if (this.screen !== "phone") return { ...base, hostToken };
-    const roomCode = this.store.roomCode.get();
-    const guestToken = this.store.guestToken.get() ?? undefined;
-    if (!roomCode || (!guestToken && !this.profile)) return null;
-    return guestToken
-      ? { ...base, roomCode, guestToken, hostToken }
-      : { ...base, roomCode, hostToken, ...this.profile };
+    const payload = joinPayload(this.screen, this.store, this.profile);
+    this.sentHostToken = payload?.hostToken !== undefined;
+    this.sentRoomCode = payload?.roomCode !== undefined;
+    return payload;
   }
 
   /**
@@ -200,13 +211,11 @@ export class PartyConnection {
 
   private async onJoinFailed(code: string, message: string): Promise<void> {
     if (code === ERROR_CODES.CONTRACT_MISMATCH) return this.onOutdated();
-    if (this.screen === "phone" && code in SETUP_FAILURES) {
-      const forget = SETUP_FAILURES[code];
-      if (forget) this.store[forget].clear();
-      this.update({ status: "needs-setup", setupError: message });
-      return;
-    }
-    this.update({ status: "connecting", notice: message });
+    this.update(
+      forgetAfterJoinFailure(this.store, code, this.sentRoomCode)
+        ? { status: "needs-setup", setupError: message }
+        : { status: "connecting", notice: message }
+    );
   }
 
   /** Reloads once per server contract version; after that, asks for an update. */
@@ -251,12 +260,15 @@ export class PartyConnection {
     }
     const next = parsed.data;
     const current = this.state.snapshot;
-    if (!baseline && current && next.version <= current.version) return true;
+    // On one connection a push can overtake the resync ack: the newer one wins.
+    const older = current && next.version <= current.version;
+    if (older && !(baseline && this.staleSnapshot)) return true;
+    this.staleSnapshot = false;
     if (this.sentHostToken && !next.you.isHost) {
       this.store.hostToken.clear();
       this.sentHostToken = false;
     }
-    if (this.screen === "phone") this.store.roomCode.set(next.roomCode);
+    this.store.roomCode.set(next.roomCode);
     this.update({ snapshot: next });
     return true;
   }
@@ -277,17 +289,10 @@ export class PartyConnection {
 
   private async sampleClock(count: number): Promise<void> {
     for (let i = 0; i < count; i++) {
-      const clientSentAt = this.env.now();
-      const reply = await this.call<{ serverNow: number }>(
-        CLIENT_EVENTS.timeSync,
-        { clientSentAt }
+      const sample = await takeTimeSample(this.env.now, payload =>
+        this.call<{ serverNow: number }>(CLIENT_EVENTS.timeSync, payload)
       );
-      if (!reply.ok) return;
-      const sample = {
-        clientSentAt,
-        serverNow: reply.data.serverNow,
-        clientReceivedAt: this.env.now(),
-      };
+      if (!sample) return;
       this.samples = [...this.samples, sample].slice(-SAMPLES_KEPT);
       this.update({ offsetMs: estimateClockOffset(this.samples) });
     }

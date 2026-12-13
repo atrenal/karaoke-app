@@ -33,3 +33,21 @@ Feature: Singing together
   Scenario: The TV shows the lobby when nothing is queued
     Given the TV is open
     Then the TV shows the lobby
+
+  Scenario: A TV opened without the room code asks for it, then keeps it
+    Given the TV is opened without its room code
+    When the TV is given the room code
+    Then the TV shows the lobby
+    And the TV address keeps the room code
+
+  Scenario: Guests cheer the singer and vote to skip
+    Given the TV is open
+    And "Alice" has joined the party
+    And "Bob" has joined the party
+    When "Alice" adds "Neon Nights" to the queue
+    Then the TV is playing "Neon Nights"
+    And "Alice" can't vote to skip
+    When "Bob" cheers "🔥"
+    Then the TV shows a "🔥" cheer
+    When "Bob" votes to skip
+    Then the TV counts a skip vote

@@ -15,8 +15,11 @@ docker run -d --name karaoke -p 3000:3000 -v karaoke-data:/data <image>
 ```
 
 - Phone: `http://<host>:3000/`
-- TV: `http://<host>:3000/tv`
-- Host controls: `http://<host>:3000/admin`
+- TV: `http://<host>:3000/tv?room=CODE`
+- Host controls: `http://<host>:3000/admin?room=CODE`
+
+The server prints the room code and both links when it starts (`docker logs karaoke`).
+Without the code, `/tv` and `/admin` ask for it, or for the host PIN instead.
 
 The first person to open `/admin` chooses the host PIN. To fix it in advance, make a
 hash (`docker run --rm -it <image> node packages/server/scripts/hash-pin.ts`) and pass
@@ -27,6 +30,7 @@ it as `ADMIN_PIN_HASH`.
 | Variable                    | Default            |
 | --------------------------- | ------------------ |
 | `ADMIN_PIN_HASH`            | _unset_            |
+| `ROOM_CODE`                 | random, then kept  |
 | `PER_SINGER_LIMIT`          | `3`                |
 | `NEXT_SONG_DURATION`        | `15000` (ms)       |
 | `RATING_ANIMATION_DURATION` | `15000` (ms)       |

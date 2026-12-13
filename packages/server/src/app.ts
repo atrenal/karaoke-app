@@ -53,6 +53,7 @@ export function createParty(options: PartyOptions): Party {
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,
       graceMs: scaledGraceMs(config),
+      roomCode: config.roomCode,
     },
     loadRoom(db)
   );

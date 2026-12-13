@@ -83,16 +83,18 @@ describe("atomic writes", () => {
     expect(meta(db, "scores_version") ?? "0").toBe("0");
   });
 
-  it("rolls back a PIN change when the new token can't be written", () => {
+  it("rolls back a PIN change when the new token can't be written", async () => {
     const db = openDb(":memory:");
     const auth = new HostAuth(db, null);
-    const first = auth.setPin("1234", undefined, "a", 0);
+    const first = await auth.setPin("1234", undefined, "a", 0);
     if (!first.ok) throw new Error(first.message);
     const oldHash = meta(db, "pin_hash");
     (auth as unknown as { issue: () => never }).issue = () => {
       throw new Error("disk full");
     };
-    expect(() => auth.setPin("5678", "1234", "a", 0)).toThrow("disk full");
+    await expect(auth.setPin("5678", "1234", "a", 0)).rejects.toThrow(
+      "disk full"
+    );
     expect(meta(db, "pin_hash")).toBe(oldHash);
     expect(auth.isHost(first.data.hostToken, 0)).toBe(true);
   });

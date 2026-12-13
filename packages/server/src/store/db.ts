@@ -55,6 +55,13 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (identity, event, action_id)
    );
    CREATE INDEX actions_at ON actions(at);`,
+  // v3: wrong-PIN counts per client address, so a restart doesn't lift a lockout.
+  `CREATE TABLE pin_failures (
+     client TEXT PRIMARY KEY,
+     failures INTEGER NOT NULL,
+     last_failure_at INTEGER NOT NULL,
+     locked_until INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;

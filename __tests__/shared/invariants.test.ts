@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { snapshotViolations, type RoomSnapshot } from "@karaoke/shared";
+import {
+  CONTRACT_VERSION,
+  snapshotViolations,
+  type RoomSnapshot,
+} from "@karaoke/shared";
 
 const track = {
   id: "mock:neon-nights",
@@ -24,7 +28,7 @@ function base(): RoomSnapshot {
   return {
     version: 1,
     serverNow: 1000,
-    contractVersion: 1,
+    contractVersion: CONTRACT_VERSION,
     roomCode: "KRAZ",
     phase: {
       phase: "song",

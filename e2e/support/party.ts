@@ -50,15 +50,14 @@ export type HostSession = {
   close(): void;
 };
 
-/** A host on its own socket, unlocked with HOST_PIN (set on first use). */
+/**
+ * A host on its own socket, unlocked with HOST_PIN (set on first use). It unlocks
+ * before joining, so it needs no room code: the host token stands in for it.
+ */
 export async function openHost(): Promise<HostSession> {
   const version = await contractVersion();
   const socket = await open();
   const call = caller(socket);
-  must(
-    await call("join", { contractVersion: version, screen: "admin" }),
-    "join"
-  );
   let unlock = await call("host-unlock", { pin: HOST_PIN });
   if (!unlock.ok && unlock.code === "PIN_NOT_SET") {
     unlock = await call("set-pin", { pin: HOST_PIN });

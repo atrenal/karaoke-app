@@ -16,9 +16,9 @@ import { SCREENS } from "./snapshot.ts";
 // except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
 
 /**
- * Phones must send the room code (from the QR link). The TV and admin screens
- * display the code, so they join without it. A contractVersion other than the
- * server's is refused with CONTRACT_MISMATCH.
+ * Phones must send the room code (from the QR link). The TV and admin screens send
+ * it too (`/tv?room=`, `/admin?room=`), or a valid host token instead. A
+ * contractVersion other than the server's is refused with CONTRACT_MISMATCH.
  */
 export const JoinSchema = z
   .object({
@@ -33,6 +33,10 @@ export const JoinSchema = z
   })
   .refine(j => j.screen !== "phone" || j.roomCode !== undefined, {
     message: "Phones need the room code",
+    path: ["roomCode"],
+  })
+  .refine(j => j.roomCode !== undefined || j.hostToken !== undefined, {
+    message: "Open this screen with its room code link, or unlock it as host",
     path: ["roomCode"],
   });
 export const JoinResultSchema = z.object({
@@ -133,6 +137,10 @@ export const HostUnlockResultSchema = z.object({
   expiresAt: z.number().int(),
 });
 
+/**
+ * host-unlock and set-pin work before join too, so a TV or admin screen opened
+ * without its room code can unlock with the PIN and then join with the host token.
+ */
 /** First set needs no auth; changing needs the current PIN and revokes all host tokens. */
 export const SetPinSchema = z.object({
   pin: PinSchema,

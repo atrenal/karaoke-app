@@ -10,6 +10,8 @@ services:
       # Host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env; written
       # literally in this file, every $ would need doubling to $$.
       - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
+      # Fixed room code (4 letters, no I or O); unset keeps a random one.
+      - ROOM_CODE=${ROOM_CODE:-}
       - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
       - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
       - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}

@@ -4,6 +4,7 @@ import {
   PARTY_RULES,
   positionAt,
   songEndsAt,
+  type CheerTick,
   type Clock as PlaybackClock,
   type HistoryStatus,
   type PhaseState,
@@ -13,7 +14,14 @@ import type { LoadedRoom } from "../store/load.ts";
 import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
+import { Cheering } from "./cheering.ts";
 import { TvRoles } from "./tv-roles.ts";
+import {
+  VOTE_CHECK_MS,
+  checkVoteSkip,
+  skipVoteView,
+  type SkipVotes,
+} from "./vote-skip.ts";
 import {
   type Clock,
   type RoomState,
@@ -29,6 +37,8 @@ export type RoomDeps = {
   bumperMs: number;
   scoreMs: number;
   graceMs: number;
+  /** From ROOM_CODE: replaces the stored room code. */
+  roomCode?: string | null;
 };
 
 export { newRoomCode } from "./boot.ts";
@@ -40,8 +50,14 @@ export class Room {
   scoredItem: QueueItem | null = null;
   readonly tv: TvRoles;
   readonly presence = new Map<string, number>();
+  /** Skip votes for the song on stage. Memory only: a restart stops the song anyway. */
+  readonly votes: SkipVotes = { itemId: null, voters: new Set() };
+  readonly cheering: Cheering;
   private readonly listeners = new Set<() => void>();
+  private readonly tickListeners = new Set<(tick: CheerTick) => void>();
   private phaseTimer: unknown = null;
+  private voteTimer: unknown = null;
+  private votesNeededSeen: number | null = null;
 
   constructor(deps: RoomDeps, loaded: LoadedRoom) {
     this.deps = deps;
@@ -51,7 +67,26 @@ export class Room {
       onOrphaned: () => this.pauseIfPlaying(),
       onChange: () => this.changed(),
     });
-    this.state = bootState(deps.store, loaded, deps.clock.now());
+    this.cheering = new Cheering({
+      clock: deps.clock,
+      stage: () => {
+        const item = this.state.phase.phase === "song" ? this.current() : null;
+        return {
+          itemId: item?.id ?? null,
+          singerId: item?.guestId ?? null,
+          playing: this.state.phase.clock?.rate === 1,
+        };
+      },
+      emit: tick => {
+        for (const listener of this.tickListeners) listener(tick);
+      },
+    });
+    this.state = bootState(
+      deps.store,
+      loaded,
+      deps.clock.now(),
+      deps.roomCode ?? null
+    );
   }
 
   now(): number {
@@ -65,6 +100,12 @@ export class Room {
 
   changed(): void {
     for (const listener of this.listeners) listener();
+  }
+
+  /** cheer-tick stream, outside the snapshot. */
+  onCheerTick(listener: (tick: CheerTick) => void): () => void {
+    this.tickListeners.add(listener);
+    return () => this.tickListeners.delete(listener);
   }
 
   current(): QueueItem | null {
@@ -115,7 +156,12 @@ export class Room {
   startSong(): void {
     const item = this.current();
     if (!item) return this.startNext();
+    this.votes.itemId = item.id;
+    this.votes.voters.clear();
+    this.votesNeededSeen = null;
+    this.cheering.startSong(item.id);
     this.setPhase({ phase: "song", currentItemId: item.id });
+    this.scheduleVoteCheck();
     this.setClock({
       anchorServerMs: this.now(),
       anchorPositionSec: 0,
@@ -153,6 +199,26 @@ export class Room {
       this.state.queue.map(i => ({ ...i, status: "pending" as const }))
     );
     this.setPhase({ phase: "stopped" });
+  }
+
+  /**
+   * During a song, re-checks the skip quorum as guests age out of the eligible
+   * set, and pushes a snapshot when the number of votes needed changes.
+   */
+  private scheduleVoteCheck(): void {
+    if (this.voteTimer !== null) this.deps.clock.clearTimeout(this.voteTimer);
+    this.voteTimer = this.deps.clock.setTimeout(() => {
+      this.voteTimer = null;
+      if (this.state.phase.phase !== "song") return;
+      const skipped = this.deps.store.atomic(() => checkVoteSkip(this));
+      if (skipped) return;
+      const needed = skipVoteView(this, null)?.needed ?? null;
+      if (needed !== this.votesNeededSeen) {
+        this.votesNeededSeen = needed;
+        this.changed();
+      }
+      this.scheduleVoteCheck();
+    }, VOTE_CHECK_MS);
   }
 
   private deadline(): number | null {
@@ -198,6 +264,10 @@ export class Room {
   /** Stops timers. For tests and shutdown. */
   dispose(): void {
     if (this.phaseTimer !== null) this.deps.clock.clearTimeout(this.phaseTimer);
+    if (this.voteTimer !== null) this.deps.clock.clearTimeout(this.voteTimer);
+    this.voteTimer = null;
+    this.cheering.dispose();
+    this.tickListeners.clear();
     this.tv.dispose();
     this.phaseTimer = null;
     this.listeners.clear();

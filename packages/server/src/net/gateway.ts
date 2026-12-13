@@ -1,15 +1,17 @@
-// Socket.IO wiring: validate every payload against the shared contract, gate on
-// join and host rights, dedupe by actionId, reply through the ack (or an "error"
-// event when the client sent no ack), and push a per-recipient snapshot after
-// every change.
+// Socket.IO wiring: rate-limit each socket, validate every payload against the
+// shared contract, gate on join and host rights, dedupe by actionId, reply through
+// the ack (or an "error" event when the client sent no ack), and push a
+// per-recipient snapshot after every change.
 import {
   CLIENT_EVENTS,
   CLIENT_EVENT_SCHEMAS,
-  CONTRACT_VERSION,
   ERROR_CODES,
   HOST_ONLY_EVENTS,
+  PARTY_RULES,
+  PRE_JOIN_EVENTS,
   SERVER_EVENTS,
   fail,
+  takeToken,
   type Ack,
   type ClientEvent,
 } from "@karaoke/shared";
@@ -22,52 +24,46 @@ import { META_KEYS } from "../room/types.ts";
 import { transaction, type Db } from "../store/db.ts";
 import { ActionCache, canonicalJson, type ActionKey } from "./action-cache.ts";
 import {
+  ASYNC_EVENTS,
+  CONTRACT_MISMATCH,
+  contractMismatch,
+  runSafely,
+  runSafelyAsync,
+  splitArgs,
+  validationMessage,
+  type Reply,
+} from "./gateway-helpers.ts";
+import {
   HANDLERS,
   leave,
   type ClientCtx,
   type HandlerDeps,
 } from "./handlers.ts";
+import { SlidingWindow } from "./limits.ts";
 
-const OPEN_EVENTS: readonly ClientEvent[] = [
-  CLIENT_EVENTS.join,
-  CLIENT_EVENTS.timeSync,
-];
+export { runSafely } from "./gateway-helpers.ts";
 
-const CONTRACT_MISMATCH = fail(
-  ERROR_CODES.CONTRACT_MISMATCH,
-  "This page is out of date. Reload to update it"
+const RATE_LIMITED = fail(
+  ERROR_CODES.RATE_LIMITED,
+  "Slow down a little and try again"
 );
-
-/**
- * Checked before the schema, so a client built for another contract version is told
- * to reload instead of getting a validation error it can't act on.
- */
-function contractMismatch(event: ClientEvent, raw: unknown): boolean {
-  if (event !== CLIENT_EVENTS.join) return false;
-  const version = (raw as { contractVersion?: unknown } | null)
-    ?.contractVersion;
-  return version !== CONTRACT_VERSION;
-}
-
-function validationMessage(
-  event: string,
-  error: { issues: { path: PropertyKey[]; message: string }[] }
-) {
-  const issue = error.issues[0];
-  const where = issue?.path.length
-    ? ` (${issue.path.map(String).join(".")})`
-    : "";
-  return `Invalid ${event} request${where}: ${issue?.message ?? "bad payload"}`;
-}
+const SOCKET_LIMITS = {
+  size: PARTY_RULES.socketEventBurst,
+  refillMs: PARTY_RULES.socketEventRefillMs,
+};
 
 type Bound = { socket: Socket; ctx: ClientCtx };
 type AnyHandler = (
   c: ClientCtx,
   p: unknown,
   d: HandlerDeps
-) => Ack<unknown> | null;
+) => Reply | Promise<Ack<unknown>>;
 
-function newContext(clientId: string, address: string): ClientCtx {
+export function newContext(
+  clientId: string,
+  address: string,
+  now: number
+): ClientCtx {
   return {
     clientId,
     address,
@@ -75,6 +71,8 @@ function newContext(clientId: string, address: string): ClientCtx {
     screen: "phone",
     guestId: null,
     hostToken: null,
+    bucket: { tokens: SOCKET_LIMITS.size, updatedAt: now },
+    refusals: 0,
   };
 }
 
@@ -102,15 +100,6 @@ function bootVersion(db: Db, now: number): number {
   return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
 }
 
-/** Splits Socket.IO's (payload?, ack?) arguments. */
-function splitArgs(args: unknown[]) {
-  const last = args[args.length - 1];
-  const ack =
-    typeof last === "function" ? (last as (r: unknown) => void) : null;
-  const payload = ack && args.length === 1 ? undefined : args[0];
-  return { ack, payload };
-}
-
 export class Gateway {
   readonly deps: HandlerDeps;
   private readonly room: Room;
@@ -133,8 +122,14 @@ export class Gateway {
       auth,
       isHost: ctx => auth.isHost(ctx.hostToken, room.now()),
       version: () => this.current,
+      roomCodeFailures: new SlidingWindow(PARTY_RULES.roomCodeFailureWindowMs),
     };
     room.onChange(() => this.scheduleBroadcast());
+    room.onCheerTick(tick => {
+      for (const { socket, ctx } of this.contexts.values()) {
+        if (ctx.joined) socket.emit(SERVER_EVENTS.cheerTick, tick);
+      }
+    });
     io.on("connection", socket => this.bind(socket));
   }
 
@@ -168,7 +163,7 @@ export class Gateway {
   }
 
   private gate(event: ClientEvent, ctx: ClientCtx): Ack<never> | null {
-    if (!OPEN_EVENTS.includes(event) && !ctx.joined) {
+    if (!PRE_JOIN_EVENTS.includes(event) && !ctx.joined) {
       return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
     }
     if (HOST_ONLY_EVENTS.includes(event) && !this.deps.isHost(ctx)) {
@@ -177,12 +172,21 @@ export class Gateway {
     return null;
   }
 
-  /** Validate, gate, dedupe, run. */
+  /** Per-socket token bucket. False when this event is over the limit. */
+  private admit(ctx: ClientCtx): boolean {
+    const taken = takeToken(ctx.bucket, this.room.now(), SOCKET_LIMITS);
+    ctx.bucket = taken.bucket;
+    ctx.refusals = taken.allowed ? 0 : ctx.refusals + 1;
+    return taken.allowed;
+  }
+
+  /** Rate-limit, validate, gate, dedupe, run. */
   handle(
     event: ClientEvent,
     ctx: ClientCtx,
     raw: unknown
-  ): Ack<unknown> | null {
+  ): Reply | Promise<Ack<unknown>> {
+    if (!this.admit(ctx)) return RATE_LIMITED;
     if (contractMismatch(event, raw)) return CONTRACT_MISMATCH;
     const parsed = CLIENT_EVENT_SCHEMAS[event].safeParse(raw ?? {});
     if (!parsed.success) {
@@ -199,12 +203,17 @@ export class Gateway {
     const seen = action && this.actions.get(action.key, action.payload, now);
     if (seen) return seen;
     const handler = HANDLERS[event] as AnyHandler;
+    if (ASYNC_EVENTS.includes(event)) {
+      // PIN checks await scrypt, so they can't sit inside one transaction; they
+      // carry no actionId and commit their own writes.
+      return runSafelyAsync(() => handler(ctx, parsed.data, this.deps));
+    }
     // One transaction per command: its writes and its idempotency record commit
     // together, or a throw rolls them all back. Snapshots go out in a microtask,
     // after the commit.
     return runSafely(() =>
       transaction(this.db, () => {
-        const reply = handler(ctx, parsed.data, this.deps);
+        const reply = handler(ctx, parsed.data, this.deps) as Reply;
         if (reply && action) {
           this.actions.set(action.key, action.payload, reply, now);
         }
@@ -222,7 +231,7 @@ export class Gateway {
   private bind(socket: Socket): void {
     const bound = {
       socket,
-      ctx: newContext(socket.id, socket.handshake.address),
+      ctx: newContext(socket.id, socket.handshake.address, this.room.now()),
     };
     this.contexts.set(socket.id, bound);
     for (const event of Object.values(CLIENT_EVENTS)) {
@@ -236,22 +245,33 @@ export class Gateway {
     });
   }
 
-  /** Replies through the ack, or with an "error" event when there is none. */
+  /**
+   * Replies through the ack, or with an "error" event when there is none. A socket
+   * that keeps flooding past the rate limit is disconnected.
+   */
   private dispatch(
     { socket, ctx }: Bound,
     event: ClientEvent,
     args: unknown[]
   ) {
     const { ack, payload } = splitArgs(args);
+    const send = (reply: Reply) => {
+      if (!reply) return;
+      if (ack) ack(reply);
+      else if (!reply.ok && reply.code !== ERROR_CODES.RATE_LIMITED) {
+        socket.emit(SERVER_EVENTS.error, {
+          code: reply.code,
+          message: reply.message,
+        });
+      }
+    };
     const reply = this.handle(event, ctx, payload);
-    if (!reply) return;
-    if (ack) ack(reply);
-    else if (!reply.ok) {
-      socket.emit(SERVER_EVENTS.error, {
-        code: reply.code,
-        message: reply.message,
-      });
+    if (ctx.refusals >= PARTY_RULES.socketAbuseLimit) {
+      socket.disconnect(true);
+      return;
     }
+    if (reply instanceof Promise) void reply.then(send);
+    else send(reply);
   }
 }
 
@@ -262,14 +282,4 @@ export function attachGateway(
   db: Db
 ): Gateway {
   return new Gateway(io, room, auth, db);
-}
-
-/** A bug in a handler becomes an INTERNAL reply instead of a dead socket. */
-export function runSafely(fn: () => Ack<unknown> | null): Ack<unknown> | null {
-  try {
-    return fn();
-  } catch (error) {
-    console.error("[party] handler failed:", error);
-    return fail(ERROR_CODES.INTERNAL, "Something went wrong on the server");
-  }
 }

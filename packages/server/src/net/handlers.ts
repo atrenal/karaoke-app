@@ -6,12 +6,14 @@ import {
   ERROR_CODES,
   fail,
   ok,
+  PARTY_RULES,
   type Ack,
   type ClientEvent,
   type Screen,
+  type TokenBucket,
 } from "@karaoke/shared";
 import type { z } from "zod";
-import type { HostAuth } from "../auth/host-auth.ts";
+import type { HostAuth, HostGrant } from "../auth/host-auth.ts";
 import type { Room } from "../room/core.ts";
 import {
   guestConnected,
@@ -22,16 +24,22 @@ import {
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
+import { voteSkip } from "../room/vote-skip.ts";
+import type { SlidingWindow } from "./limits.ts";
 
 /** Per-socket state. */
 export type ClientCtx = {
   clientId: string;
-  /** Remote address of the socket. PIN failures are counted per address. */
+  /** Remote address of the socket. PIN and room-code failures are counted per address. */
   address: string;
   joined: boolean;
   screen: Screen;
   guestId: string | null;
   hostToken: string | null;
+  /** Per-socket event rate limit (PARTY_RULES.socketEvent*). */
+  bucket: TokenBucket;
+  /** Events refused by the rate limit since the last one let through. */
+  refusals: number;
 };
 
 export type HandlerDeps = {
@@ -39,6 +47,8 @@ export type HandlerDeps = {
   auth: HostAuth;
   isHost(ctx: ClientCtx): boolean;
   version(): number;
+  /** Wrong room codes per address, in a sliding window. */
+  roomCodeFailures: SlidingWindow;
 };
 
 type Payload<E extends ClientEvent> = z.infer<(typeof CLIENT_EVENT_SCHEMAS)[E]>;
@@ -46,7 +56,7 @@ type Handler<E extends ClientEvent> = (
   ctx: ClientCtx,
   payload: Payload<E>,
   deps: HandlerDeps
-) => Ack<unknown> | null;
+) => Ack<unknown> | null | Promise<Ack<unknown>>;
 export type Handlers = { [E in ClientEvent]: Handler<E> };
 
 const NOT_A_GUEST = fail(
@@ -62,13 +72,44 @@ export function leave(ctx: ClientCtx, room: Room): void {
   ctx.guestId = null;
 }
 
-const join: Handler<"join"> = (ctx, p, { room, auth }) => {
-  if (p.roomCode !== undefined && p.roomCode !== room.state.roomCode) {
+const TOO_MANY_CODES = fail(
+  ERROR_CODES.RATE_LIMITED,
+  "Too many wrong room codes. Wait a minute and try again"
+);
+
+/**
+ * Every screen needs the room code, except a TV or admin screen that joins with a
+ * valid host token (it unlocked with the PIN before it knew the code).
+ */
+function checkRoomCode(
+  ctx: ClientCtx,
+  p: Payload<"join">,
+  { room, auth, roomCodeFailures }: HandlerDeps
+): Ack<never> | null {
+  const now = room.now();
+  if (p.roomCode === undefined) {
+    if (p.screen !== "phone" && auth.isHost(p.hostToken ?? null, now)) {
+      return null;
+    }
     return fail(
       ERROR_CODES.BAD_ROOM_CODE,
-      "That room code doesn't match this party"
+      "Open this screen with its room code link, or unlock it with the host PIN"
     );
   }
+  const limit = PARTY_RULES.roomCodeFailuresPerClient;
+  if (roomCodeFailures.count(now, ctx.address) >= limit) return TOO_MANY_CODES;
+  if (p.roomCode === room.state.roomCode) return null;
+  roomCodeFailures.add(ctx.address, now);
+  return fail(
+    ERROR_CODES.BAD_ROOM_CODE,
+    "That room code doesn't match this party"
+  );
+}
+
+const join: Handler<"join"> = (ctx, p, deps) => {
+  const { room, auth } = deps;
+  const refused = checkRoomCode(ctx, p, deps);
+  if (refused) return refused;
   let guestToken: string | null = null;
   let guestId: string | null = null;
   if (p.screen === "phone") {
@@ -88,6 +129,15 @@ const join: Handler<"join"> = (ctx, p, { room, auth }) => {
   room.changed();
   return ok({ guestId, guestToken, isHost: ctx.hostToken !== null });
 };
+
+/** After a PIN unlocks: the socket holds the token; a joined one gets a snapshot. */
+function granted(ctx: ClientCtx, room: Room, reply: Ack<HostGrant>) {
+  if (reply.ok) {
+    ctx.hostToken = reply.data.hostToken;
+    room.changed();
+  }
+  return reply;
+}
 
 const asGuest = <T>(ctx: ClientCtx, fn: (guestId: string) => Ack<T>) =>
   ctx.guestId ? fn(ctx.guestId) : NOT_A_GUEST;
@@ -119,30 +169,28 @@ export const HANDLERS: Handlers = {
     moveSong(room, p.queueItemId, p.beforeId),
   [CLIENT_EVENTS.playback]: (_ctx, p, { room }) => playback(room, p),
   [CLIENT_EVENTS.skip]: (_ctx, _p, { room }) => hostSkip(room),
-  // Arrives with PR 4 (cheering + vote skip).
-  [CLIENT_EVENTS.voteSkip]: () =>
-    fail(ERROR_CODES.VOTING_CLOSED, "Skip voting isn't open yet"),
-  [CLIENT_EVENTS.cheer]: () => null,
+  [CLIENT_EVENTS.voteSkip]: (ctx, p, { room }) =>
+    asGuest(ctx, id => voteSkip(room, id, p.queueItemId)),
+  // Unacked and lossy: a batch from a TV or admin screen, or one over the guest's
+  // rate limit, is dropped silently.
+  [CLIENT_EVENTS.cheer]: (ctx, p, { room }) => {
+    if (ctx.guestId) room.cheering.receive(ctx.guestId, p);
+    return null;
+  },
   [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>
     room.tv.main === ctx.clientId
       ? playbackReport(room, p)
       : fail(ERROR_CODES.NOT_MAIN_TV, "Only the main TV reports playback"),
-  [CLIENT_EVENTS.hostUnlock]: (ctx, p, { room, auth }) => {
-    const result = auth.unlock(p.pin, ctx.address, room.now());
-    if (result.ok) {
-      ctx.hostToken = result.data.hostToken;
-      room.changed();
-    }
-    return result;
-  },
-  [CLIENT_EVENTS.setPin]: (ctx, p, { room, auth }) => {
-    const result = auth.setPin(p.pin, p.currentPin, ctx.address, room.now());
-    if (result.ok) {
-      ctx.hostToken = result.data.hostToken;
-      room.changed();
-    }
-    return result;
-  },
+  // Async: scrypt runs off the event loop. Neither carries an actionId, so they
+  // skip the action cache, and each writes in its own transaction.
+  [CLIENT_EVENTS.hostUnlock]: async (ctx, p, { room, auth }) =>
+    granted(ctx, room, await auth.unlock(p.pin, ctx.address, room.now())),
+  [CLIENT_EVENTS.setPin]: async (ctx, p, { room, auth }) =>
+    granted(
+      ctx,
+      room,
+      await auth.setPin(p.pin, p.currentPin, ctx.address, room.now())
+    ),
   [CLIENT_EVENTS.tvClaim]: (ctx, _p, { room }) => {
     if (ctx.screen !== "tv") {
       return fail(
