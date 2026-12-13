@@ -22,6 +22,8 @@ export type Client = {
 export type Harness = {
   party: Party;
   clock: FakeClock;
+  /** Base URL of the server, for tests that open their own sockets. */
+  url: string;
   client(): Promise<Client>;
   close(): Promise<void>;
 };
@@ -85,6 +87,7 @@ export async function startHarness(
   return {
     party,
     clock,
+    url,
     client,
     async close() {
       for (const s of clients) s.close();

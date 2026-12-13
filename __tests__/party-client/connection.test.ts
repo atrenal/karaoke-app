@@ -1,0 +1,463 @@
+// @vitest-environment node
+// PartyConnection against the real party server, then the edges a fake socket
+// reaches more easily (timeouts, contract mismatch, stale snapshots).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { io as connect, type Socket } from "socket.io-client";
+import { CLIENT_EVENTS, ERROR_CODES, type Screen } from "@karaoke/shared";
+import {
+  PartyConnection,
+  type PartyEnv,
+  type PartySocket,
+  type PartyState,
+} from "@/party/connection";
+import {
+  createPartyStore,
+  memoryStorage,
+  type PartyStore,
+} from "@/party/storage";
+import { hostSkip, sendPlayback, unlockHost } from "@/party/host";
+import { startHarness, type Harness } from "../party/socket-harness";
+import { snapshot } from "./fixtures";
+
+function testEnv(over: Partial<PartyEnv> = {}): PartyEnv {
+  return {
+    now: () => Date.now(),
+    every: () => () => {},
+    serverContract: async () => 1,
+    reload: vi.fn(),
+    ...over,
+  };
+}
+
+function newStore(): PartyStore {
+  return createPartyStore(memoryStorage(), memoryStorage());
+}
+
+async function until(
+  connection: PartyConnection,
+  predicate: (state: PartyState) => boolean
+): Promise<PartyState> {
+  for (let i = 0; i < 400; i++) {
+    const state = connection.getState();
+    if (predicate(state)) return state;
+    await new Promise(r => setTimeout(r, 5));
+  }
+  throw new Error(
+    `state never matched: ${JSON.stringify(connection.getState())}`
+  );
+}
+
+describe("PartyConnection on the party server", () => {
+  let h: Harness;
+  const sockets: Socket[] = [];
+  const connections: PartyConnection[] = [];
+
+  beforeEach(async () => {
+    vi.unstubAllGlobals();
+    h = await startHarness();
+  });
+
+  afterEach(async () => {
+    for (const c of connections.splice(0)) c.stop();
+    for (const s of sockets.splice(0)) s.close();
+    await h.close();
+  });
+
+  function open(screen: Screen, store = newStore(), env = testEnv()) {
+    const socket = connect(h.url, {
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    sockets.push(socket);
+    const connection = new PartyConnection(socket, screen, store, env);
+    connections.push(connection);
+    connection.start();
+    return { connection, store, socket };
+  }
+
+  async function roomCode(): Promise<string> {
+    const { connection } = open("tv");
+    const state = await until(connection, s => s.snapshot !== null);
+    return state.snapshot!.roomCode;
+  }
+
+  it("joins a TV, takes the resync baseline and estimates the clock", async () => {
+    const { connection } = open("tv");
+    const state = await until(
+      connection,
+      s => s.status === "joined" && s.snapshot !== null && s.offsetMs !== 0
+    );
+    expect(state.connected).toBe(true);
+    expect(state.snapshot!.you.screen).toBe("tv");
+    // The harness runs a fake server clock; the estimate should land near it.
+    expect(Math.abs(connection.serverNow() - h.clock.now())).toBeLessThan(1000);
+  });
+
+  it("keeps a phone on the join form until it has a name and room", async () => {
+    const { connection } = open("phone");
+    await until(connection, s => s.status === "needs-setup");
+    expect(connection.storedRoomCode()).toBeNull();
+  });
+
+  it("registers a phone, stores its token and resumes as the same guest", async () => {
+    const code = await roomCode();
+    const first = open("phone");
+    await until(first.connection, s => s.status === "needs-setup");
+    first.connection.register("Alice", code.toLowerCase(), "🎸");
+    const joined = await until(first.connection, s => s.snapshot !== null);
+    const guestId = joined.snapshot!.you.guestId;
+    expect(guestId).toMatch(/^g_/);
+    expect(first.store.guestToken.get()).toBeTruthy();
+    expect(first.store.roomCode.get()).toBe(code);
+    expect(
+      joined.snapshot!.guests.find(g => g.id === guestId)?.avatarEmoji
+    ).toBe("🎸");
+
+    const again = open("phone", first.store);
+    const resumed = await until(again.connection, s => s.snapshot !== null);
+    expect(resumed.snapshot!.you.guestId).toBe(guestId);
+  });
+
+  it("sends a phone back to the form and forgets a wrong room code", async () => {
+    await roomCode();
+    const { connection, store } = open("phone");
+    await until(connection, s => s.status === "needs-setup");
+    connection.register("Alice", "ZZZZ");
+    const state = await until(connection, s => s.setupError !== null);
+    expect(state.status).toBe("needs-setup");
+    expect(store.roomCode.get()).toBeNull();
+  });
+
+  it("forgets a guest token the server doesn't know", async () => {
+    const code = await roomCode();
+    const store = newStore();
+    store.roomCode.set(code);
+    store.guestToken.set("x".repeat(40));
+    const { connection } = open("phone", store);
+    const state = await until(connection, s => s.setupError !== null);
+    expect(state.status).toBe("needs-setup");
+    expect(store.guestToken.get()).toBeNull();
+    expect(store.roomCode.get()).toBe(code);
+  });
+
+  it("sets the first PIN, becomes host and runs host commands", async () => {
+    const { connection, store } = open("admin");
+    await until(connection, s => s.snapshot !== null);
+    expect(connection.getState().snapshot!.you.isHost).toBe(false);
+
+    const reply = await unlockHost(connection, "2468", false);
+    expect(reply.ok).toBe(true);
+    await until(connection, s => s.snapshot?.you.isHost === true);
+    expect(store.hostToken.get()).toBeTruthy();
+
+    expect(await sendPlayback(connection, { action: "pause" })).toMatchObject({
+      ok: false,
+      code: ERROR_CODES.INVALID_PHASE,
+    });
+    expect((await hostSkip(connection)).ok).toBe(false);
+
+    const wrong = await unlockHost(connection, "1111", true);
+    expect(wrong).toMatchObject({ ok: false, code: ERROR_CODES.BAD_PIN });
+  });
+
+  it("forgets a host token that no longer grants host rights", async () => {
+    const store = newStore();
+    store.hostToken.set("y".repeat(40));
+    const { connection } = open("admin", store);
+    await until(connection, s => s.snapshot !== null);
+    expect(store.hostToken.get()).toBeNull();
+  });
+
+  it("adds a song with a fresh action id", async () => {
+    const code = await roomCode();
+    const { connection } = open("phone");
+    await until(connection, s => s.status === "needs-setup");
+    connection.register("Bob", code);
+    await until(connection, s => s.snapshot !== null);
+    const [first] = h.party.catalog.search("", 1);
+    const reply = await connection.act<{ position: number }>(
+      CLIENT_EVENTS.addSong,
+      { trackId: first.id }
+    );
+    expect(reply).toMatchObject({ ok: true });
+    await until(
+      connection,
+      s => s.snapshot?.currentItem?.track.id === first.id
+    );
+  });
+
+  it("returns to connecting when the socket drops", async () => {
+    const { connection, socket } = open("tv");
+    await until(connection, s => s.status === "joined");
+    socket.disconnect();
+    await until(connection, s => s.status === "connecting" && !s.connected);
+  });
+});
+
+// ---- Fake socket edges ----
+
+type Responder = (event: string, payload: unknown) => unknown;
+const TIMEOUT = Symbol("timeout");
+
+class FakeSocket implements PartySocket {
+  connected = true;
+  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  sent: { event: string; payload: unknown }[] = [];
+  constructor(public respond: Responder) {}
+
+  on(event: string, fn: (...args: unknown[]) => void) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event)!.add(fn);
+  }
+  off(event: string, fn: (...args: unknown[]) => void) {
+    this.listeners.get(event)?.delete(fn);
+  }
+  fire(event: string, ...args: unknown[]) {
+    for (const fn of this.listeners.get(event) ?? []) fn(...args);
+  }
+  count(event: string) {
+    return this.listeners.get(event)?.size ?? 0;
+  }
+  timeout() {
+    return {
+      emit: (
+        event: string,
+        payload: unknown,
+        cb: (error: Error | null, reply: unknown) => void
+      ) => {
+        this.sent.push({ event, payload });
+        const reply = this.respond(event, payload);
+        queueMicrotask(() =>
+          reply === TIMEOUT
+            ? cb(new Error("timeout"), undefined)
+            : cb(null, reply)
+        );
+      },
+    };
+  }
+}
+
+const ok = (data: unknown) => ({ ok: true, data });
+
+function happy(over: Record<string, unknown> = {}): Responder {
+  return event => {
+    if (event in over) return over[event];
+    if (event === CLIENT_EVENTS.join)
+      return ok({ guestToken: null, isHost: false });
+    if (event === CLIENT_EVENTS.resync) return ok(snapshot({ version: 5 }));
+    if (event === CLIENT_EVENTS.timeSync)
+      return ok({ serverNow: 2_000, clientSentAt: 0 });
+    return ok(null);
+  };
+}
+
+function fake(
+  respond: Responder,
+  screen: Screen = "tv",
+  store = newStore(),
+  env = testEnv()
+) {
+  const socket = new FakeSocket(respond);
+  const connection = new PartyConnection(socket, screen, store, env);
+  connection.start();
+  return { socket, connection, store, env };
+}
+
+describe("PartyConnection edges", () => {
+  it("turns a timeout or a malformed reply into a retryable error", async () => {
+    const { connection } = fake(event =>
+      event === "skip"
+        ? TIMEOUT
+        : event === "vote-skip"
+          ? "nope"
+          : happy()(event, {})
+    );
+    for (const event of [CLIENT_EVENTS.skip, CLIENT_EVENTS.voteSkip] as const) {
+      expect(await connection.act(event)).toMatchObject({
+        ok: false,
+        code: ERROR_CODES.INTERNAL,
+      });
+    }
+  });
+
+  it("reloads once per server contract, then shows the outdated screen", async () => {
+    const mismatch = {
+      ok: false,
+      code: ERROR_CODES.CONTRACT_MISMATCH,
+      message: "x",
+    };
+    const store = newStore();
+    const env = testEnv({ serverContract: async () => 3 });
+    fake(happy({ join: mismatch }), "tv", store, env);
+    await vi.waitFor(() => expect(env.reload).toHaveBeenCalledTimes(1));
+    expect(store.reloadedFor.get()).toBe("3");
+
+    const second = fake(happy({ join: mismatch }), "tv", store, env);
+    await until(second.connection, s => s.status === "outdated");
+    expect(env.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("records an unknown server contract as 'unknown'", async () => {
+    const mismatch = {
+      ok: false,
+      code: ERROR_CODES.CONTRACT_MISMATCH,
+      message: "x",
+    };
+    const { store, env } = fake(
+      happy({ join: mismatch }),
+      "tv",
+      newStore(),
+      testEnv({ serverContract: async () => null })
+    );
+    await vi.waitFor(() => expect(env.reload).toHaveBeenCalled());
+    expect(store.reloadedFor.get()).toBe("unknown");
+  });
+
+  it("shows other join failures on TV and admin as a notice", async () => {
+    const refused = {
+      ok: false,
+      code: ERROR_CODES.RATE_LIMITED,
+      message: "Slow down",
+    };
+    const { connection } = fake(happy({ join: refused }), "admin");
+    const state = await until(connection, s => s.notice !== null);
+    expect(state).toMatchObject({ status: "connecting", notice: "Slow down" });
+    connection.dismissNotice();
+    expect(connection.getState().notice).toBeNull();
+  });
+
+  it("ignores invalid and stale snapshots but takes newer ones", async () => {
+    const { socket, connection } = fake(happy());
+    await until(connection, s => s.snapshot?.version === 5);
+    socket.fire("room-snapshot", { version: 99 });
+    socket.fire("room-snapshot", snapshot({ version: 4 }));
+    expect(connection.getState().snapshot!.version).toBe(5);
+    socket.fire("room-snapshot", snapshot({ version: 6 }));
+    expect(connection.getState().snapshot!.version).toBe(6);
+    // A resync is a new baseline even when its version is lower.
+    await connection.resync();
+    expect(connection.getState().snapshot!.version).toBe(5);
+  });
+
+  it("keeps a failed resync from replacing the snapshot", async () => {
+    const { connection } = fake(happy());
+    await until(connection, s => s.snapshot !== null);
+    const before = connection.getState().snapshot;
+    const failing = fake(
+      happy({
+        resync: { ok: false, code: ERROR_CODES.NOT_JOINED, message: "no" },
+      })
+    );
+    await until(failing.connection, s => s.status === "joined");
+    await failing.connection.resync();
+    expect(failing.connection.getState().snapshot).toBeNull();
+    expect(connection.getState().snapshot).toBe(before);
+  });
+
+  it("shows unacked server errors and ignores ones without a message", async () => {
+    const { socket, connection } = fake(happy());
+    socket.fire("error", { message: "Queue is full" });
+    expect(connection.getState().notice).toBe("Queue is full");
+    socket.fire("error", null);
+    socket.fire("error", { code: 1 });
+    expect(connection.getState().notice).toBe("Queue is full");
+  });
+
+  it("samples the clock on a timer and stops when the sync fails", async () => {
+    let tick: (() => void) | null = null;
+    let syncs = 0;
+    const env = testEnv({
+      every: (_ms, fn) => {
+        tick = fn;
+        return () => (tick = null);
+      },
+    });
+    const { connection, socket } = fake(happy(), "tv", newStore(), env);
+    socket.respond = event => {
+      if (event === "time-sync") {
+        syncs++;
+        return syncs > 5
+          ? TIMEOUT
+          : ok({ serverNow: Date.now() + 500, clientSentAt: 0 });
+      }
+      return happy()(event, {});
+    };
+    await until(connection, s => s.status === "joined");
+    await vi.waitFor(() => expect(syncs).toBe(4));
+    expect(Math.abs(connection.getState().offsetMs - 500)).toBeLessThan(100);
+    tick!();
+    await vi.waitFor(() => expect(syncs).toBe(5));
+    tick!();
+    await vi.waitFor(() => expect(syncs).toBe(6));
+    socket.fire("disconnect");
+    expect(tick).toBeNull();
+  });
+
+  it("joins when the socket connects later, and stop removes every listener", async () => {
+    const socket = new FakeSocket(happy());
+    socket.connected = false;
+    const connection = new PartyConnection(socket, "tv", newStore(), testEnv());
+    const seen: string[] = [];
+    connection.subscribe(s => seen.push(s.status));
+    connection.start();
+    expect(socket.sent).toHaveLength(0);
+    socket.connected = true;
+    socket.fire("connect");
+    await until(connection, s => s.status === "joined");
+    expect(seen).toContain("joining");
+    connection.stop();
+    expect(socket.count("room-snapshot")).toBe(0);
+    expect(socket.count("connect")).toBe(0);
+  });
+
+  it("sends the stored guest token, not the profile, once a phone has one", async () => {
+    const store = newStore();
+    store.roomCode.set("KRAZ");
+    store.guestToken.set("t".repeat(40));
+    const { socket } = fake(happy(), "phone", store);
+    await vi.waitFor(() => expect(socket.sent.length).toBeGreaterThan(0));
+    expect(socket.sent[0].payload).toMatchObject({
+      roomCode: "KRAZ",
+      guestToken: "t".repeat(40),
+      screen: "phone",
+    });
+    expect(socket.sent[0].payload).not.toHaveProperty("name");
+  });
+
+  it("stores the guest token a phone join returns and the room code it lands in", async () => {
+    const store = newStore();
+    const token = "n".repeat(40);
+    const { connection, socket } = fake(
+      happy({
+        join: ok({ guestToken: token, isHost: false }),
+        resync: ok(
+          snapshot({ roomCode: "WXYZ", you: { screen: "phone", tvRole: null } })
+        ),
+      }),
+      "phone",
+      store
+    );
+    connection.register("Cleo", "KRAZ");
+    await until(connection, s => s.snapshot !== null);
+    expect(store.guestToken.get()).toBe(token);
+    expect(store.roomCode.get()).toBe("WXYZ");
+    expect(socket.sent[0].payload).toMatchObject({ name: "Cleo" });
+  });
+
+  it("keeps the form's input when a name is refused", async () => {
+    const store = newStore();
+    const refused = {
+      ok: false,
+      code: ERROR_CODES.INVALID_NAME,
+      message: "Pick a name",
+    };
+    const { connection } = fake(happy({ join: refused }), "phone", store);
+    connection.register("", "KRAZ");
+    const state = await until(connection, s => s.setupError !== null);
+    expect(state).toMatchObject({
+      status: "needs-setup",
+      setupError: "Pick a name",
+    });
+    expect(store.roomCode.get()).toBe("KRAZ");
+  });
+});

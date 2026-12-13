@@ -1,0 +1,117 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { RoomSnapshot } from "@karaoke/shared";
+import { StatusScreen } from "@/components/phone/StatusScreen";
+import { useParty, useServerNow } from "@/party/PartyProvider";
+import {
+  BumperScreen,
+  LobbyScreen,
+  NextUpSidebar,
+  ScoreScreen,
+  StoppedScreen,
+  joinUrl,
+} from "./PhaseScreens";
+import { QRCode } from "./QRCode";
+import { SongScreen } from "./SongScreen";
+import { TvHostPanel } from "./TvHostPanel";
+
+function Stage({
+  snapshot,
+  serverNow,
+}: {
+  snapshot: RoomSnapshot;
+  serverNow: number;
+}) {
+  switch (snapshot.phase.phase) {
+    case "lobby":
+      return <LobbyScreen snapshot={snapshot} />;
+    case "bumper":
+      return <BumperScreen snapshot={snapshot} serverNow={serverNow} />;
+    case "song":
+      return <SongScreen snapshot={snapshot} serverNow={serverNow} />;
+    case "score":
+      return <ScoreScreen snapshot={snapshot} />;
+    case "stopped":
+      return <StoppedScreen snapshot={snapshot} />;
+  }
+}
+
+/** H toggles the host panel, unless the user is typing (the PIN field). */
+function useHostToggle() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.tagName === "INPUT";
+      if (!typing && e.key.toLowerCase() === "h") setOpen(o => !o);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return [open, setOpen] as const;
+}
+
+export function TvApp() {
+  const { connection, state } = useParty();
+  const serverNow = useServerNow(250);
+  const [hostOpen, setHostOpen] = useHostToggle();
+  const snapshot = state.snapshot;
+
+  if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
+  if (!connection || !snapshot) return <StatusScreen kind="connecting" dark />;
+  const phase = snapshot.phase.phase;
+
+  return (
+    <div
+      data-testid="tv-interface"
+      className="relative min-h-screen overflow-hidden bg-black text-white"
+    >
+      <div className="absolute left-6 top-6 z-40 flex items-center gap-2 text-sm text-gray-400">
+        <span
+          data-testid="connection-indicator"
+          className={`h-2 w-2 rounded-full ${state.connected ? "bg-green-500" : "bg-red-500"}`}
+        />
+        <span data-testid="connection-status">
+          {state.connected ? "Connected" : "Reconnecting…"}
+        </span>
+        {snapshot.you.tvRole === "mirror" && (
+          <span
+            data-testid="mirror-badge"
+            className="rounded bg-gray-800 px-2 py-0.5"
+          >
+            Mirror (muted)
+          </span>
+        )}
+      </div>
+      {phase !== "lobby" && (
+        <div className="absolute right-6 top-6 z-40 text-center text-gray-400">
+          <QRCode
+            url={joinUrl(snapshot.roomCode)}
+            size={96}
+            className="opacity-70"
+          />
+          <p className="mt-1 font-mono text-lg tracking-widest">
+            {snapshot.roomCode}
+          </p>
+        </div>
+      )}
+      {state.notice && (
+        <p
+          role="alert"
+          className="absolute inset-x-6 top-16 z-50 rounded-lg bg-red-900 p-4 text-red-200"
+        >
+          {state.notice}
+        </p>
+      )}
+      <Stage snapshot={snapshot} serverNow={serverNow} />
+      {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
+      {hostOpen && (
+        <TvHostPanel
+          connection={connection}
+          snapshot={snapshot}
+          onClose={() => setHostOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

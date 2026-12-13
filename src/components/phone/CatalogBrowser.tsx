@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeftIcon,
+  MagnifyingGlassIcon,
+} from "@heroicons/react/24/outline";
+import type { Track } from "@karaoke/shared";
+import {
+  groupByArtist,
+  searchCatalog,
+  type ArtistGroup,
+} from "@/party/catalog";
+import { TrackRow } from "./TrackRow";
+
+const DEBOUNCE_MS = 250;
+
+/** Searches as you type; with no query, browses artists and their songs. */
+function useCatalog(query: string) {
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(
+      () => {
+        searchCatalog(query)
+          .then(found => {
+            if (!live) return;
+            setTracks(found);
+            setError(null);
+          })
+          .catch(() => live && setError("Couldn't load songs. Try again."));
+      },
+      query ? DEBOUNCE_MS : 0
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  return { tracks, error };
+}
+
+function ArtistList({
+  artists,
+  onPick,
+}: {
+  artists: ArtistGroup[];
+  onPick(name: string): void;
+}) {
+  return (
+    <ul data-testid="artist-results" className="divide-y divide-gray-100">
+      {artists.map(a => (
+        <li key={a.name}>
+          <button
+            type="button"
+            data-testid="artist-item"
+            onClick={() => onPick(a.name)}
+            className="w-full text-left px-4 py-3 bg-white hover:bg-purple-50 focus:bg-purple-50"
+          >
+            <span className="font-medium text-gray-900">{a.name}</span>
+            <span className="ml-2 text-sm text-gray-500">
+              {a.tracks.length} {a.tracks.length === 1 ? "song" : "songs"}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type CatalogBrowserProps = { onAdd(track: Track): void };
+
+export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
+  const [query, setQuery] = useState("");
+  const [artist, setArtist] = useState<string | null>(null);
+  const { tracks, error } = useCatalog(query.trim());
+  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
+  const picked = artists.find(a => a.name === artist);
+
+  return (
+    <div className="pb-8">
+      <div className="p-4 bg-white border-b border-gray-200">
+        <label className="relative block">
+          <span className="sr-only">Search songs</span>
+          <MagnifyingGlassIcon
+            className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden
+          />
+          <input
+            data-testid="search-input"
+            type="search"
+            value={query}
+            onChange={e => {
+              setQuery(e.target.value);
+              setArtist(null);
+            }}
+            placeholder="Search songs or artists"
+            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
+            maxLength={100}
+          />
+        </label>
+      </div>
+      {error && (
+        <p data-testid="search-error" role="alert" className="p-4 text-red-700">
+          {error}
+        </p>
+      )}
+      {!tracks && !error && <p className="p-4 text-gray-500">Loading songs…</p>}
+      {tracks && query.trim() && (
+        <ul data-testid="search-results">
+          {tracks.length === 0 && (
+            <li data-testid="no-results" className="p-4 text-gray-500">
+              No songs match “{query.trim()}”
+            </li>
+          )}
+          {tracks.map(t => (
+            <TrackRow key={t.id} track={t} onAdd={onAdd} />
+          ))}
+        </ul>
+      )}
+      {tracks && !query.trim() && !picked && (
+        <ArtistList artists={artists} onPick={setArtist} />
+      )}
+      {picked && (
+        <section data-testid="artist-songs">
+          <button
+            type="button"
+            data-testid="back-button"
+            onClick={() => setArtist(null)}
+            className="flex items-center gap-1 px-4 py-3 text-purple-700 font-medium"
+          >
+            <ArrowLeftIcon className="w-4 h-4" aria-hidden /> All artists
+          </button>
+          <h2 className="px-4 pb-2 text-lg font-semibold text-gray-900">
+            {picked.name}
+          </h2>
+          <ul>
+            {picked.tracks.map(t => (
+              <TrackRow key={t.id} track={t} onAdd={onAdd} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

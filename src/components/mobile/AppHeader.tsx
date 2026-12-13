@@ -16,9 +16,7 @@ export function AppHeader({ isConnected, userName, error }: AppHeaderProps) {
     <>
       <div className="bg-white shadow-sm border-b">
         <div className="px-4 py-3">
-          <h1 className="text-lg font-semibold text-gray-900">
-            Karaoke For Jellyfin
-          </h1>
+          <h1 className="text-lg font-semibold text-gray-900">Karaoke Party</h1>
           <div className="flex items-center mt-1">
             <div
               className={`w-2 h-2 rounded-full mr-2 ${getConnectionStatusColor(isConnected, error)}`}

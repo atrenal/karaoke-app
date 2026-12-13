@@ -10,13 +10,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run kill-server && node server.js",
-    "dev:next": "next dev --turbopack",
+    "dev": "node packages/server/src/main.ts",
     "build": "next build",
-    "kill-server": "pkill -f \"node.*server.js\" || true",
     "build:android-tv": "node scripts/build-tv-apk.js",
-    "start": "NODE_ENV=production node server.js",
-    "start:next": "next start",
+    "start": "NODE_ENV=production node packages/server/src/main.ts",
     "lint": "lint-staged",
     "lint:check": "eslint src/ packages/ --quiet",
     "format": "prettier --write .",

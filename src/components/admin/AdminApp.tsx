@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import type { RoomSnapshot } from "@karaoke/shared";
+import { HostUnlock } from "@/components/host/HostUnlock";
+import { StatusScreen } from "@/components/phone/StatusScreen";
+import { useParty, useServerNow } from "@/party/PartyProvider";
+import { AdminPlayback } from "./AdminPlayback";
+import { AdminQueue } from "./AdminQueue";
+
+const TABS = [
+  ["playback", "Playback"],
+  ["queue", "Queue"],
+  ["status", "Party"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+function PartyStatus({ snapshot }: { snapshot: RoomSnapshot }) {
+  const online = snapshot.guests.filter(g => g.online).length;
+  return (
+    <dl
+      data-testid="system-status"
+      className="grid grid-cols-2 gap-3 rounded-lg bg-white p-4 text-gray-900"
+    >
+      <dt className="text-gray-500">Room code</dt>
+      <dd data-testid="room-code" className="font-mono text-lg font-bold">
+        {snapshot.roomCode}
+      </dd>
+      <dt className="text-gray-500">Guests online</dt>
+      <dd data-testid="user-count">
+        {online} of {snapshot.guests.length}
+      </dd>
+      <dt className="text-gray-500">Songs waiting</dt>
+      <dd data-testid="queue-count">
+        {snapshot.queue.scope === "full"
+          ? snapshot.queue.items.length
+          : snapshot.queue.total}
+      </dd>
+      <dt className="text-gray-500">Songs per singer</dt>
+      <dd>{snapshot.rules.perSingerLimit}</dd>
+    </dl>
+  );
+}
+
+export function AdminApp() {
+  const { connection, state } = useParty();
+  const serverNow = useServerNow(500);
+  const [tab, setTab] = useState<Tab>("playback");
+  const snapshot = state.snapshot;
+
+  if (state.status === "outdated") return <StatusScreen kind="outdated" />;
+  if (!connection || !snapshot) return <StatusScreen kind="connecting" />;
+
+  return (
+    <main className="min-h-screen bg-gray-50">
+      <header className="border-b bg-white px-4 py-3">
+        <h1
+          data-testid="app-title"
+          className="text-lg font-semibold text-gray-900"
+        >
+          Karaoke Party · Host
+        </h1>
+        <p data-testid="connection-status" className="text-sm text-gray-600">
+          {state.connected ? "Connected" : "Reconnecting…"}
+        </p>
+      </header>
+      {state.notice && (
+        <p
+          role="alert"
+          data-testid="error-message"
+          className="m-4 border-l-4 border-red-400 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {state.notice}
+        </p>
+      )}
+      {!snapshot.you.isHost ? (
+        <div
+          data-testid="admin-unlock"
+          className="mx-auto mt-8 max-w-md rounded-2xl bg-white p-8 shadow"
+        >
+          <HostUnlock connection={connection} pinSet={snapshot.rules.pinSet} />
+        </div>
+      ) : (
+        <div
+          data-testid="admin-interface"
+          className="mx-auto max-w-2xl space-y-4 p-4"
+        >
+          <nav className="flex gap-2" aria-label="Host sections">
+            {TABS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`admin-tab-${id}`}
+                aria-pressed={tab === id}
+                onClick={() => setTab(id)}
+                className={`rounded-lg px-4 py-2 font-medium focus:ring-2 focus:ring-purple-500 ${tab === id ? "bg-purple-600 text-white" : "bg-white text-gray-700"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          {tab === "playback" && (
+            <AdminPlayback
+              connection={connection}
+              snapshot={snapshot}
+              serverNow={serverNow}
+            />
+          )}
+          {tab === "queue" && (
+            <AdminQueue connection={connection} snapshot={snapshot} />
+          )}
+          {tab === "status" && <PartyStatus snapshot={snapshot} />}
+        </div>
+      )}
+    </main>
+  );
+}
