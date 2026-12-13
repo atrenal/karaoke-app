@@ -62,7 +62,10 @@ export type Db = DatabaseSync;
 export function openDb(path: string): Db {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  db.exec(
+    "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;" +
+      " PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;"
+  );
   migrate(db);
   return db;
 }
@@ -83,8 +86,13 @@ export function migrate(db: Db, migrations = MIGRATIONS): void {
   }
 }
 
-/** Runs fn inside BEGIN/COMMIT, rolling back if it throws. Not re-entrant. */
+/**
+ * Runs fn inside BEGIN/COMMIT, rolling back if it throws. Inside an open
+ * transaction it just runs fn, so a command and everything it writes (history,
+ * queue, versions, its idempotency record) commit or roll back together.
+ */
 export function transaction<T>(db: Db, fn: () => T): T {
+  if (db.isTransaction) return fn();
   db.exec("BEGIN");
   try {
     const result = fn();

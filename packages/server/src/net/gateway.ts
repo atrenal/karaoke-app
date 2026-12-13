@@ -19,7 +19,7 @@ import { hashToken } from "../auth/secrets.ts";
 import type { Room } from "../room/core.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
 import { META_KEYS } from "../room/types.ts";
-import type { Db } from "../store/db.ts";
+import { transaction, type Db } from "../store/db.ts";
 import { ActionCache, canonicalJson, type ActionKey } from "./action-cache.ts";
 import {
   HANDLERS,
@@ -117,6 +117,7 @@ export class Gateway {
   private readonly auth: HostAuth;
   private readonly contexts = new Map<string, Bound>();
   private readonly actions: ActionCache;
+  private readonly db: Db;
   /** Stored as it goes, so versions keep increasing across restarts. */
   private current: number;
   private pending = false;
@@ -124,6 +125,7 @@ export class Gateway {
   constructor(io: Server, room: Room, auth: HostAuth, db: Db) {
     this.room = room;
     this.auth = auth;
+    this.db = db;
     this.actions = new ActionCache(db);
     this.current = bootVersion(db, room.now());
     this.deps = {
@@ -197,11 +199,18 @@ export class Gateway {
     const seen = action && this.actions.get(action.key, action.payload, now);
     if (seen) return seen;
     const handler = HANDLERS[event] as AnyHandler;
-    const reply = runSafely(() => handler(ctx, parsed.data, this.deps));
-    if (reply && action) {
-      this.actions.set(action.key, action.payload, reply, now);
-    }
-    return reply;
+    // One transaction per command: its writes and its idempotency record commit
+    // together, or a throw rolls them all back. Snapshots go out in a microtask,
+    // after the commit.
+    return runSafely(() =>
+      transaction(this.db, () => {
+        const reply = handler(ctx, parsed.data, this.deps);
+        if (reply && action) {
+          this.actions.set(action.key, action.payload, reply, now);
+        }
+        return reply;
+      })
+    );
   }
 
   /** Any event counts as being seen (skip-vote eligibility). Memory only. */

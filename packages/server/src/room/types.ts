@@ -46,6 +46,8 @@ export type TrackResolver = (trackId: string) => Track | undefined;
 
 /** Persistence the room writes through. Implemented over SQLite in store/repo.ts. */
 export type RoomStore = {
+  /** Runs fn so that every write it makes commits together, or none does. */
+  atomic<T>(fn: () => T): T;
   saveGuest(guest: GuestRecord): void;
   saveQueue(queue: readonly QueueItem[]): void;
   appendHistory(entry: HistoryEntry): void;
@@ -58,6 +60,7 @@ export const META_KEYS = {
   volume: "volume",
   muted: "muted",
   scoresVersion: "scores_version",
+  lastScore: "last_score",
   snapshotVersion: "snapshot_version",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

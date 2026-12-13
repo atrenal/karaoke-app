@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, whatever its base, so stacked PRs are gated too.
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -86,9 +86,39 @@ jobs:
       - name: Smoke the container
         run: node scripts/smoke-legacy.mjs
 
+      # The party server from the same image, on a named volume: it must report
+      # healthy, keep the room across `docker restart`, and stop promptly and cleanly.
+      - name: Party server persists across a restart
+        run: |
+          docker volume create party-data
+          docker run -d --name party -p 3001:3000 -v party-data:/data karaoke:ci \
+            node packages/server/src/main.ts
+          wait_up() {
+            for i in $(seq 1 60); do curl -sf localhost:3001/healthz > /dev/null && return 0; sleep 1; done
+            return 1
+          }
+          wait_up
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' party)" = healthy ] && break; sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' party)" = healthy
+          BASE_URL=http://localhost:3001 node scripts/smoke-restart.mjs before party-state.json
+          docker restart party
+          wait_up
+          BASE_URL=http://localhost:3001 node scripts/smoke-restart.mjs after party-state.json
+          start=$(date +%s)
+          docker stop -t 10 party
+          took=$(( $(date +%s) - start ))
+          code=$(docker inspect -f '{{.State.ExitCode}}' party)
+          echo "docker stop took ${took}s, exit code ${code}"
+          test "$code" = 0
+          test "$took" -lt 8
+
       - name: Container logs
         if: always()
-        run: docker logs karaoke || true
+        run: |
+          docker logs karaoke || true
+          docker logs party || true
 
   # Acceptance suites against a real Jellyfin server (repository secrets). Kept as
   # their own job so a missing or unreachable server can't hide the results above.

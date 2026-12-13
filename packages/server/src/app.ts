@@ -7,6 +7,7 @@ import { HostAuth } from "./auth/host-auth.ts";
 import { resolveMockTrack } from "./catalog/mock.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import { attachGateway, type Gateway } from "./net/gateway.ts";
+import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
@@ -44,7 +45,14 @@ export function createParty(options: PartyOptions): Party {
     },
     loadRoom(db)
   );
-  const io = new Server(httpServer, { serveClient: false });
+  const io = new Server(httpServer, {
+    serveClient: false,
+    // No CORS headers, and sockets from other sites are refused outright.
+    cors: { origin: false },
+    allowRequest: allowSameOrigin,
+    // Every client event is a few hundred bytes; refuse anything far bigger.
+    maxHttpBufferSize: 64 * 1024,
+  });
   const gateway = attachGateway(io, room, auth, db);
   return {
     db,

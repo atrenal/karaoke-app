@@ -2,23 +2,19 @@
 // (other files in this folder) and by its own phase timers.
 import {
   PARTY_RULES,
-  ROOM_CODE_ALPHABET,
-  completionFor,
   positionAt,
   songEndsAt,
   type Clock as PlaybackClock,
   type HistoryStatus,
   type PhaseState,
   type QueueItem,
-  type Rating,
 } from "@karaoke/shared";
-import { randomInt } from "node:crypto";
-import type { LoadedRoom } from "../store/repo.ts";
+import type { LoadedRoom } from "../store/load.ts";
+import { bootState } from "./boot.ts";
+import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
-import { rateSong } from "./scoring.ts";
 import { TvRoles } from "./tv-roles.ts";
 import {
-  META_KEYS,
   type Clock,
   type RoomState,
   type RoomStore,
@@ -35,18 +31,7 @@ export type RoomDeps = {
   graceMs: number;
 };
 
-const UNSCORED: ReadonlySet<HistoryStatus> = new Set([
-  "host-skipped",
-  "failed",
-]);
-
-export function newRoomCode(): string {
-  let code = "";
-  for (let i = 0; i < 4; i++) {
-    code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
-  }
-  return code;
-}
+export { newRoomCode } from "./boot.ts";
 
 export class Room {
   readonly deps: RoomDeps;
@@ -66,32 +51,7 @@ export class Room {
       onOrphaned: () => this.pauseIfPlaying(),
       onChange: () => this.changed(),
     });
-    const now = deps.clock.now();
-    const meta = loaded.meta;
-    let roomCode = meta.get(META_KEYS.roomCode);
-    if (!roomCode) {
-      roomCode = newRoomCode();
-      deps.store.saveMeta(META_KEYS.roomCode, roomCode);
-    }
-    // Boot recovery: an interrupted song goes back to the front, unplayed.
-    const queue = loaded.queue.map(i => ({ ...i, status: "pending" as const }));
-    this.state = {
-      roomCode,
-      queue,
-      guests: new Map(loaded.guests.map(g => [g.id, g])),
-      lastScore: null,
-      scoresVersion: Number(meta.get(META_KEYS.scoresVersion) ?? 0),
-      phase: {
-        phase: queue.length > 0 ? "stopped" : "lobby",
-        startedAt: now,
-        endsAt: null,
-        currentItemId: null,
-        clock: null,
-        volume: Number(meta.get(META_KEYS.volume) ?? 1),
-        muted: meta.get(META_KEYS.muted) === "true",
-      },
-    };
-    deps.store.saveQueue(queue);
+    this.state = bootState(deps.store, loaded, deps.clock.now());
   }
 
   now(): number {
@@ -116,7 +76,8 @@ export class Room {
     this.deps.store.saveQueue(queue);
   }
 
-  private setPhase(patch: Partial<PhaseState> & Pick<PhaseState, "phase">) {
+  /** Starts a phase and reschedules its timer. For this folder only. */
+  setPhase(patch: Partial<PhaseState> & Pick<PhaseState, "phase">) {
     const { volume, muted } = this.state.phase;
     this.state.phase = {
       startedAt: this.now(),
@@ -175,69 +136,14 @@ export class Room {
     this.changed();
   }
 
-  /** How much of the song on stage was sung, by the server clock. 0 before it starts. */
-  private completion(item: QueueItem): number {
-    const { phase, clock } = this.state.phase;
-    if (phase !== "song" || !clock) return 0;
-    const duration = item.track.durationSec;
-    return completionFor(positionAt(clock, this.now(), duration), duration);
-  }
-
-  /** Removes the on-stage song and records it. Host skips and failures are not scored. */
+  /** Records the song on stage and moves on (finish.ts). */
   finishCurrent(status: HistoryStatus): void {
-    const item = this.current();
-    if (!item) return;
-    const rating = UNSCORED.has(status)
-      ? null
-      : rateSong(item.id, this.completion(item), 0, status === "vote-skipped");
-    this.record(item, status, rating);
-    if (!rating) return this.startNext();
-    this.scoredItem = item;
-    this.state.lastScore = {
-      queueItemId: item.id,
-      guestId: item.guestId,
-      title: item.track.title,
-      rating,
-    };
-    this.state.scoresVersion += 1;
-    this.deps.store.saveMeta(
-      META_KEYS.scoresVersion,
-      String(this.state.scoresVersion)
-    );
-    this.setPhase({
-      phase: "score",
-      currentItemId: item.id,
-      endsAt: this.now() + this.deps.scoreMs,
-    });
+    finishCurrent(this, status);
   }
 
-  /** Writes the history row and takes the item out of the queue. */
-  private record(
-    item: QueueItem,
-    status: HistoryStatus,
-    rating: Rating | null
-  ) {
-    this.deps.store.appendHistory({
-      queueItemId: item.id,
-      track: item.track,
-      guestId: item.guestId,
-      singer: item.singer,
-      endedAt: this.now(),
-      status,
-      rating,
-      cheers: 0,
-    });
-    this.saveQueue(this.state.queue.filter(i => i.id !== item.id));
-  }
-
-  /** Host skip of the song waiting at the front while stopped. Stays stopped. */
+  /** Host skip of the song waiting at the front while stopped (finish.ts). */
   dropFront(): boolean {
-    const [first] = this.state.queue;
-    if (!first) return false;
-    this.record(first, "host-skipped", null);
-    if (this.state.queue.length === 0) this.startNext();
-    else this.changed();
-    return true;
+    return dropFront(this);
   }
 
   /** Host stop: the song on stage goes back to the front, unplayed. */
@@ -263,7 +169,7 @@ export class Room {
     if (at === null) return;
     const delay = Math.max(0, at - this.now());
     this.phaseTimer = this.deps.clock.setTimeout(
-      () => this.onDeadline(),
+      () => this.deps.store.atomic(() => this.onDeadline()),
       delay
     );
   }

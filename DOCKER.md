@@ -121,6 +121,18 @@ TIME_UPDATE_INTERVAL=1000        # 1 second (tighter sync)
 
 - **Lyrics Directory**: Mount your lyrics folder to `/app/lyrics` (read-only)
 - **Media Directory**: Mount your Jellyfin media folder to `/app/media` (read-only)
+- **Party database**: `/data` holds the party server's SQLite database
+  (`KARAOKE_DB=/data/karaoke.db`): room code, guests, queue, history and the host PIN
+  hash. `docker-compose.yml` mounts the named volume `karaoke-data` there, so the
+  party survives `docker restart` and image upgrades.
+  - **Bind-mount trap:** the container runs as uid 1001. If you mount a host folder
+    instead (`-v ./data:/data`), that folder must be writable by uid 1001
+    (`sudo chown 1001:1001 ./data`), or the server can't open the database and exits.
+    A named volume avoids this.
+  - The volume is private to the container (`/data` is mode 700). Treat it like any
+    file holding a password hash: don't share it or mount it into other containers.
+  - **One container per volume.** Two servers on one database would fight over the
+    room.
 
 ### Network Configuration
 
@@ -207,10 +219,12 @@ docker logs -f karaoke-app
 
 ### Health Check
 
-Check if the application is running:
+The image has a Docker `HEALTHCHECK`, so `docker ps` shows `healthy` once the server
+answers. To check by hand:
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://localhost:3000/api/config   # the current app
+curl http://localhost:3000/healthz      # the party server (also checks its database)
 ```
 
 ## Production Deployment

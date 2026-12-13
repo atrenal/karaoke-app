@@ -210,7 +210,8 @@ describe("main TV playback reports", () => {
     report(room, { kind: "error", message: "decode failed" });
     expect(room.state.phase.phase).toBe("lobby");
     expect(room.state.lastScore).toBeNull();
-    expect(room.state.scoresVersion).toBe(0);
+    // Every history row bumps scoresVersion, unscored ones included.
+    expect(room.state.scoresVersion).toBe(1);
     const row = db.prepare("SELECT status, rating FROM history").get();
     expect(row).toEqual({ status: "failed", rating: null });
   });
