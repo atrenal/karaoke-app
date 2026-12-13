@@ -20,6 +20,8 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 | SQLite store and migrations              | `packages/server/src/store/`                                               |
 | Host PIN and tokens                      | `packages/server/src/auth/`                                                |
 | Mock catalog                             | `packages/server/src/catalog/mock.ts`                                      |
+| Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx` |
+| Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                       |
 | HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                |
 | Contract: schemas, events, rules         | `packages/shared/src/`, `CONTRACT.md`                                      |
 | Client connection, storage, helpers      | `src/party/`                                                               |
@@ -78,7 +80,7 @@ npm run format:check    # Prettier
 
 - `.github/workflows/ci.yml` runs on PRs to `main` and pushes to `main`:
   - `test`: lint, format, typechecks, shared contract under plain Node, unit tests with coverage, CRAP, build, then a smoke of `npm start` (`scripts/smoke-party.mjs`).
-  - `docker`: builds and boots the image, then runs the same smoke against it.
+  - `docker`: builds and boots the image, runs the same smoke against it, then the in-image self-test (`node scripts/self-test.mjs`).
   - `e2e`: every Playwright project against the production build.
 - Docker publishing (`docker-publish.yml`) only runs on pushes to `main`.
 

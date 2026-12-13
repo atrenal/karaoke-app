@@ -240,6 +240,33 @@ describe("AdminApp", () => {
     expect(screen.getByTestId("user-count")).toHaveTextContent("0 of 1");
     expect(screen.getByTestId("queue-count")).toHaveTextContent("0");
   });
+
+  it("shows the running version and commit from /healthz", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ ok: true, version: "1.2.3", commit: "abc1234" })
+      )
+    );
+    show();
+    fireEvent.click(screen.getByTestId("admin-tab-status"));
+    expect(await screen.findByTestId("build-info")).toHaveTextContent(
+      "1.2.3 · abc1234"
+    );
+  });
+
+  it("leaves the version out when /healthz doesn't say", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      })
+    );
+    show();
+    fireEvent.click(screen.getByTestId("admin-tab-status"));
+    await screen.findByTestId("system-status");
+    expect(screen.queryByTestId("build-info")).toBeNull();
+  });
 });
 
 describe("host helpers", () => {

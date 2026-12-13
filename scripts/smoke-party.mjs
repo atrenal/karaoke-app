@@ -32,13 +32,16 @@ async function checkHttp() {
   }
   const health = await json("/healthz");
   const config = await json("/api/config");
+  if (typeof health.version !== "string" || typeof health.commit !== "string") {
+    fail("/healthz doesn't report the version and commit");
+  }
   if (health.contractVersion !== config.contractVersion) {
     fail("/healthz and /api/config disagree on the contract version");
   }
   const { tracks } = await json("/api/catalog/search?q=&limit=5");
   if (!tracks?.length) fail("catalog search returned no tracks");
   console.log(
-    `✓ pages, health and catalog (contract ${config.contractVersion})`
+    `✓ pages, health and catalog (contract ${config.contractVersion}, build ${health.version} · ${health.commit})`
   );
   return { contractVersion: config.contractVersion, track: tracks[0] };
 }

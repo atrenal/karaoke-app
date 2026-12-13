@@ -1,5 +1,7 @@
 // Mock catalog: invented artists and songs, so the party runs with no media server.
-// The short "Soundcheck" tracks keep end-to-end tests quick.
+// The short "Soundcheck" tracks keep end-to-end tests quick. "Demo Song" is the one
+// track with real audio and timed lyrics (public/demo/), so a new install can be
+// tried end to end; it comes first so an empty search lists it at the top.
 import { trackId, type Track, type TrackKind } from "@karaoke/shared";
 import type { TrackResolver } from "../room/types.ts";
 
@@ -7,6 +9,7 @@ import type { TrackResolver } from "../room/types.ts";
 type Row = [string, string, [string, number, TrackKind, boolean][]];
 
 const ROWS: Row[] = [
+  ["Karaoke Party", "Getting Started", [["Demo Song", 40, "audio", true]]],
   [
     "The Placeholders",
     "Lorem Ipsum Nights",

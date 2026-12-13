@@ -5,7 +5,8 @@ shows who's up and the lyrics, and a host keeps things moving.
 
 > **Status: mid-rewrite.** This fork started as Karaoke For Jellyfin. The Jellyfin
 > layer is gone; songs come from a small built-in **mock catalog** (placeholder
-> lyrics, no audio) until the first real source (YouTube) lands. Cheering, vote
+> lyrics, no audio, plus one **demo song** with real music and timed lyrics) until
+> the first real source (YouTube) lands. Cheering, vote
 > skip, scoring and the leaderboard arrive in the next pull requests.
 
 Three screens, all served by one process:
@@ -34,6 +35,36 @@ Three screens, all served by one process:
   sides. [`packages/shared/CONTRACT.md`](packages/shared/CONTRACT.md) describes it.
 
 ## Running it
+
+### Quick start on Ubuntu
+
+On the machine that will host the party (same Wi-Fi as the TV and the phones):
+
+```bash
+git clone https://github.com/atrenal/karaoke-app.git
+cd karaoke-app
+./scripts/install-ubuntu.sh
+# If your firewall is active, uncomment this line:
+# sudo ufw allow 3967/tcp
+```
+
+The script installs Docker if it's missing (it asks for your password), builds and
+starts the server, waits until it's healthy, runs the self-test, then prints a QR
+code and the links:
+
+- **Phone:** scan the QR code, type your name, and tap **Try the demo song**.
+- **TV:** open the printed `/tv?room=CODE` link on the TV or a laptop. The demo song plays
+  40 seconds of music with lyrics. If the TV asks, tap **Tap to turn on the music**.
+- **Host:** open the printed `/admin?room=CODE` link and choose the host PIN.
+
+Run it again to update; the party stays on its volume. `KARAOKE_PORT=8080
+./scripts/install-ubuntu.sh` uses another port.
+
+To check an install at any time without touching the party:
+
+```bash
+docker run --rm karaoke-party node scripts/self-test.mjs
+```
 
 ### Docker Compose
 

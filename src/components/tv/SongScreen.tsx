@@ -1,7 +1,9 @@
 "use client";
 
-import { positionAt, type RoomSnapshot } from "@karaoke/shared";
+import { positionAt, type RoomSnapshot, type Track } from "@karaoke/shared";
 import { formatDuration } from "@/party/format";
+import { DemoAudio } from "./DemoAudio";
+import { DEMO_LYRICS, demoLineIndexAt, isDemoTrack } from "@/party/demoSong";
 import { lineIndexAt, mockLyricLines } from "./mockLyrics";
 
 function Lyrics({ lines, index }: { lines: string[]; index: number }) {
@@ -55,6 +57,21 @@ function Progress({
   );
 }
 
+/** Lyric lines and the current one: timed for the demo song, evenly spread otherwise. */
+function lyricsAt(track: Track, singer: string, position: number) {
+  if (isDemoTrack(track)) {
+    return {
+      lines: DEMO_LYRICS.map(l => l.text),
+      index: demoLineIndexAt(position),
+    };
+  }
+  const lines = mockLyricLines(track, singer);
+  return {
+    lines,
+    index: lineIndexAt(lines.length, position, track.durationSec),
+  };
+}
+
 /** The song phase: what's on, the lyric line by the server clock, and progress. */
 export function SongScreen({
   snapshot,
@@ -68,7 +85,9 @@ export function SongScreen({
   if (!item || !clock) return null;
   const { track, singer } = item;
   const position = positionAt(clock, serverNow, track.durationSec);
-  const lines = mockLyricLines(track, singer.name);
+  const lyrics = lyricsAt(track, singer.name, position);
+  const { volume, muted } = snapshot.phase;
+  const playsAudio = isDemoTrack(track) && snapshot.you.tvRole === "main";
   const showLyrics = track.kind === "audio" && track.hasLyrics;
 
   return (
@@ -85,16 +104,22 @@ export function SongScreen({
         </p>
       </header>
       {showLyrics ? (
-        <Lyrics
-          lines={lines}
-          index={lineIndexAt(lines.length, position, track.durationSec)}
-        />
+        <Lyrics lines={lyrics.lines} index={lyrics.index} />
       ) : (
         <div data-testid="video-placeholder" className="text-2xl text-gray-500">
           {track.kind === "video"
             ? "Video plays here once a real source is connected"
             : "No lyrics for this one, sing your heart out!"}
         </div>
+      )}
+      {playsAudio && (
+        <DemoAudio
+          clock={clock}
+          serverNow={serverNow}
+          durationSec={track.durationSec}
+          volume={volume}
+          muted={muted}
+        />
       )}
       {clock.rate === 0 && (
         <p

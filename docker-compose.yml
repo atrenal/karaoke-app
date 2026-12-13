@@ -1,9 +1,15 @@
 services:
-  karaoke-app:
-    build: .
-    image: karaoke-party:local
+  karaoke-party:
+    build:
+      context: .
+      args:
+        # The commit shown in /healthz; scripts/install-ubuntu.sh sets it.
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: karaoke-party:latest
+    container_name: karaoke-party
     ports:
-      - 3967:3000
+      # Host port: KARAOKE_PORT in .env or the shell (scripts/install-ubuntu.sh sets it).
+      - ${KARAOKE_PORT:-3967}:3000
     environment:
       # Host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env; written
       # literally in this file, every $ would need doubling to $$.

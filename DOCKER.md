@@ -5,6 +5,17 @@ serves the web app (phone `/`, TV `/tv`, host `/admin`), `/healthz`,
 `/api/catalog/search` and Socket.IO on port 3000. Songs come from the built-in mock
 catalog until a real source lands.
 
+## Quick start on Ubuntu
+
+```bash
+./scripts/install-ubuntu.sh      # installs Docker if needed, builds, starts, self-tests
+# If your firewall is active, uncomment this line:
+# sudo ufw allow 3967/tcp
+```
+
+It prints the phone link with the room code, a QR code to scan, and the TV and host
+links. Run it again to update. `KARAOKE_PORT` changes the host port (default 3967).
+
 ## Quick start
 
 ```bash
@@ -17,10 +28,10 @@ Or without Compose:
 ```bash
 docker build -t karaoke-party .
 docker volume create karaoke-data
-docker run -d --name karaoke -p 3000:3000 -v karaoke-data:/data karaoke-party
+docker run -d --name karaoke-party -p 3000:3000 -v karaoke-data:/data karaoke-party
 ```
 
-Open `/tv` on the TV and scan its QR code from a phone. The first person to open
+Open `/tv?room=CODE` (the installer prints it) on the TV and scan its QR code from a phone. The first person to open
 `/admin` chooses the host PIN, unless `ADMIN_PIN_HASH` is set.
 
 The TV and host screens need the room code too. The server prints it when it starts,
@@ -71,6 +82,47 @@ survives `docker restart`, `docker compose up --build` and image upgrades.
 - **Backups:** stop the container (or copy `karaoke.db`, `karaoke.db-wal` and
   `karaoke.db-shm` together), since SQLite runs in WAL mode.
 
+## Your home network
+
+The server only needs to be reachable on your Wi-Fi. Nothing is opened to the
+internet, so there's no port forwarding.
+
+1. **Same network.** The server, the TV and the phones must be on the same network.
+   A router's guest Wi-Fi usually blocks devices from reaching each other, so keep
+   guests on the main Wi-Fi, or turn off "client isolation" (sometimes called "AP
+   isolation") for the guest network.
+2. **A fixed address for the server.** In your router, reserve the server's current
+   IP address (often under DHCP reservation or static lease). Without it, the
+   address can change after a reboot and the TV link and bookmarks stop working.
+   The TV's QR code always follows the address the TV page was opened with.
+3. **Firewall.** Ubuntu's firewall is off by default. If `sudo ufw status` says
+   active, allow the port: `sudo ufw allow 3967/tcp`.
+4. **Phones on a VPN** can't reach local addresses. Turn the VPN off to join.
+
+## Which version is running
+
+`/healthz` reports the app version and the commit the image was built from, and the
+host screen shows them on its **Party** tab:
+
+```bash
+curl -s localhost:3967/healthz   # {"ok":true,"contractVersion":2,"version":"0.1.0","commit":"abc1234"}
+```
+
+`scripts/install-ubuntu.sh` and the published GHCR image set the commit for you. When
+you build by hand, pass it: `docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) .`.
+Without it the commit shows as `unknown`.
+
+## Self-test
+
+The image carries a self-test. It boots a second, throwaway server inside a
+temporary container, on its own database and port, then checks the pages,
+`/healthz`, catalog search, the demo song's audio, a phone queueing a song, and host
+pause and skip. The real party is never touched.
+
+```bash
+docker run --rm karaoke-party node scripts/self-test.mjs
+```
+
 ## Health and shutdown
 
 - The image has a `HEALTHCHECK` on `/healthz`, which answers 200 only when the
@@ -93,9 +145,9 @@ survives `docker restart`, `docker compose up --build` and image upgrades.
 ## Troubleshooting
 
 ```bash
-docker logs karaoke                      # [party] lines from the server
+docker logs karaoke-party                    # [party] lines from the server
 curl -s localhost:3000/healthz           # {"ok":true,"contractVersion":…}
-docker inspect -f '{{.State.Health.Status}}' karaoke
+docker inspect -f '{{.State.Health.Status}}' karaoke-party
 ```
 
 - **Exits at boot with a database error:** the volume isn't writable by uid 1001
