@@ -13,6 +13,9 @@ cd "$(dirname "$0")/.."
 PORT="${KARAOKE_PORT:-3967}"
 SERVICE=karaoke-party
 export KARAOKE_PORT="$PORT"
+# The commit shown in /healthz and the host screen (stays "unknown" outside git).
+GIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+export GIT_COMMIT
 
 say() { printf '\n\033[1;35m==>\033[0m %s\n' "$*"; }
 die() { printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }

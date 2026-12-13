@@ -61,6 +61,11 @@ RUN mkdir /data && chown nextjs:nodejs /data && chmod 700 /data
 ENV KARAOKE_DB=/data/karaoke.db
 VOLUME ["/data"]
 
+# The commit this image was built from, shown by /healthz and the host screen.
+# Pass --build-arg GIT_COMMIT=$(git rev-parse HEAD); without it, "unknown".
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=$GIT_COMMIT
+
 USER nextjs
 
 EXPOSE 3000

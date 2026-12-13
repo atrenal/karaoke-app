@@ -8,6 +8,9 @@ import {
   type CatalogSearchResult,
   type Track,
 } from "@karaoke/shared";
+import { readBuildInfo } from "../build-info.ts";
+
+const BUILD = readBuildInfo();
 
 export type CatalogSearch = (query: string, limit: number) => Track[];
 
@@ -48,7 +51,11 @@ export function handlePartyRoute(
     case "/healthz": {
       // Healthy means the database answers, not just that the process is up.
       const ok = healthy();
-      sendJson(res, ok ? 200 : 503, { ok, contractVersion: CONTRACT_VERSION });
+      sendJson(res, ok ? 200 : 503, {
+        ok,
+        contractVersion: CONTRACT_VERSION,
+        ...BUILD,
+      });
       return true;
     }
     case "/api/catalog/search":

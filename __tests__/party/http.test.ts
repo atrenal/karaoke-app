@@ -41,6 +41,8 @@ describe("party HTTP routes", () => {
     expect(await res.json()).toEqual({
       ok: true,
       contractVersion: CONTRACT_VERSION,
+      version: expect.stringMatching(/^\S+$/),
+      commit: expect.stringMatching(/^(unknown|[0-9a-f]{7})$/),
     });
   });
 

@@ -6,6 +6,7 @@ import { HostUnlock } from "@/components/host/HostUnlock";
 import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
+import { useBuildInfo } from "@/party/useBuildInfo";
 import { useRoomLink } from "@/party/useRoomLink";
 import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
@@ -18,6 +19,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 function PartyStatus({ snapshot }: { snapshot: RoomSnapshot }) {
+  const build = useBuildInfo();
   const online = snapshot.guests.filter(g => g.online).length;
   return (
     <dl
@@ -40,6 +42,14 @@ function PartyStatus({ snapshot }: { snapshot: RoomSnapshot }) {
       </dd>
       <dt className="text-gray-500">Songs per singer</dt>
       <dd>{snapshot.rules.perSingerLimit}</dd>
+      {build && (
+        <>
+          <dt className="text-gray-500">Version</dt>
+          <dd data-testid="build-info" className="font-mono">
+            {build.version} · {build.commit}
+          </dd>
+        </>
+      )}
     </dl>
   );
 }

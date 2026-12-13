@@ -99,6 +99,19 @@ internet, so there's no port forwarding.
    active, allow the port: `sudo ufw allow 3967/tcp`.
 4. **Phones on a VPN** can't reach local addresses. Turn the VPN off to join.
 
+## Which version is running
+
+`/healthz` reports the app version and the commit the image was built from, and the
+host screen shows them on its **Party** tab:
+
+```bash
+curl -s localhost:3967/healthz   # {"ok":true,"contractVersion":2,"version":"0.1.0","commit":"abc1234"}
+```
+
+`scripts/install-ubuntu.sh` and the published GHCR image set the commit for you. When
+you build by hand, pass it: `docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) .`.
+Without it the commit shows as `unknown`.
+
 ## Self-test
 
 The image carries a self-test. It boots a second, throwaway server inside a

@@ -1,6 +1,10 @@
 services:
   karaoke-party:
-    build: .
+    build:
+      context: .
+      args:
+        # The commit shown in /healthz; scripts/install-ubuntu.sh sets it.
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     image: karaoke-party:latest
     container_name: karaoke-party
     ports:
