@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 2;
+export const CONTRACT_VERSION = 3;
 
 export const AVATARS = [
   "🎤",
@@ -38,8 +38,8 @@ export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
 
 export const PARTY_RULES = {
   nameMaxLength: 20,
-  /** Pending songs plus the one on stage. Env PER_SINGER_LIMIT overrides. */
-  perSingerLimit: 3,
+  /** Pending songs plus the one on stage; 0 means no limit. Env PER_SINGER_LIMIT sets one. */
+  perSingerLimit: 0,
   /** Hidden window: guests see this many upcoming songs in order. Also the fair-rotation lock-in. */
   comingSoonCount: 5,
   skipVoteRatio: 0.5,
@@ -87,10 +87,15 @@ export const PARTY_RULES = {
   historyPageMax: 200,
 } as const;
 
-/** Default phase lengths. Env NEXT_SONG_DURATION / RATING_ANIMATION_DURATION override. */
+/**
+ * Default phase lengths. Env NEXT_SONG_DURATION / RATING_ANIMATION_DURATION override,
+ * and the host's set-durations overrides both. 0 skips the phase.
+ */
 export const PHASE_DURATIONS_MS = {
-  bumper: 15_000,
-  score: 15_000,
+  bumper: 10_000,
+  score: 10_000,
+  /** The most the host may set either one to. */
+  max: 30_000,
 } as const;
 
 export const CHEER_RULES = {

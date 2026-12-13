@@ -65,13 +65,16 @@ describe("config", () => {
       dbPath: "/tmp/x.db",
       perSingerLimit: 5,
       bumperMs: 1000,
-      scoreMs: 1500,
+      scoreMs: 1000,
       adminPinHash: "scrypt$1",
     });
     expect(scaledGraceMs(c)).toBe(3000);
     expect(
       readConfig({ KARAOKE_TIME_SCALE: "-1", PER_SINGER_LIMIT: "2.5" })
-    ).toMatchObject({ timeScale: 1, perSingerLimit: 3 });
+    ).toMatchObject({ timeScale: 1, perSingerLimit: 0 });
+    expect(
+      readConfig({ PER_SINGER_LIMIT: "0", NEXT_SONG_DURATION: "0" })
+    ).toMatchObject({ perSingerLimit: 0, bumperMs: 0 });
   });
 
   it("keeps PORT a real TCP port", () => {

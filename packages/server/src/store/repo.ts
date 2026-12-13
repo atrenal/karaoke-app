@@ -27,6 +27,10 @@ export function createRoomStore(db: Db): RoomStore {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`
   );
 
+  const retire = db.prepare(
+    "UPDATE guests SET left_at = ? WHERE left_at IS NULL"
+  );
+
   return {
     atomic: fn => transaction(db, fn),
     saveGuest(g) {
@@ -70,6 +74,9 @@ export function createRoomStore(db: Db): RoomStore {
     },
     saveMeta(key: MetaKey, value: string) {
       upsertMeta.run(key, value);
+    },
+    retireGuests(at: number) {
+      retire.run(at);
     },
   };
 }

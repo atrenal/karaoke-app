@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **2** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **3** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -209,8 +209,10 @@ and the server's tests assert it finds nothing in every snapshot they see:
 
 ### Per-singer limit
 
-A guest may hold at most `perSingerLimit` (3) songs. A song counts while it is `pending`
-or `on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`.
+There is no limit by default (`perSingerLimit` 0). `PER_SINGER_LIMIT` in env sets one:
+a guest may then hold at most that many songs. A song counts while it is `pending` or
+`on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`. Fair
+rotation applies either way, so one guest queueing many songs can't push others back.
 
 ### Fair rotation
 
@@ -239,7 +241,13 @@ any phase → stopped (host stop) → bumper (host play)
 
 - **lobby:** nothing queued. Adding a song starts its bumper.
 - **bumper** and **score** have fixed lengths (`durations.bumperMs`,
-  `durations.scoreMs`) and `endsAt` set.
+  `durations.scoreMs`) and `endsAt` set. A length of 0 skips that phase: the next song
+  goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
+  the next bumper.
+- **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
+  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 10 s
+  each). They apply from the next phase on; the one running keeps its `endsAt`. They
+  are stored in SQLite, so they outlast a restart and win over env.
 - **song** has a `clock`. Position at server time `t` is
   `anchorPositionSec + rate × (t − anchorServerMs) / 1000`, clamped to the track.
   `rate` is 1 while playing and 0 while paused. `endsAt` is derived from the clock
@@ -284,6 +292,18 @@ returns their median offset. Clients resample every 30 s and on reconnect.
 State lives in SQLite (WAL, transactional writes, `PRAGMA user_version` migrations).
 After a restart the room comes back in **stopped**, with the interrupted song first and
 unplayed, or in **lobby** if the queue is empty.
+
+## Ending the party
+
+`end-party` (host only) stops playback, empties the queue, and retires every guest:
+their rows stay for history and scores, but they no longer load, so a phone that comes
+back with an old guest token is a stranger (`UNKNOWN_GUEST`). The room goes to the
+lobby. With `newRoomCode: true` the room code is replaced too (refused with
+`INVALID_PAYLOAD` while `ROOM_CODE` pins it); the reply carries the code in use.
+
+Each joined phone gets `party-ended` and is unjoined: it receives no more snapshots,
+forgets its guest token and shows "party's over". TV and admin sockets stay joined and
+see the empty lobby, with the new code if there is one.
 
 ## Skipping
 
@@ -400,7 +420,8 @@ fails its schema, and `INTERNAL` only for bugs.
 
 ## Env-only settings
 
-`PER_SINGER_LIMIT`, `NEXT_SONG_DURATION` (bumper), `RATING_ANIMATION_DURATION` (score),
+`PER_SINGER_LIMIT` (0 or unset: no limit), `NEXT_SONG_DURATION` (bumper) and
+`RATING_ANIMATION_DURATION` (score), the defaults behind `set-durations`,
 `ADMIN_PIN_HASH`, `ROOM_CODE` (4 letters, no I or O; pins the room code, else it is
 random once and kept), `KARAOKE_DB` (SQLite file path) and `KARAOKE_TIME_SCALE`. The time
 scale multiplies the bumper, score and grace timers, for tests: `0.1` makes them ten

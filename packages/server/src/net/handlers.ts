@@ -22,6 +22,7 @@ import {
   updateProfile,
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
+import { endParty, setDurations } from "../room/party-commands.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
 import { voteSkip } from "../room/vote-skip.ts";
@@ -49,6 +50,8 @@ export type HandlerDeps = {
   version(): number;
   /** Wrong room codes per address, in a sliding window. */
   roomCodeFailures: SlidingWindow;
+  /** After end-party: tells every phone and unjoins it. */
+  partyEnded(): void;
 };
 
 type Payload<E extends ClientEvent> = z.infer<(typeof CLIENT_EVENT_SCHEMAS)[E]>;
@@ -200,5 +203,11 @@ export const HANDLERS: Handlers = {
     }
     room.tv.claim(ctx.clientId);
     return ok(null);
+  },
+  [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
+  [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {
+    const reply = endParty(deps.room, p.newRoomCode);
+    if (reply.ok) deps.partyEnded();
+    return reply;
   },
 };

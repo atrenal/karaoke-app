@@ -6,6 +6,7 @@ import {
   ColorSchema,
   GuestIdSchema,
   LastScoreSchema,
+  PHASE_DURATIONS_MS,
   QueueItemSchema,
   RoomCodeSchema,
   normalizeAvatar,
@@ -22,6 +23,9 @@ export type RoomMeta = {
   muted: boolean;
   scoresVersion: number;
   lastScore: LastScore | null;
+  /** Host-set phase lengths; null means the server default. */
+  bumperMs: number | null;
+  scoreMs: number | null;
 };
 
 export type LoadedRoom = {
@@ -64,7 +68,16 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     muted: raw.get(META_KEYS.muted) === "true",
     scoresVersion: scores === null ? 0 : Math.max(0, Math.floor(scores)),
     lastScore: lastScore.success ? lastScore.data : null,
+    bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
+    scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
   };
+}
+
+/** A stored phase length in range, or null (unset, cleared or damaged). */
+function phaseMs(value: string | undefined): number | null {
+  const n = finite(value);
+  if (n === null || !Number.isInteger(n)) return null;
+  return n >= 0 && n <= PHASE_DURATIONS_MS.max ? n : null;
 }
 
 function guestFromRow(row: GuestRow): GuestRecord | null {
@@ -116,7 +129,7 @@ export function loadRoom(db: Db, warn: Warn = defaultWarn): LoadedRoom {
   }
 
   const guestRows = db
-    .prepare("SELECT * FROM guests ORDER BY joined_at")
+    .prepare("SELECT * FROM guests WHERE left_at IS NULL ORDER BY joined_at")
     .all() as GuestRow[];
   const guests = guestRows.flatMap(row => guestFromRow(row) ?? []);
   if (guests.length < guestRows.length) {

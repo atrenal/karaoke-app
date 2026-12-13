@@ -48,9 +48,9 @@ All optional.
 | --------------------------- | ---------------------------------------------------- | ------------------ |
 | `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash | _unset_            |
 | `ROOM_CODE`                 | Fixed room code: 4 letters, no I or O                | random, then kept  |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting                    | `3`                |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms                              | `15000`            |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms                                  | `15000`            |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit      | `0`                |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it      | `10000`            |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it          | `10000`            |
 | `PORT`                      | Port inside the container                            | `3000`             |
 | `KARAOKE_DB`                | SQLite file                                          | `/data/karaoke.db` |
 

@@ -16,9 +16,9 @@ services:
       - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
       # Fixed room code (4 letters, no I or O); unset keeps a random one.
       - ROOM_CODE=${ROOM_CODE:-}
-      - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
-      - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
-      - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
+      - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-0}
+      - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-10000}
+      - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-10000}
     volumes:
       # The party database (KARAOKE_DB=/data/karaoke.db): guests, the queue,
       # history and scores survive restarts. A named volume, so it's writable by

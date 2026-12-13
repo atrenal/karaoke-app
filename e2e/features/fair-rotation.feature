@@ -13,10 +13,10 @@ Feature: Taking turns
     Then "Bob" sees "Neon Nights" on stage
     And "Bob" sees the waiting songs by "Alice, Bob"
 
-  Scenario: A singer can hold at most three songs
+  Scenario: There's no limit on how many songs a singer queues
     Given "Alice" has joined the party
     When "Alice" adds "Neon Nights" to the queue
     And "Alice" adds "Static Hearts" to the queue
     And "Alice" adds "Sing It Back" to the queue
-    And "Alice" tries to add "Continue?" to the queue
-    Then "Alice" is told "Not added"
+    And "Alice" adds "Continue?" to the queue
+    Then "Alice" sees "Continue?" waiting

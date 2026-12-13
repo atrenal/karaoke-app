@@ -124,6 +124,7 @@ export async function resetRoom(): Promise<string> {
     }
     await host.act("playback", { action: "volume", volume: 1 });
     await host.act("playback", { action: "mute", muted: false });
+    await host.act("set-durations", { bumperMs: null, scoreMs: null });
     const s = await host.snapshot();
     if (s.phase.phase !== "lobby") {
       throw new Error(`room did not reset (phase ${s.phase.phase})`);

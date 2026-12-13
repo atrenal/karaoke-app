@@ -98,6 +98,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         isConnected={state.connected}
         userName={me ? `${me.avatarEmoji} ${me.name}` : ""}
         error={state.notice}
+        hostHref={`/admin?room=${snapshot.roomCode}`}
       />
       <CheerPad connection={connection} snapshot={snapshot} onCheer={cheer} />
       <NavigationTabs
@@ -146,6 +147,20 @@ export function PhoneApp() {
   const snapshot = state.snapshot;
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" />;
+  if (state.status === "ended") {
+    return (
+      <StatusScreen kind="ended">
+        <button
+          type="button"
+          data-testid="start-over-button"
+          onClick={() => connection?.startOver()}
+          className="mt-4 rounded-lg bg-purple-600 px-6 py-3 font-semibold text-white focus:ring-2 focus:ring-purple-400"
+        >
+          Join a new party
+        </button>
+      </StatusScreen>
+    );
+  }
   const onForm =
     state.status === "needs-setup" || (state.status === "joining" && !snapshot);
   if (onForm) {

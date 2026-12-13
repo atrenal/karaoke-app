@@ -25,6 +25,7 @@ export function fakeConnection() {
     storedRoomCode: vi.fn((): string | null => null),
     serverNow: vi.fn(() => NOW),
     dismissNotice: vi.fn(),
+    startOver: vi.fn(),
   };
 }
 export type FakeConnection = ReturnType<typeof fakeConnection>;

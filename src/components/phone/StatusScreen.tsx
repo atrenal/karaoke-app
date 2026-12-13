@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 const TEXT = {
   connecting: {
     title: "Connecting to the party…",
@@ -9,15 +11,21 @@ const TEXT = {
     title: "This page needs an update",
     body: "The party server was updated. Close this tab and open the link again.",
   },
+  ended: {
+    title: "The party's over",
+    body: "Thanks for singing! Scan the code on the TV to join the next one.",
+  },
 } as const;
 
 /** Full-screen message while a screen can't show the party yet. */
 export function StatusScreen({
   kind,
   dark = false,
+  children,
 }: {
   kind: keyof typeof TEXT;
   dark?: boolean;
+  children?: ReactNode;
 }) {
   const { title, body } = TEXT[kind];
   return (
@@ -27,6 +35,7 @@ export function StatusScreen({
     >
       <h1 className="text-xl font-semibold">{title}</h1>
       <p className={dark ? "text-gray-400" : "text-gray-600"}>{body}</p>
+      {children}
     </main>
   );
 }

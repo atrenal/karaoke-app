@@ -6,20 +6,23 @@ import {
   ERROR_CODES,
   RoomSnapshotSchema,
   SERVER_EVENTS,
-  estimateClockOffset,
   type Ack,
   type CheerEmoji,
   type ClientEvent,
   type JoinResult,
   type RoomSnapshot,
   type Screen,
-  type TimeSample,
 } from "@karaoke/shared";
 import { joinPayload, type Profile } from "./join-payload";
 import { CheerTicks } from "./cheer-ticks";
-import { takeTimeSample } from "./clock-sample";
+import { ClockSync } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
-import { NO_ANSWER, forgetAfterJoinFailure, isAck } from "./replies";
+import {
+  NO_ANSWER,
+  forgetAfterJoinFailure,
+  isAck,
+  reloadOnce,
+} from "./replies";
 import type { PartyStore } from "./storage";
 import {
   INITIAL_PARTY_STATE,
@@ -31,9 +34,7 @@ import {
 export type { PartyEnv, PartySocket, PartyState, PartyStatus } from "./types";
 
 export const ACK_TIMEOUT_MS = 8_000;
-export const SYNC_EVERY_MS = 30_000;
-const SAMPLES_KEPT = 12;
-const FIRST_SAMPLES = 4;
+export { SYNC_EVERY_MS } from "./clock-sample";
 const RESYNC_TRIES = 3;
 export const OUT_OF_SYNC = "Lost track of the party. Trying to catch up";
 
@@ -44,8 +45,7 @@ export class PartyConnection {
   private readonly env: PartyEnv;
   private state: PartyState;
   private readonly listeners = new Set<(state: PartyState) => void>();
-  private samples: TimeSample[] = [];
-  private stopSync: (() => void) | null = null;
+  private readonly sync: ClockSync;
   private profile: Profile | null = null;
   private sentHostToken = false;
   private sentRoomCode = false;
@@ -70,12 +70,21 @@ export class PartyConnection {
     this.env = env;
     this.intents = new PendingIntents(env.now);
     this.state = INITIAL_PARTY_STATE;
+    this.sync = new ClockSync({
+      env,
+      timeSync: payload => this.call(CLIENT_EVENTS.timeSync, payload),
+      onOffset: offsetMs => this.update({ offsetMs }),
+      onTick: () => {
+        if (this.needsResync) void this.resync();
+      },
+    });
     this.handlers = [
       ["connect", () => void this.onConnect()],
       ["disconnect", () => this.onDisconnect()],
       [SERVER_EVENTS.snapshot, (raw: unknown) => this.onSnapshot(raw, false)],
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
       [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
+      [SERVER_EVENTS.partyEnded, () => this.onPartyEnded()],
     ];
   }
 
@@ -86,8 +95,7 @@ export class PartyConnection {
 
   stop(): void {
     for (const [event, fn] of this.handlers) this.socket.off(event, fn);
-    this.stopSync?.();
-    this.stopSync = null;
+    this.sync.stop();
     this.listeners.clear();
   }
 
@@ -159,6 +167,9 @@ export class PartyConnection {
     if (this.socket.connected) void this.join();
   }
 
+  /** After "party's over": back to the join form for the next party. */
+  startOver = () => this.update({ status: "needs-setup", setupError: null });
+
   /** Stores a host token from host-unlock or set-pin and rejoins with it. */
   async becomeHost(hostToken: string): Promise<void> {
     this.store.hostToken.set(hostToken);
@@ -174,8 +185,7 @@ export class PartyConnection {
     this.joinGeneration++;
     this.ticks.reset(); // a restarted server counts ticks from 1 again
     this.staleSnapshot = true;
-    this.stopSync?.();
-    this.stopSync = null;
+    this.sync.stop();
     this.update({ connected: false, status: "connecting" });
   }
 
@@ -206,7 +216,7 @@ export class PartyConnection {
     this.profile = null;
     this.update({ status: "joined", setupError: null });
     await this.resync(current);
-    if (current()) this.startSync();
+    if (current()) this.sync.start();
   }
 
   private async onJoinFailed(code: string, message: string): Promise<void> {
@@ -218,15 +228,10 @@ export class PartyConnection {
     );
   }
 
-  /** Reloads once per server contract version; after that, asks for an update. */
   private async onOutdated(): Promise<void> {
-    const server = String((await this.env.serverContract()) ?? "unknown");
-    if (this.store.reloadedFor.get() === server) {
+    if (!(await reloadOnce(this.store, this.env))) {
       this.update({ status: "outdated" });
-      return;
     }
-    this.store.reloadedFor.set(server);
-    this.env.reload();
   }
 
   /**
@@ -273,28 +278,15 @@ export class PartyConnection {
     return true;
   }
 
+  /** The server has already unjoined this socket; it sends nothing more. */
+  private onPartyEnded(): void {
+    this.onDisconnect();
+    this.store.guestToken.clear();
+    this.update({ status: "ended", connected: true, snapshot: null });
+  }
+
   private onServerError(raw: unknown): void {
     const message = (raw as { message?: unknown } | null)?.message;
     if (typeof message === "string") this.update({ notice: message });
-  }
-
-  private startSync(): void {
-    this.stopSync?.();
-    void this.sampleClock(FIRST_SAMPLES);
-    this.stopSync = this.env.every(SYNC_EVERY_MS, () => {
-      void this.sampleClock(1);
-      if (this.needsResync) void this.resync();
-    });
-  }
-
-  private async sampleClock(count: number): Promise<void> {
-    for (let i = 0; i < count; i++) {
-      const sample = await takeTimeSample(this.env.now, payload =>
-        this.call<{ serverNow: number }>(CLIENT_EVENTS.timeSync, payload)
-      );
-      if (!sample) return;
-      this.samples = [...this.samples, sample].slice(-SAMPLES_KEPT);
-      this.update({ offsetMs: estimateClockOffset(this.samples) });
-    }
   }
 }
