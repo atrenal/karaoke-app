@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "license": "MIT",
   "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run kill-server && node server.js",
     "dev:next": "next dev --turbopack",
@@ -12,7 +18,7 @@
     "start": "NODE_ENV=production node server.js",
     "start:next": "next start",
     "lint": "lint-staged",
-    "lint:check": "eslint src/ --quiet",
+    "lint:check": "eslint src/ packages/shared/ --quiet",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -20,6 +26,8 @@
     "test:coverage": "vitest run --coverage",
     "test:crap": "node scripts/crap-check.js",
     "test:acceptance": "npx bddgen && npx playwright test",
+    "test:shared-node": "node --test packages/shared/smoke/node-runtime.test.ts",
+    "typecheck:shared": "tsc -p packages/shared/tsconfig.json",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -34,6 +42,7 @@
     "@headlessui/react": "^2.2.4",
     "@heroicons/react": "^2.2.0",
     "@jellyfin/sdk": "^0.11.0",
+    "@karaoke/shared": "*",
     "@types/qrcode": "^1.5.5",
     "next": "16.1.0",
     "node-fetch": "^2.7.0",
@@ -51,7 +60,7 @@
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.1",

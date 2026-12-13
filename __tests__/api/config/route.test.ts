@@ -28,7 +28,7 @@ describe("GET /api/config", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual(mockConfig);
+    expect(json).toEqual({ ...mockConfig, contractVersion: 1 });
   });
 
   it("returns 500 when config retrieval fails", async () => {
