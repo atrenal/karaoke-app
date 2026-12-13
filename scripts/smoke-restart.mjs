@@ -48,7 +48,8 @@ const queued = snapshot =>
 
 async function before() {
   const tv = connect();
-  await tv.call("join", { ...base, screen: "tv" });
+  const { hostToken } = await tv.call("set-pin", { pin: PIN });
+  await tv.call("join", { ...base, screen: "tv", hostToken });
   const { roomCode } = await tv.call("resync", {});
   const phone = connect();
   const joined = await phone.call("join", {
@@ -61,7 +62,6 @@ async function before() {
     actionId: `restart_${Date.now()}`,
     trackId: track.id,
   });
-  await tv.call("set-pin", { pin: PIN });
   writeFileSync(
     statePath,
     JSON.stringify({
@@ -77,7 +77,7 @@ async function before() {
 async function after() {
   const state = JSON.parse(readFileSync(statePath, "utf8"));
   const tv = connect();
-  await tv.call("join", { ...base, screen: "tv" });
+  await tv.call("join", { ...base, screen: "tv", roomCode: state.roomCode });
   const snapshot = await tv.call("resync", {});
   if (snapshot.roomCode !== state.roomCode) {
     fail(`room code changed: ${state.roomCode} → ${snapshot.roomCode}`);

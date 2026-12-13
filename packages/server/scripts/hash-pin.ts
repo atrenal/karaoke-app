@@ -31,4 +31,4 @@ if (!PinSchema.safeParse(pin).success) {
   console.error("The PIN must be 4-8 digits.");
   process.exit(1);
 }
-console.log(hashPin(pin));
+console.log(await hashPin(pin));

@@ -1,18 +1,36 @@
 // PINs are stored only as scrypt hashes; tokens only as SHA-256 hashes. Neither is
-// ever logged or sent back after issue.
+// ever logged or sent back after issue. scrypt runs on libuv's thread pool, so a
+// burst of PIN guesses doesn't stall the event loop (and every other socket).
 import {
   createHash,
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
+  type ScryptOptions,
 } from "node:crypto";
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keyLength: 32 } as const;
 
+function scryptAsync(
+  secret: string,
+  salt: Buffer,
+  keyLength: number,
+  options: ScryptOptions
+): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    scrypt(secret, salt, keyLength, options, (error, key) =>
+      error ? reject(error) : resolve(key)
+    )
+  );
+}
+
 /** Format: scrypt$N$r$p$saltB64url$hashB64url */
-export function hashPin(pin: string, salt = randomBytes(16)): string {
+export async function hashPin(
+  pin: string,
+  salt = randomBytes(16)
+): Promise<string> {
   const { N, r, p, keyLength } = SCRYPT;
-  const key = scryptSync(pin, salt, keyLength, { N, r, p });
+  const key = await scryptAsync(pin, salt, keyLength, { N, r, p });
   return [
     "scrypt",
     N,
@@ -54,19 +72,15 @@ export function isPinHash(value: string): boolean {
   );
 }
 
-export function verifyPin(pin: string, stored: string): boolean {
+export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   if (!isPinHash(stored)) return false;
   const [, n, r, p, salt, hash] = stored.split("$");
   const expected = Buffer.from(hash, "base64url");
-  const actual = scryptSync(
+  const actual = await scryptAsync(
     pin,
     Buffer.from(salt, "base64url"),
     expected.length,
-    {
-      N: Number(n),
-      r: Number(r),
-      p: Number(p),
-    }
+    { N: Number(n), r: Number(r), p: Number(p) }
   );
   return timingSafeEqual(actual, expected);
 }

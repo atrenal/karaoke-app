@@ -76,9 +76,9 @@ Then("{string} sees the song paused", async ({ people }, name) => {
 
 // ---- TV ----
 
-Given("the TV is open", async ({ people }) => {
+Given("the TV is open", async ({ people, room }) => {
   const page = await tv(people);
-  await page.goto("/tv");
+  await page.goto(`/tv?room=${room.code}`);
   await expect(page.getByTestId("tv-interface")).toBeVisible();
 });
 
@@ -220,17 +220,34 @@ async function unlock(page: Page, pin = HOST_PIN) {
   await page.getByTestId("unlock-button").click();
 }
 
-Given("the host page is open", async ({ people }) => {
+Given("the host page is open", async ({ people, room }) => {
   const page = await hostPage(people);
-  await page.goto("/admin");
+  await page.goto(`/admin?room=${room.code}`);
   await expect(page.getByTestId("admin-unlock")).toBeVisible();
 });
 
-Given("the host has unlocked the host page", async ({ people }) => {
+Given("the host has unlocked the host page", async ({ people, room }) => {
   const page = await hostPage(people);
-  await page.goto("/admin");
+  await page.goto(`/admin?room=${room.code}`);
   await unlock(page);
   await expect(page.getByTestId("admin-interface")).toBeVisible();
+});
+
+Given("the TV is opened without its room code", async ({ people }) => {
+  const page = await tv(people);
+  await page.goto("/tv");
+  await expect(page.getByTestId("screen-setup")).toBeVisible();
+});
+
+When("the TV is given the room code", async ({ people, room }) => {
+  const page = await tv(people);
+  await page.getByTestId("room-code-input").fill(room.code.toLowerCase());
+  await page.getByTestId("room-code-button").click();
+});
+
+Then("the TV address keeps the room code", async ({ people, room }) => {
+  const page = await tv(people);
+  await expect(page).toHaveURL(new RegExp(`[?&]room=${room.code}`));
 });
 
 Then("the host page asks for the host PIN", async ({ people }) => {

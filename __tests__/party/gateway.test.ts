@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  PARTY_RULES,
   AckErrorSchema,
   AddSongResultSchema,
   CONTRACT_VERSION,
@@ -38,6 +39,7 @@ async function tv(): Promise<Client> {
       (
         await c.call("join", {
           contractVersion: CONTRACT_VERSION,
+          roomCode: h.party.room.state.roomCode,
           screen: "tv",
         })
       ).data
@@ -62,10 +64,56 @@ async function phone(name: string, roomCode = h.party.room.state.roomCode) {
 }
 
 describe("joining", () => {
-  it("lets the TV join without the code and learn it from its snapshot", async () => {
+  it("lets the TV join with the room code", async () => {
     const screen = await tv();
     expect(screen.latest().roomCode).toBe(h.party.room.state.roomCode);
     expect(screen.latest().you).toMatchObject({ screen: "tv", tvRole: "main" });
+  });
+
+  it("needs the room code or a host token from the TV and admin screens", async () => {
+    const c = await h.client();
+    for (const screen of ["tv", "admin"]) {
+      expect(
+        await c.call("join", { contractVersion: CONTRACT_VERSION, screen })
+      ).toMatchObject({ code: "INVALID_PAYLOAD" });
+      expect(
+        await c.call("join", {
+          contractVersion: CONTRACT_VERSION,
+          screen,
+          hostToken: "x".repeat(32),
+        })
+      ).toMatchObject({ code: "BAD_ROOM_CODE" });
+    }
+    // Unlocking works before joining, and the token then stands in for the code.
+    const set = await c.call("set-pin", { pin: "1234" });
+    expect(set.ok).toBe(true);
+    expect(c.snapshots).toHaveLength(0);
+    const joined = await c.call("join", {
+      contractVersion: CONTRACT_VERSION,
+      screen: "tv",
+      hostToken: set.data.hostToken,
+    });
+    expect(joined).toMatchObject({ ok: true, data: { isHost: true } });
+    const snap = await c.waitFor(s => s.you.screen === "tv");
+    expect(snap.roomCode).toBe(h.party.room.state.roomCode);
+  });
+
+  it("limits wrong room codes per address", async () => {
+    const c = await h.client();
+    const wrong = h.party.room.state.roomCode === "ZZZZ" ? "YYYY" : "ZZZZ";
+    const attempt = (roomCode: string) =>
+      c.call("join", {
+        contractVersion: CONTRACT_VERSION,
+        roomCode,
+        screen: "tv",
+      });
+    for (let i = 0; i < PARTY_RULES.roomCodeFailuresPerClient; i++) {
+      expect(await attempt(wrong)).toMatchObject({ code: "BAD_ROOM_CODE" });
+    }
+    const right = h.party.room.state.roomCode;
+    expect(await attempt(right)).toMatchObject({ code: "RATE_LIMITED" });
+    h.clock.advance(PARTY_RULES.roomCodeFailureWindowMs);
+    expect(await attempt(right)).toMatchObject({ ok: true });
   });
 
   it("needs the right room code from phones", async () => {
@@ -94,7 +142,11 @@ describe("joining", () => {
     const c = await h.client();
     for (const contractVersion of [CONTRACT_VERSION + 1, undefined, "x"]) {
       expect(
-        await c.call("join", { contractVersion, screen: "tv" })
+        await c.call("join", {
+          contractVersion,
+          screen: "tv",
+          roomCode: "ABCD",
+        })
       ).toMatchObject({ ok: false, code: "CONTRACT_MISMATCH" });
     }
     expect(c.snapshots).toHaveLength(0);
@@ -244,6 +296,7 @@ describe("host rights", () => {
     const admin = await h.client();
     await admin.call("join", {
       contractVersion: CONTRACT_VERSION,
+      roomCode: h.party.room.state.roomCode,
       screen: "admin",
     });
     const { c: alice } = await phone("Alice");
@@ -350,6 +403,7 @@ describe("host rights", () => {
     const admin = await h.client();
     await admin.call("join", {
       contractVersion: CONTRACT_VERSION,
+      roomCode: h.party.room.state.roomCode,
       screen: "admin",
     });
     await admin.call("set-pin", { pin: "1234" });
@@ -373,10 +427,50 @@ describe("presence", () => {
 
   it("rejoining on the same socket swaps identities cleanly", async () => {
     const { c, guestId } = await phone("Alice");
-    await c.call("join", { contractVersion: CONTRACT_VERSION, screen: "tv" });
+    await c.call("join", {
+      contractVersion: CONTRACT_VERSION,
+      roomCode: h.party.room.state.roomCode,
+      screen: "tv",
+    });
     const snap = await c.waitFor(s => s.you.screen === "tv");
     expect(snap.guests.find(g => g.id === guestId)?.online).toBe(false);
     expect(snap.you.tvRole).toBe("main");
+  });
+});
+
+describe("per-socket rate limit", () => {
+  it("refuses a burst past the bucket, then lets events through as it refills", async () => {
+    const c = await h.client();
+    const burst = await Promise.all(
+      Array.from({ length: PARTY_RULES.socketEventBurst + 5 }, () =>
+        c.call("time-sync", { clientSentAt: 1 })
+      )
+    );
+    const limited = burst.filter(r => r.code === "RATE_LIMITED");
+    expect(limited).toHaveLength(5);
+    h.clock.advance(PARTY_RULES.socketEventRefillMs);
+    expect(await c.call("time-sync", { clientSentAt: 1 })).toMatchObject({
+      ok: true,
+    });
+    // Each socket has its own bucket.
+    const other = await h.client();
+    expect(await other.call("time-sync", { clientSentAt: 1 })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("drops unacked events silently and disconnects a socket that keeps flooding", async () => {
+    const c = await h.client();
+    const closed = new Promise<string>(resolve =>
+      c.socket.on("disconnect", reason => resolve(reason))
+    );
+    const total = PARTY_RULES.socketEventBurst + PARTY_RULES.socketAbuseLimit;
+    for (let i = 0; i < total; i++) c.socket.emit("cheer", { counts: {} });
+    expect(await closed).toBe("io server disconnect");
+    // Refusals were silent; only the in-budget invalid batches were reported.
+    expect(
+      c.errors.every(e => (e as { code: string }).code !== "RATE_LIMITED")
+    ).toBe(true);
   });
 });
 

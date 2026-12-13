@@ -1,6 +1,10 @@
 // Server settings, read once from env. Everything has a safe default so the server
 // boots with no configuration at all.
-import { PARTY_RULES, PHASE_DURATIONS_MS } from "@karaoke/shared";
+import {
+  PARTY_RULES,
+  PHASE_DURATIONS_MS,
+  RoomCodeSchema,
+} from "@karaoke/shared";
 
 export type ServerConfig = {
   port: number;
@@ -12,6 +16,8 @@ export type ServerConfig = {
   timeScale: number;
   /** scrypt hash from ADMIN_PIN_HASH (see packages/server/scripts/hash-pin.ts), or null. */
   adminPinHash: string | null;
+  /** ROOM_CODE pins the room code (4 letters, no I or O); otherwise it's random once and kept. */
+  roomCode: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -29,6 +35,16 @@ function port(value: string | undefined, fallback: number): number {
 function positiveNumber(value: string | undefined, fallback: number): number {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function roomCode(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  const parsed = RoomCodeSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  console.warn(
+    "[party] ROOM_CODE must be 4 letters (no I or O); using a random code"
+  );
+  return null;
 }
 
 export function readConfig(env: Env = process.env): ServerConfig {
@@ -49,6 +65,7 @@ export function readConfig(env: Env = process.env): ServerConfig {
     ),
     timeScale,
     adminPinHash: env.ADMIN_PIN_HASH?.trim() || null,
+    roomCode: roomCode(env.ROOM_CODE),
   };
 }
 

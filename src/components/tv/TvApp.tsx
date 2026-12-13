@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { RoomSnapshot } from "@karaoke/shared";
+import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
+import { useRoomLink } from "@/party/useRoomLink";
 import {
   BumperScreen,
   LobbyScreen,
@@ -56,8 +58,19 @@ export function TvApp() {
   const serverNow = useServerNow(250);
   const [hostOpen, setHostOpen] = useHostToggle();
   const snapshot = state.snapshot;
+  useRoomLink(snapshot?.roomCode);
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
+  if (connection && state.status === "needs-setup") {
+    return (
+      <ScreenSetup
+        connection={connection}
+        screen="tv"
+        error={state.setupError}
+        busy={false}
+      />
+    );
+  }
   if (!connection || !snapshot) return <StatusScreen kind="connecting" dark />;
   const phase = snapshot.phase.phase;
 

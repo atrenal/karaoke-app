@@ -23,6 +23,12 @@ docker run -d --name karaoke -p 3000:3000 -v karaoke-data:/data karaoke-party
 Open `/tv` on the TV and scan its QR code from a phone. The first person to open
 `/admin` chooses the host PIN, unless `ADMIN_PIN_HASH` is set.
 
+The TV and host screens need the room code too. The server prints it when it starts,
+with both links (`docker compose logs karaoke-app | grep "room code"`); open
+`/tv?room=CODE` on the TV. Opened without it, `/tv` and `/admin` ask for the code,
+or for the host PIN instead, and remember it after that. To keep the same code
+across fresh databases (handy for a printed sign), set `ROOM_CODE`.
+
 ## Settings
 
 All optional.
@@ -30,6 +36,7 @@ All optional.
 | Variable                    | What it does                                         | Default            |
 | --------------------------- | ---------------------------------------------------- | ------------------ |
 | `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash | _unset_            |
+| `ROOM_CODE`                 | Fixed room code: 4 letters, no I or O                | random, then kept  |
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting                    | `3`                |
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms                              | `15000`            |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms                                  | `15000`            |

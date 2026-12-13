@@ -29,6 +29,8 @@ export type RoomDeps = {
   bumperMs: number;
   scoreMs: number;
   graceMs: number;
+  /** From ROOM_CODE: replaces the stored room code. */
+  roomCode?: string | null;
 };
 
 export { newRoomCode } from "./boot.ts";
@@ -51,7 +53,12 @@ export class Room {
       onOrphaned: () => this.pauseIfPlaying(),
       onChange: () => this.changed(),
     });
-    this.state = bootState(deps.store, loaded, deps.clock.now());
+    this.state = bootState(
+      deps.store,
+      loaded,
+      deps.clock.now(),
+      deps.roomCode ?? null
+    );
   }
 
   now(): number {

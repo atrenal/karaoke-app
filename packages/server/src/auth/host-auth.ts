@@ -1,9 +1,18 @@
 // Host rights: an admin PIN (hash from ADMIN_PIN_HASH env, else set once and kept in
 // SQLite) is exchanged for a host token that expires after 12 h. Changing the PIN
-// revokes every host token.
-import { ERROR_CODES, PARTY_RULES, fail, ok, type Ack } from "@karaoke/shared";
+// revokes every host token. PIN checks are async (scrypt on the thread pool) and
+// limited by pin-guard.ts.
+import {
+  ERROR_CODES,
+  PARTY_RULES,
+  fail,
+  ok,
+  type Ack,
+  type AckError,
+} from "@karaoke/shared";
 import { transaction, type Db } from "../store/db.ts";
 import { META_KEYS } from "../room/types.ts";
+import { PinGuard, waitText } from "./pin-guard.ts";
 import {
   hashPin,
   hashToken,
@@ -12,19 +21,17 @@ import {
   verifyPin,
 } from "./secrets.ts";
 
-export type HostGrant = { hostToken: string; expiresAt: number };
+const PIN_CHANGED = fail(
+  ERROR_CODES.PIN_ALREADY_SET,
+  "The host PIN changed while checking. Try again"
+);
 
-/**
- * Failed PIN attempts allowed per client address, and in total, in a sliding minute.
- * The address is the socket's remote address: behind a reverse proxy every client
- * shares the proxy's, so only the total limit really applies there.
- */
-export const PIN_ATTEMPTS = { perClient: 5, total: 20, windowMs: 60_000 };
+export type HostGrant = { hostToken: string; expiresAt: number };
 
 export class HostAuth {
   private readonly db: Db;
   private readonly envHash: string | null;
-  private failures: { client: string; at: number }[] = [];
+  private readonly guard: PinGuard;
 
   constructor(db: Db, envHash: string | null) {
     if (envHash !== null && !isPinHash(envHash)) {
@@ -34,6 +41,7 @@ export class HostAuth {
     }
     this.db = db;
     this.envHash = envHash;
+    this.guard = new PinGuard(db);
   }
 
   private storedHash(): string | null {
@@ -48,51 +56,71 @@ export class HostAuth {
     return this.storedHash() !== null;
   }
 
-  private rateLimited(client: string, now: number): boolean {
-    this.failures = this.failures.filter(
-      f => now - f.at < PIN_ATTEMPTS.windowMs
-    );
-    const mine = this.failures.filter(f => f.client === client).length;
-    return (
-      mine >= PIN_ATTEMPTS.perClient ||
-      this.failures.length >= PIN_ATTEMPTS.total
-    );
-  }
-
-  /** Checks a PIN with rate limiting; returns an error ack or null when it matches. */
-  private checkPin(pin: string, client: string, now: number) {
+  /**
+   * Checks a PIN against the stored hash under the wrong-PIN limits (pin-guard.ts).
+   * Returns an error ack, or the hash it matched so a caller can tell whether the
+   * PIN changed while scrypt ran.
+   */
+  private async checkPin(
+    pin: string,
+    client: string,
+    now: number
+  ): Promise<AckError | { matched: string }> {
     const stored = this.storedHash();
     if (stored === null)
       return fail(ERROR_CODES.PIN_NOT_SET, "No host PIN has been set yet");
-    if (this.rateLimited(client, now)) {
+    const check = this.guard.begin(client, now);
+    if (!check.allowed) {
       return fail(
         ERROR_CODES.RATE_LIMITED,
-        "Too many tries. Wait a minute and try again"
+        `Too many wrong PINs. Try again in ${waitText(check.retryAfterMs)}`
       );
     }
-    if (verifyPin(pin, stored)) return null;
-    this.failures.push({ client, at: now });
-    return fail(ERROR_CODES.BAD_PIN, "That PIN isn't right");
+    let correct = false;
+    try {
+      correct = await verifyPin(pin, stored);
+    } finally {
+      check.done(correct, now);
+    }
+    return correct
+      ? { matched: stored }
+      : fail(ERROR_CODES.BAD_PIN, "That PIN isn't right");
   }
 
-  unlock(pin: string, client: string, now: number): Ack<HostGrant> {
-    const error = this.checkPin(pin, client, now);
-    return error ?? ok(this.issue(now));
+  async unlock(
+    pin: string,
+    client: string,
+    now: number
+  ): Promise<Ack<HostGrant>> {
+    const result = await this.checkPin(pin, client, now);
+    if ("ok" in result) return result;
+    if (this.storedHash() !== result.matched) {
+      return fail(
+        ERROR_CODES.BAD_PIN,
+        "The host PIN just changed. Enter the new one"
+      );
+    }
+    return ok(this.issue(now));
   }
 
-  /** First PIN needs no auth. A change needs the current PIN and revokes all tokens. */
-  setPin(
+  /**
+   * First PIN needs no auth. A change needs the current PIN and revokes all tokens.
+   * scrypt runs outside the transaction, so the write re-checks that nobody set or
+   * changed the PIN in the meantime.
+   */
+  async setPin(
     pin: string,
     currentPin: string | undefined,
     client: string,
     now: number
-  ): Ack<HostGrant> {
+  ): Promise<Ack<HostGrant>> {
     if (this.envHash) {
       return fail(
         ERROR_CODES.PIN_ALREADY_SET,
         "The host PIN is set by the server's ADMIN_PIN_HASH"
       );
     }
+    let expected: string | null = null;
     if (this.pinSet()) {
       if (currentPin === undefined) {
         return fail(
@@ -100,12 +128,14 @@ export class HostAuth {
           "Enter the current PIN to change it"
         );
       }
-      const error = this.checkPin(currentPin, client, now);
-      if (error) return error;
+      const result = await this.checkPin(currentPin, client, now);
+      if ("ok" in result) return result;
+      expected = result.matched;
     }
-    const hash = hashPin(pin);
+    const hash = await hashPin(pin);
     // New hash, revoked tokens and the new token land together or not at all.
     return transaction(this.db, () => {
+      if (this.storedHash() !== expected) return PIN_CHANGED;
       this.db
         .prepare(
           `INSERT INTO meta (key, value) VALUES (?, ?)

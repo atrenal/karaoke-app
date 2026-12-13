@@ -17,10 +17,11 @@ export function newRoomCode(): string {
 export function bootState(
   store: RoomStore,
   loaded: LoadedRoom,
-  now: number
+  now: number,
+  pinnedRoomCode: string | null = null
 ): RoomState {
   const { meta } = loaded;
-  const roomCode = meta.roomCode ?? newRoomCode();
+  const roomCode = pinnedRoomCode ?? meta.roomCode ?? newRoomCode();
   const queue = loaded.queue.map(i => ({ ...i, status: "pending" as const }));
   store.atomic(() => {
     if (roomCode !== meta.roomCode)

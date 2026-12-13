@@ -17,6 +17,7 @@ export function fakeConnection() {
     act: vi.fn((event: string, _payload?: object) => reply(event)),
     call: vi.fn((event: string, _payload?: unknown) => reply(event)),
     register: vi.fn(),
+    enterRoomCode: vi.fn(),
     becomeHost: vi.fn(async () => {}),
     storedRoomCode: vi.fn((): string | null => null),
     serverNow: vi.fn(() => NOW),

@@ -1,12 +1,16 @@
 // Smoke test for a running party server (npm start, or the Docker image):
 // pages, /healthz, /api/config and catalog search respond; then a TV and a phone
 // join, the phone queues a song, it reaches the stage, the host pauses and skips.
+// The admin screen sets the first PIN before it joins, then joins with its host
+// token alone and learns the room code from its snapshot, as /admin does without
+// ?room=. The TV then joins with that code, as /tv?room= does.
 // Usage: node scripts/smoke-party.mjs   (BASE_URL defaults to http://localhost:3000)
 // Needs a fresh database: it sets the first host PIN.
 import { io } from "socket.io-client";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const TIMEOUT_MS = 15_000;
+// Longer than the 15 s bumper, so waiting for the song to start has slack.
+const TIMEOUT_MS = 30_000;
 let seq = 0;
 const actionId = () => `smoke_${Date.now()}_${++seq}`;
 
@@ -71,9 +75,13 @@ async function main() {
   const { contractVersion, track } = await checkHttp();
   const base = { contractVersion };
 
+  const admin = connect();
+  const { hostToken } = await admin.call("set-pin", { pin: "246810" });
+  await admin.call("join", { ...base, screen: "admin", hostToken });
+  const { roomCode } = await admin.call("resync", {});
+
   const tv = connect();
-  await tv.call("join", { ...base, screen: "tv" });
-  const { roomCode } = await tv.call("resync", {});
+  await tv.call("join", { ...base, screen: "tv", roomCode });
 
   const phone = connect();
   await phone.call("join", {
@@ -86,10 +94,6 @@ async function main() {
   await tv.until(s => s.currentItem?.track.id === track.id);
   console.log(`✓ room ${roomCode}: a phone queued "${track.title}"`);
 
-  const admin = connect();
-  await admin.call("join", { ...base, screen: "admin" });
-  const { hostToken } = await admin.call("set-pin", { pin: "246810" });
-  await admin.call("join", { ...base, screen: "admin", hostToken });
   await tv.until(s => s.phase.phase === "song");
   await admin.call("playback", { actionId: actionId(), action: "pause" });
   await tv.until(s => s.phase.clock?.rate === 0);

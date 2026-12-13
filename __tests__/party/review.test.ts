@@ -41,7 +41,11 @@ async function phone(h: Harness, name: string, guestToken?: string) {
 
 async function admin(h: Harness) {
   const c = await h.client();
-  await c.call("join", { contractVersion: CONTRACT_VERSION, screen: "admin" });
+  await c.call("join", {
+    contractVersion: CONTRACT_VERSION,
+    roomCode: h.party.room.state.roomCode,
+    screen: "admin",
+  });
   return c;
 }
 
@@ -116,7 +120,7 @@ describe("host PIN", () => {
     const h = await harness();
     const owner = await admin(h);
     await owner.call("set-pin", { pin: "1234" });
-    for (let i = 0; i < PARTY_RULES.pinFailuresPerClient; i++) {
+    for (let i = 0; i < PARTY_RULES.pinFailuresPerLockout; i++) {
       const guesser = await admin(h);
       expect(await guesser.call("host-unlock", { pin: "0000" })).toMatchObject({
         code: "BAD_PIN",
@@ -126,7 +130,7 @@ describe("host PIN", () => {
     expect(await late.call("host-unlock", { pin: "1234" })).toMatchObject({
       code: "RATE_LIMITED",
     });
-    h.clock.advance(PARTY_RULES.pinFailureWindowMs);
+    h.clock.advance(PARTY_RULES.pinLockoutBaseMs);
     expect(await late.call("host-unlock", { pin: "1234" })).toMatchObject({
       ok: true,
     });
