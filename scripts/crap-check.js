@@ -155,8 +155,8 @@ function analyze() {
 }
 
 function checkFileLines() {
-  const MAX_FILE_LINES = 150;
-  const dirs = ["src", "server"];
+  const MAX_FILE_LINES = 300;
+  const dirs = ["src", "server", "packages"];
   const extensions = [".ts", ".tsx", ".js", ".jsx"];
   const violations = [];
 

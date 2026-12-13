@@ -1,11 +1,12 @@
 # Multi-stage build for Karaoke For Jellyfin
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 
 # Install ALL dependencies (needed for build)
 FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json* ./
+COPY packages/shared/package.json ./packages/shared/
 RUN npm ci
 
 # Install only production dependencies (for the final image)
@@ -13,6 +14,7 @@ FROM base AS prod-deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json* ./
+COPY packages/shared/package.json ./packages/shared/
 RUN npm ci --omit=dev --ignore-scripts
 
 # Build the application
@@ -42,8 +44,12 @@ RUN chown nextjs:nodejs .next
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Custom server
+# Custom server and the modules it requires
 COPY --from=builder --chown=nextjs:nodejs /app/server.js ./
+COPY --from=builder --chown=nextjs:nodejs /app/server ./server
+
+# Shared contract (node_modules/@karaoke/shared is a workspace symlink to it)
+COPY --from=builder --chown=nextjs:nodejs /app/packages/shared ./packages/shared
 
 # Production-only node_modules (socket.io, jellyfin sdk, etc. — no dev deps)
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules

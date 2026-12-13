@@ -18,7 +18,11 @@ export default defineConfig({
       provider: "istanbul",
       reporter: ["text", "json", "html", "json-summary"],
       reportsDirectory: "./coverage",
-      include: ["src/**/*.{ts,tsx}"],
+      include: [
+        "src/**/*.{ts,tsx}",
+        "server/**/*.ts",
+        "packages/shared/src/**/*.ts",
+      ],
       exclude: ["src/types/**"],
       thresholds: {
         branches: 60,

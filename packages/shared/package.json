@@ -1,0 +1,16 @@
+{
+  "name": "@karaoke/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wire contract shared by the server, phones, TV and host: zod schemas, event names, config constants.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
