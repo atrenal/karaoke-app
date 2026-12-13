@@ -42,7 +42,7 @@ export const RoomSnapshotSchema = z.object({
   contractVersion: z.literal(CONTRACT_VERSION),
   roomCode: RoomCodeSchema,
   phase: PhaseStateSchema,
-  /** The song in bumper, song or score phase. */
+  /** The song on stage (bumper, song), or the song being scored (score). */
   currentItem: QueueItemSchema.nullable(),
   queue: QueueViewSchema,
   guests: z.array(PublicGuestSchema),
