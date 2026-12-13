@@ -45,6 +45,8 @@ jobs:
             # set latest tag for default branch
             type=ref,event=branch
             type=ref,event=pr
+            # One tag per commit (sha-abc1234): scripts/update.sh installs or rolls back to it
+            type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}

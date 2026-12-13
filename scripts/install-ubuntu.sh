@@ -75,6 +75,10 @@ command -v docker >/dev/null 2>&1 || install_docker
 pick_docker
 
 say "Building and starting the party server on port $PORT…"
+# Keep the version this replaces, for ./scripts/update.sh rollback.
+if "${DOCKER[@]}" image inspect karaoke-party:latest >/dev/null 2>&1; then
+  "${DOCKER[@]}" tag karaoke-party:latest karaoke-party:previous
+fi
 "${DOCKER[@]}" compose up -d --build --remove-orphans
 wait_healthy
 
