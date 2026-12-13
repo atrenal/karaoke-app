@@ -1,7 +1,8 @@
 version: "3.8"
 services:
   karaoke-app:
-    image: mrorbitman/karaoke-for-jellyfin:latest
+    build: .
+    image: karaoke-party:local
     ports:
       - 3967:3000
     environment:
@@ -16,6 +17,11 @@ services:
       - AUTOPLAY_PLAYLIST=${AUTOPLAY_PLAYLIST}
       - AUTOPLAY_PLAYLIST_SHUFFLE=${AUTOPLAY_PLAYLIST_SHUFFLE:-false}
 
+      # Party server: host PIN as a scrypt hash (`npm run hash-pin`). Put it in .env;
+      # written literally in this file, every $ would need doubling to $$.
+      - ADMIN_PIN_HASH=${ADMIN_PIN_HASH:-}
+      - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
+
       # TV Display Timing Configuration (in milliseconds)
       - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
       - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
@@ -28,5 +34,11 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
+    volumes:
+      # The party database (KARAOKE_DB=/data/karaoke.db). A named volume, so it's
+      # writable by the container's user; see DOCKER.md before using a host folder.
+      - karaoke-data:/data
     restart: always
 networks: {}
+volumes:
+  karaoke-data:

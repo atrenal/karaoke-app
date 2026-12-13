@@ -62,3 +62,11 @@ README.md
 # Temporary files
 tmp
 temp
+
+# Local databases and test state (never bake a party's data into the image)
+data
+.e2e
+*.db
+*.db-shm
+*.db-wal
+cookies.txt

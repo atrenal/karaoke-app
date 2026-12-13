@@ -1,0 +1,156 @@
+// One handler per client event. The gateway has already validated the payload,
+// checked the socket has joined, and checked host rights for host-only events.
+import {
+  CLIENT_EVENTS,
+  CLIENT_EVENT_SCHEMAS,
+  ERROR_CODES,
+  fail,
+  ok,
+  type Ack,
+  type ClientEvent,
+  type Screen,
+} from "@karaoke/shared";
+import type { z } from "zod";
+import type { HostAuth } from "../auth/host-auth.ts";
+import type { Room } from "../room/core.ts";
+import {
+  guestConnected,
+  guestDisconnected,
+  joinGuest,
+  updateProfile,
+} from "../room/guests.ts";
+import { playback, hostSkip, playbackReport } from "../room/playback.ts";
+import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
+import { buildSnapshot } from "../room/snapshot.ts";
+
+/** Per-socket state. */
+export type ClientCtx = {
+  clientId: string;
+  /** Remote address of the socket. PIN failures are counted per address. */
+  address: string;
+  joined: boolean;
+  screen: Screen;
+  guestId: string | null;
+  hostToken: string | null;
+};
+
+export type HandlerDeps = {
+  room: Room;
+  auth: HostAuth;
+  isHost(ctx: ClientCtx): boolean;
+  version(): number;
+};
+
+type Payload<E extends ClientEvent> = z.infer<(typeof CLIENT_EVENT_SCHEMAS)[E]>;
+type Handler<E extends ClientEvent> = (
+  ctx: ClientCtx,
+  payload: Payload<E>,
+  deps: HandlerDeps
+) => Ack<unknown> | null;
+export type Handlers = { [E in ClientEvent]: Handler<E> };
+
+const NOT_A_GUEST = fail(
+  ERROR_CODES.NOT_JOINED,
+  "Join the party from your phone first"
+);
+
+/** Forgets the socket's previous identity, so joining twice doesn't leak presence. */
+export function leave(ctx: ClientCtx, room: Room): void {
+  if (ctx.guestId) guestDisconnected(room, ctx.guestId);
+  if (ctx.joined && ctx.screen === "tv") room.tv.left(ctx.clientId);
+  ctx.joined = false;
+  ctx.guestId = null;
+}
+
+const join: Handler<"join"> = (ctx, p, { room, auth }) => {
+  if (p.roomCode !== undefined && p.roomCode !== room.state.roomCode) {
+    return fail(
+      ERROR_CODES.BAD_ROOM_CODE,
+      "That room code doesn't match this party"
+    );
+  }
+  let guestToken: string | null = null;
+  let guestId: string | null = null;
+  if (p.screen === "phone") {
+    const result = joinGuest(room, p);
+    if (!result.ok) return result;
+    guestToken = result.data.guestToken;
+    guestId = result.data.guest.id;
+  }
+  leave(ctx, room);
+  const hostToken = p.hostToken ?? null;
+  ctx.hostToken = auth.isHost(hostToken, room.now()) ? hostToken : null;
+  ctx.screen = p.screen;
+  ctx.guestId = guestId;
+  ctx.joined = true;
+  if (guestId) guestConnected(room, guestId);
+  if (p.screen === "tv") room.tv.joined(ctx.clientId);
+  room.changed();
+  return ok({ guestId, guestToken, isHost: ctx.hostToken !== null });
+};
+
+const asGuest = <T>(ctx: ClientCtx, fn: (guestId: string) => Ack<T>) =>
+  ctx.guestId ? fn(ctx.guestId) : NOT_A_GUEST;
+
+export const HANDLERS: Handlers = {
+  [CLIENT_EVENTS.join]: join,
+  [CLIENT_EVENTS.updateProfile]: (ctx, p, { room }) =>
+    asGuest(ctx, id => updateProfile(room, id, p)),
+  [CLIENT_EVENTS.timeSync]: (_ctx, p, { room }) =>
+    ok({ clientSentAt: p.clientSentAt, serverNow: room.now() }),
+  [CLIENT_EVENTS.resync]: (ctx, _p, deps) =>
+    ok(
+      buildSnapshot(
+        deps.room,
+        { ...ctx, isHost: deps.isHost(ctx) },
+        deps.version(),
+        deps.auth.pinSet()
+      )
+    ),
+  [CLIENT_EVENTS.addSong]: (ctx, p, { room }) =>
+    asGuest(ctx, id => addSong(room, id, p.trackId)),
+  [CLIENT_EVENTS.removeSong]: (ctx, p, deps) =>
+    removeSong(
+      deps.room,
+      { guestId: ctx.guestId, isHost: deps.isHost(ctx) },
+      p.queueItemId
+    ),
+  [CLIENT_EVENTS.moveSong]: (_ctx, p, { room }) =>
+    moveSong(room, p.queueItemId, p.beforeId),
+  [CLIENT_EVENTS.playback]: (_ctx, p, { room }) => playback(room, p),
+  [CLIENT_EVENTS.skip]: (_ctx, _p, { room }) => hostSkip(room),
+  // Arrives with PR 4 (cheering + vote skip).
+  [CLIENT_EVENTS.voteSkip]: () =>
+    fail(ERROR_CODES.VOTING_CLOSED, "Skip voting isn't open yet"),
+  [CLIENT_EVENTS.cheer]: () => null,
+  [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>
+    room.tv.main === ctx.clientId
+      ? playbackReport(room, p)
+      : fail(ERROR_CODES.NOT_MAIN_TV, "Only the main TV reports playback"),
+  [CLIENT_EVENTS.hostUnlock]: (ctx, p, { room, auth }) => {
+    const result = auth.unlock(p.pin, ctx.address, room.now());
+    if (result.ok) {
+      ctx.hostToken = result.data.hostToken;
+      room.changed();
+    }
+    return result;
+  },
+  [CLIENT_EVENTS.setPin]: (ctx, p, { room, auth }) => {
+    const result = auth.setPin(p.pin, p.currentPin, ctx.address, room.now());
+    if (result.ok) {
+      ctx.hostToken = result.data.hostToken;
+      room.changed();
+    }
+    return result;
+  },
+  [CLIENT_EVENTS.tvClaim]: (ctx, _p, { room }) => {
+    if (ctx.screen !== "tv") {
+      return fail(
+        ERROR_CODES.INVALID_PAYLOAD,
+        "Only a TV can become the main TV"
+      );
+    }
+    room.tv.claim(ctx.clientId);
+    return ok(null);
+  },
+};

@@ -82,11 +82,21 @@ reply and is not applied twice.
   SQLite, so a retry after a server restart within the window still gets the original
   reply.
 
+## Connections
+
+- Sockets are same-origin only. A browser always sends `Origin`; the handshake is
+  refused unless its host matches the request's `Host` (or `X-Forwarded-Host`, for a
+  reverse proxy that rewrites `Host`). Browsers don't apply CORS to WebSockets, so this
+  is what stops a page on another site from opening a socket and joining as the TV or
+  admin screen. Clients that send no `Origin` (scripts, tests) are not browsers on
+  someone else's page and are let in. No CORS headers are sent.
+- A client message over 64 KB closes its socket.
+
 ## Host rights
 
 - **PIN:** 4–8 digits. The server stores only an scrypt hash. It never hashes a
   plaintext PIN at boot, and refuses to start if `ADMIN_PIN_HASH` isn't a scrypt hash
-  (`npm run hash-pin -- <PIN>` prints one).
+  (`npm run hash-pin` asks for the PIN and prints one).
 - **Where the PIN comes from:** `ADMIN_PIN_HASH` in env wins outright. While it is set,
   any PIN stored in SQLite is ignored and `set-pin` is refused with `PIN_ALREADY_SET`.
   Without it, the first `set-pin` stores the hash in SQLite.
@@ -315,7 +325,10 @@ have no rating.
   one applied. Because every snapshot is complete, a gap is harmless. On reconnect the
   client emits `resync` and takes the snapshot in the ack as its new baseline, whatever
   its version.
-- **`scoresVersion`** is stored in SQLite and only increases.
+- **`scoresVersion`** is stored in SQLite and only increases. It goes up by one with
+  every history row, scored or not (finished, vote-skipped, host-skipped, failed), in
+  the same transaction as that row.
+- **`lastScore`** is stored in SQLite too, so the score card survives a restart.
 - **Contract:** `join` carries `contractVersion`. Any number other than the server's is
   refused with `CONTRACT_MISMATCH`. `/api/config` reports the server's number too. On a
   mismatch a client reloads at most once per server contract version (remembered in
@@ -331,5 +344,6 @@ fails its schema, and `INTERNAL` only for bugs.
 
 `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION` (bumper), `RATING_ANIMATION_DURATION` (score),
 `ADMIN_PIN_HASH`, `KARAOKE_DB` (SQLite file path) and `KARAOKE_TIME_SCALE`. The time
-scale speeds up the bumper, score and grace timers for tests. It is read from env only
+scale multiplies the bumper, score and grace timers, for tests: `0.1` makes them ten
+times shorter. It is read from env only
 and cannot be set over the wire.

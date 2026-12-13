@@ -20,10 +20,10 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       include: [
         "src/**/*.{ts,tsx}",
-        "server/**/*.ts",
+        "packages/server/src/**/*.ts",
         "packages/shared/src/**/*.ts",
       ],
-      exclude: ["src/types/**"],
+      exclude: ["src/types/**", "packages/server/src/main.ts"],
       thresholds: {
         branches: 60,
         functions: 65,

@@ -46,3 +46,5 @@ next-env.d.ts
 *.apk
 android-tv-build/
 cypress/screenshots
+# Party server SQLite database (KARAOKE_DB default)
+/data/
