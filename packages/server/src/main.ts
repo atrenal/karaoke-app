@@ -53,7 +53,7 @@ httpServer.on("error", error => {
 });
 httpServer.listen(config.port, () => {
   console.log(
-    `[party] room ${party.room.state.roomCode} listening on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
+    `[party] listening on :${config.port} (db ${config.dbPath}${withWeb ? "" : ", no web app"})`
   );
   // The TV and admin screens need the room code (or the host PIN) to join.
   const code = party.room.state.roomCode;

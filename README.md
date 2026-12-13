@@ -55,7 +55,7 @@ code and the links:
 - **Phone:** scan the QR code, type your name, and tap **Try the demo song**.
 - **TV:** open the printed `/tv?room=CODE` link on the TV or a laptop. The demo song plays
   40 seconds of music with lyrics. If the TV asks, tap **Tap to turn on the music**.
-- **Host:** open the printed `/admin` link and choose the host PIN.
+- **Host:** open the printed `/admin?room=CODE` link and choose the host PIN.
 
 Run it again to update; the party stays on its volume. `KARAOKE_PORT=8080
 ./scripts/install-ubuntu.sh` uses another port.

@@ -59,7 +59,7 @@ lan_address() {
 
 room_code() {
   "${DOCKER[@]}" compose logs "$SERVICE" 2>/dev/null |
-    grep -o 'room [A-Z]\{4\}' | tail -1 | awk '{print $2}'
+    grep -o 'room code [A-Z]\{4\}' | tail -1 | awk '{print $3}'
 }
 
 print_qr() {
@@ -83,13 +83,14 @@ IP="$(lan_address)"
 CODE="$(room_code)"
 PHONE_URL="http://$IP:$PORT/${CODE:+?room=$CODE}"
 TV_URL="http://$IP:$PORT/tv${CODE:+?room=$CODE}"
+ADMIN_URL="http://$IP:$PORT/admin${CODE:+?room=$CODE}"
 
 say "Ready! Scan this with your phone to join (same Wi-Fi):"
 print_qr "$PHONE_URL"
 cat <<EOF
   Phone:  $PHONE_URL
   TV:     $TV_URL   (open on the TV or a laptop, full screen)
-  Host:   http://$IP:$PORT/admin   (pause, skip, volume; you pick the host PIN)
+  Host:   $ADMIN_URL   (pause, skip, volume; you pick the host PIN)
   Room:   ${CODE:-shown on the TV}
 
   First song: on your phone, tap "Try the demo song". It plays 40 seconds of
