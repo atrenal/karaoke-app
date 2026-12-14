@@ -22,7 +22,12 @@ const SUITES = {
   ],
   party: ["multi-user", "fair-rotation"],
   tv: ["tv-display", "full-playback"],
-  host: ["admin-controls", "admin-playback-sync", "playback-controls"],
+  host: [
+    "admin-controls",
+    "admin-playback-sync",
+    "playback-controls",
+    "host-queue-controls",
+  ],
 };
 
 export default defineConfig({

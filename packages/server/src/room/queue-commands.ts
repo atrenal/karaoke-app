@@ -54,8 +54,7 @@ export function etaAt(room: Room, index: number): number | null {
       pendingDurationsSec: pendingItems(room.state.queue).map(
         i => i.track.durationSec
       ),
-      bumperMs: room.deps.bumperMs,
-      scoreMs: room.deps.scoreMs,
+      ...room.state.durations,
     },
     index
   );
@@ -80,7 +79,7 @@ export function addSong(
   if (!track)
     return fail(ERROR_CODES.TRACK_NOT_FOUND, "We couldn't find that song");
   const limit = room.deps.perSingerLimit;
-  if (singerLoad(room.state.queue, guestId) >= limit) {
+  if (limit > 0 && singerLoad(room.state.queue, guestId) >= limit) {
     return fail(
       ERROR_CODES.SONG_LIMIT_REACHED,
       `You already have ${limit} songs lined up. Add more after one plays!`

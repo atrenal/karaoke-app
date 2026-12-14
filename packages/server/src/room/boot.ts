@@ -14,12 +14,19 @@ export function newRoomCode(): string {
   return code;
 }
 
+export type Defaults = {
+  roomCode: string | null;
+  bumperMs: number;
+  scoreMs: number;
+};
+
 export function bootState(
   store: RoomStore,
   loaded: LoadedRoom,
   now: number,
-  pinnedRoomCode: string | null = null
+  defaults: Defaults
 ): RoomState {
+  const pinnedRoomCode = defaults.roomCode;
   const { meta } = loaded;
   const roomCode = pinnedRoomCode ?? meta.roomCode ?? newRoomCode();
   const queue = loaded.queue.map(i => ({ ...i, status: "pending" as const }));
@@ -35,6 +42,10 @@ export function bootState(
     guests: new Map(loaded.guests.map(g => [g.id, g])),
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
+    durations: {
+      bumperMs: meta.bumperMs ?? defaults.bumperMs,
+      scoreMs: meta.scoreMs ?? defaults.scoreMs,
+    },
     phase: {
       phase: queue.length > 0 ? "stopped" : "lobby",
       startedAt: now,

@@ -30,7 +30,9 @@ export type PartyStatus =
   | "needs-setup"
   | "joining"
   | "joined"
-  | "outdated";
+  | "outdated"
+  /** The host ended the party; the phone forgot its guest. */
+  | "ended";
 
 export type PartyState = {
   status: PartyStatus;

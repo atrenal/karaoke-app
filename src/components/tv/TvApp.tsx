@@ -124,6 +124,7 @@ export function TvApp() {
         <TvHostPanel
           connection={connection}
           snapshot={snapshot}
+          serverNow={serverNow}
           onClose={() => setHostOpen(false)}
         />
       )}

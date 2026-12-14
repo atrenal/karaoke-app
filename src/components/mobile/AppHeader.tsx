@@ -9,14 +9,34 @@ interface AppHeaderProps {
   isConnected: boolean;
   userName: string;
   error: string | null;
+  /** The host screen for this room; it still asks for the PIN. */
+  hostHref?: string;
 }
 
-export function AppHeader({ isConnected, userName, error }: AppHeaderProps) {
+export function AppHeader({
+  isConnected,
+  userName,
+  error,
+  hostHref,
+}: AppHeaderProps) {
   return (
     <>
       <div className="bg-white shadow-sm border-b">
         <div className="px-4 py-3">
-          <h1 className="text-lg font-semibold text-gray-900">Karaoke Party</h1>
+          <div className="flex items-center justify-between">
+            <h1 className="text-lg font-semibold text-gray-900">
+              Karaoke Party
+            </h1>
+            {hostHref && (
+              <a
+                href={hostHref}
+                data-testid="host-link"
+                className="rounded-lg px-3 py-1 text-sm font-medium text-purple-700 hover:bg-purple-50 focus:ring-2 focus:ring-purple-500"
+              >
+                Host
+              </a>
+            )}
+          </div>
           <div className="flex items-center mt-1">
             <div
               className={`w-2 h-2 rounded-full mr-2 ${getConnectionStatusColor(isConnected, error)}`}

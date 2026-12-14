@@ -62,6 +62,8 @@ export const MIGRATIONS: readonly string[] = [
      last_failure_at INTEGER NOT NULL,
      locked_until INTEGER NOT NULL
    );`,
+  // v4: guests of an ended party are kept for history but no longer load.
+  `ALTER TABLE guests ADD COLUMN left_at INTEGER;`,
 ];
 
 export type Db = DatabaseSync;
