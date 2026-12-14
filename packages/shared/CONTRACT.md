@@ -392,7 +392,8 @@ have no rating.
     `notice` to show as-is, and the tracks are local matches instead.
   - `/api/config` reports `youtubeSearch: true` when a key is set, so phones offer
     search by name; without it they offer pasting a link.
-- **Playback** uses YouTube's embedded player (IFrame API, youtube-nocookie.com) on
+- **Playback** uses YouTube's embedded player (IFrame API, youtube.com, so a TV browser
+  signed in to YouTube Premium plays without ads) on
   the TV. Nothing is downloaded or stored. A video the player refuses (blocked
   embedding, removed) or that doesn't load within 15 s is reported as `error`.
 

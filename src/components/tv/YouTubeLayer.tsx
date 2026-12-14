@@ -46,7 +46,9 @@ function usePlayer(
         if (!live || !host.current) return;
         created = new api.Player(host.current, {
           videoId,
-          host: "https://www.youtube-nocookie.com",
+          // Not youtube-nocookie.com: a TV browser signed in to YouTube Premium
+          // only plays without ads through the normal host.
+          host: "https://www.youtube.com",
           playerVars: PLAYER_VARS,
           events: {
             onReady: () => live && setPlayer(created),

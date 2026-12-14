@@ -159,6 +159,7 @@ describe("YouTubeLayer", () => {
     const yt = await mount(ytSnapshot("bumper"));
     expect(yt.options()!.videoId).toBe(YT.sourceId);
     expect(yt.options()!.playerVars).toMatchObject({ controls: 0, rel: 0 });
+    expect(yt.options()!.host).toBe("https://www.youtube.com");
     expect(screen.getByTestId("youtube-layer")).toHaveClass("invisible");
     expect(yt.player.playVideo).not.toHaveBeenCalled();
 
