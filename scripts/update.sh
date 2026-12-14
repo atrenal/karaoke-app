@@ -37,6 +37,14 @@ image_commit() {
   dk image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null |
     sed -n 's/^GIT_COMMIT=//p' | cut -c1-7 || true
 }
+# Whether two images are the same version. Building a commit again gives a new image ID, so
+# the commit decides when it's known.
+same_version() {
+  local commit
+  [ "$(image_id "$1")" != "$(image_id "$2")" ] || return 0
+  commit="$(image_commit "$1")"
+  [ -n "$commit" ] && [ "$commit" != unknown ] && [ "$commit" = "$(image_commit "$2")" ]
+}
 # The image the container runs (empty when there's no container), and whether it's up.
 running_image() { dk inspect -f '{{.Image}}' "$SERVICE" 2>/dev/null || true; }
 is_running() { [ "$(dk inspect -f '{{.State.Running}}' "$SERVICE" 2>/dev/null)" = true ]; }
@@ -84,7 +92,9 @@ backup_db() {
     die "Couldn't back up the database, so nothing was changed. (Disk full?)"
 }
 
-start_latest() { dk compose up -d --no-build --pull never "$SERVICE" >/dev/null; }
+# Always a new container: Compose keeps the old one when only the image ID changed, and
+# wait_healthy would wait for the new ID in vain.
+start_latest() { dk compose up -d --no-build --pull never --force-recreate "$SERVICE" >/dev/null; }
 
 swap_previous() {
   if ! { dk tag "$LOCAL:latest" "$LOCAL:swap" && dk tag "$LOCAL:previous" "$LOCAL:latest" &&
@@ -121,9 +131,10 @@ go_live() {
 
 # Make $1 the running version, keeping the current one as karaoke-party:previous.
 switch_to() {
-  local new="$1" id before
+  local new="$1" id before running
   id="$(image_id "$new")"
-  if [ "$(running_image)" = "$id" ] && healthz >/dev/null; then
+  running="$(running_image)"
+  if [ -n "$running" ] && same_version "$running" "$new" && healthz >/dev/null; then
     say "Already running that version ($(image_commit "$new"))."
     return 0
   fi
@@ -131,7 +142,8 @@ switch_to() {
   before="$(image_id "$LOCAL:previous")"
   # Retrying an interrupted switch: latest is already the target, so previous stays.
   if [ "$(image_id "$LOCAL:latest")" != "$id" ]; then
-    if [ -n "$(image_id "$LOCAL:latest")" ]; then
+    # The same version built again isn't something to roll back to.
+    if [ -n "$(image_id "$LOCAL:latest")" ] && ! same_version "$LOCAL:latest" "$new"; then
       dk tag "$LOCAL:latest" "$LOCAL:previous" || die "Docker couldn't tag the current version."
     fi
     dk tag "$new" "$LOCAL:latest" || die "Docker couldn't tag $new."
