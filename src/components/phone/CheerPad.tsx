@@ -8,6 +8,7 @@ import {
   type RoomSnapshot,
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
+import { CheerPage } from "./CheerPage";
 
 type CheerPadProps = {
   connection: PartyConnection;
@@ -54,10 +55,15 @@ function VoteSkip({ connection, snapshot }: Omit<CheerPadProps, "onCheer">) {
 
 /**
  * During a song: emoji buttons to cheer the singer, and the skip vote. The singer
- * can cheer along (it shows on the TV) but doesn't get the skip button.
+ * can cheer along (it shows on the TV) but doesn't get the skip button. "Full
+ * screen" opens the cheer page, which closes by itself when the song ends.
  */
 export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
-  if (snapshot.phase.phase !== "song" || !snapshot.currentItem) return null;
+  const [fullScreen, setFullScreen] = useState(false);
+  const inSong = snapshot.phase.phase === "song" && !!snapshot.currentItem;
+  // Closed for good once the song ends, so it never pops up on the next one.
+  if (!inSong && fullScreen) setFullScreen(false);
+  if (!inSong || !snapshot.currentItem) return null;
   const singer = snapshot.currentItem.singer;
   const mine = snapshot.currentItem.guestId === snapshot.you.guestId;
   return (
@@ -66,11 +72,21 @@ export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
       aria-label="Cheer the singer"
       className="bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 text-white"
     >
-      <p className="mb-2 text-sm">
-        {mine
-          ? "You're on! Your cheers show on the TV too"
-          : `Cheer for ${singer.avatarEmoji} ${singer.name}`}
-      </p>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-sm">
+          {mine
+            ? "You're on! Your cheers show on the TV too"
+            : `Cheer for ${singer.avatarEmoji} ${singer.name}`}
+        </p>
+        <button
+          type="button"
+          data-testid="cheer-page-open"
+          onClick={() => setFullScreen(true)}
+          className="shrink-0 rounded-lg bg-white/20 px-3 py-1 text-sm font-medium focus:ring-2 focus:ring-white"
+        >
+          Full screen
+        </button>
+      </div>
       <div className="grid grid-cols-6 gap-2">
         {CHEER_EMOJIS.map(emoji => (
           <button
@@ -86,6 +102,14 @@ export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
         ))}
       </div>
       {!mine && <VoteSkip connection={connection} snapshot={snapshot} />}
+      {fullScreen && (
+        <CheerPage
+          singer={singer}
+          mine={mine}
+          onCheer={onCheer}
+          onClose={() => setFullScreen(false)}
+        />
+      )}
     </section>
   );
 }
