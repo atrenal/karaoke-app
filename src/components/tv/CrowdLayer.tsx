@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CHEER_RULES,
   type CheerTick,
@@ -8,14 +8,43 @@ import {
 } from "@karaoke/shared";
 import type { CheerTicks } from "@/party/cheer-ticks";
 
-type Floater = { key: number; emoji: string; left: number; size: number };
+type Floater = {
+  key: number;
+  emoji: string;
+  left: number;
+  size: number;
+  delayMs: number;
+};
 type Crowd = { floaters: Floater[]; meter: number; applause: boolean };
 
 const EMPTY: Crowd = { floaters: [], meter: 0, applause: false };
 
+/** One floater per this many taps in a burst, up to maxFloatersPerBurst. */
+const TAPS_PER_FLOATER = 3;
+const MAX_FLOATERS_PER_BURST = 4;
+/** Floaters in one burst leave a little apart, so they read as several taps. */
+const FLOATER_STAGGER_MS = 180;
+
+/** How many floaters a burst of `count` taps sends up. */
+export function floatersFor(count: number): number {
+  return Math.min(
+    MAX_FLOATERS_PER_BURST,
+    Math.max(1, Math.ceil(count / TAPS_PER_FLOATER))
+  );
+}
+
 /**
- * Applies a tick: each burst floats one emoji up, bigger for more taps. The pool
- * keeps the newest tvHeartPoolSize, so a flood recycles the oldest.
+ * A spot in one of the two side lanes (3-13% or 83-93% across), so cheers rise
+ * beside the lyrics instead of over them, and clear of the QR code.
+ */
+export function laneLeft(r: number): number {
+  const x = r * 20;
+  return x < 10 ? 3 + x : 73 + x;
+}
+
+/**
+ * Applies a tick: each burst floats up to four emoji, more and bigger for more
+ * taps. The pool keeps the newest tvHeartPoolSize, so a flood recycles the oldest.
  */
 export function applyTick(
   crowd: Crowd,
@@ -23,12 +52,15 @@ export function applyTick(
   nextKey: () => number,
   random: () => number = Math.random
 ): Crowd {
-  const added = tick.bursts.map(b => ({
-    key: nextKey(),
-    emoji: b.emoji,
-    left: 5 + random() * 90,
-    size: Math.min(4, 2 + b.count / 10),
-  }));
+  const added = tick.bursts.flatMap(b =>
+    Array.from({ length: floatersFor(b.count) }, (_, i) => ({
+      key: nextKey(),
+      emoji: b.emoji,
+      left: laneLeft(random()),
+      size: Math.min(4, 2.5 + b.count / 20),
+      delayMs: i * FLOATER_STAGGER_MS,
+    }))
+  );
   return {
     floaters: [...crowd.floaters, ...added].slice(-CHEER_RULES.tvHeartPoolSize),
     meter: tick.meter,
@@ -36,7 +68,12 @@ export function applyTick(
   };
 }
 
-function useCrowd(ticks: CheerTicks): Crowd {
+/** Takes a floater out once its animation has finished. */
+export function dropFloater(crowd: Crowd, key: number): Crowd {
+  return { ...crowd, floaters: crowd.floaters.filter(f => f.key !== key) };
+}
+
+function useCrowd(ticks: CheerTicks) {
   const [crowd, setCrowd] = useState(EMPTY);
   useEffect(() => {
     let key = 0;
@@ -44,7 +81,64 @@ function useCrowd(ticks: CheerTicks): Crowd {
       setCrowd(c => applyTick(c, tick, () => ++key))
     );
   }, [ticks]);
-  return crowd;
+  const done = useCallback(
+    (key: number) => setCrowd(c => dropFloater(c, key)),
+    []
+  );
+  return { ...crowd, done };
+}
+
+function Floaters({
+  floaters,
+  done,
+}: {
+  floaters: Floater[];
+  done(key: number): void;
+}) {
+  return (
+    <div className="absolute inset-x-0 bottom-[28%] h-0">
+      {floaters.map(f => (
+        <span
+          key={f.key}
+          data-testid="cheer-floater"
+          aria-hidden
+          onAnimationEnd={() => done(f.key)}
+          className="animate-float-up absolute bottom-0 -translate-x-1/2"
+          style={{
+            left: `${f.left}%`,
+            fontSize: `${f.size}rem`,
+            animationDelay: `${f.delayMs}ms`,
+          }}
+        >
+          {f.emoji}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Meter({ meter }: { meter: number }) {
+  return (
+    <div className="absolute bottom-24 left-6 flex flex-col items-center gap-2">
+      <span aria-hidden className="text-2xl">
+        {meter >= CHEER_RULES.applauseOnLevel ? "🔥" : "📣"}
+      </span>
+      <div
+        data-testid="cheer-meter"
+        role="meter"
+        aria-label="Crowd meter"
+        aria-valuemin={0}
+        aria-valuemax={1}
+        aria-valuenow={Math.round(meter * 100) / 100}
+        className="relative h-48 w-3 overflow-hidden rounded-full bg-gray-800/80"
+      >
+        <div
+          className="absolute bottom-0 w-full rounded-full bg-gradient-to-t from-pink-500 to-yellow-300 transition-[height] duration-150"
+          style={{ height: `${meter * 100}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 /** Floating cheers, the crowd meter and applause over every TV phase. */
@@ -55,41 +149,17 @@ export function CrowdLayer({
   ticks: CheerTicks;
   snapshot: RoomSnapshot;
 }) {
-  const { floaters, meter, applause } = useCrowd(ticks);
+  const { floaters, meter, applause, done } = useCrowd(ticks);
   const vote = snapshot.skipVote;
   return (
     <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
-      {floaters.map(f => (
-        <span
-          key={f.key}
-          data-testid="cheer-floater"
-          aria-hidden
-          className="animate-float-up absolute bottom-0"
-          style={{ left: `${f.left}%`, fontSize: `${f.size}rem` }}
-        >
-          {f.emoji}
-        </span>
-      ))}
-      {snapshot.phase.phase === "song" && (
-        <div
-          data-testid="cheer-meter"
-          role="meter"
-          aria-label="Crowd meter"
-          aria-valuemin={0}
-          aria-valuemax={1}
-          aria-valuenow={Math.round(meter * 100) / 100}
-          className="absolute bottom-24 left-6 h-48 w-3 overflow-hidden rounded-full bg-gray-800"
-        >
-          <div
-            className="absolute bottom-0 w-full rounded-full bg-gradient-to-t from-pink-500 to-yellow-300 transition-[height] duration-150"
-            style={{ height: `${meter * 100}%` }}
-          />
-        </div>
-      )}
+      <Floaters floaters={floaters} done={done} />
+      {snapshot.phase.phase === "song" && <Meter meter={meter} />}
       {applause && (
         <p
           data-testid="applause"
-          className="absolute inset-x-0 top-1/4 text-center text-6xl font-extrabold text-yellow-300 drop-shadow-lg"
+          role="status"
+          className="absolute inset-x-0 top-44 mx-auto w-fit animate-pulse rounded-full bg-black/60 px-8 py-2 text-5xl font-extrabold text-yellow-300"
         >
           👏 Applause! 👏
         </p>

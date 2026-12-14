@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHEER_RULES, type CheerTick } from "@karaoke/shared";
 import { PhoneApp } from "@/components/phone/PhoneApp";
 import { TvApp } from "@/components/tv/TvApp";
-import { applyTick } from "@/components/tv/CrowdLayer";
+import { applyTick, floatersFor, laneLeft } from "@/components/tv/CrowdLayer";
 import { CheerTicks } from "@/party/cheer-ticks";
 import { takeBatch } from "@/party/useCheering";
 import { ALICE, BOB, onStage } from "./fixtures";
@@ -21,6 +21,13 @@ import {
 } from "./mockParty";
 
 vi.mock("@/party/PartyProvider", () => import("./mockParty"));
+
+/**
+ * jsdom has no AnimationEvent, so React listens for the prefixed name there; a
+ * real browser sends animationend.
+ */
+const animationEnd = (el: Element) =>
+  fireEvent(el, new Event("webkitAnimationEnd", { bubbles: true }));
 
 let connection: FakeConnection;
 beforeEach(() => {
@@ -128,6 +135,27 @@ describe("phone cheer pad", () => {
     );
   });
 
+  it("pops a copy of the emoji on every tap, and clears it after", () => {
+    setParty(
+      {
+        status: "joined",
+        snapshot: onStage(1, {}, {
+          you: { guestId: BOB.id, screen: "phone", tvRole: null },
+          queue: guestView,
+        } as never),
+      },
+      connection
+    );
+    render(<PhoneApp />);
+    const [fire] = screen.getAllByTestId("cheer-button");
+    for (let i = 0; i < 8; i++) fireEvent.click(fire);
+    const pops = screen.getAllByTestId("cheer-pop");
+    expect(pops).toHaveLength(6);
+    expect(fire).toHaveClass("touch-manipulation", "select-none");
+    for (const pop of pops) animationEnd(pop);
+    expect(screen.queryByTestId("cheer-pop")).toBeNull();
+  });
+
   it("never sends more than a batch's worth of taps at once", () => {
     expect(takeBatch({ "🔥": 40, "👏": 30 }, 50)).toEqual({
       batch: { "🔥": 40, "👏": 10 },
@@ -155,7 +183,7 @@ describe("TV crowd layer", () => {
       "Skip votes: 1 of 2"
     );
     act(() => connection.ticks.receive(tick({ applause: true })));
-    expect(screen.getAllByTestId("cheer-floater")).toHaveLength(1);
+    expect(screen.getAllByTestId("cheer-floater")).toHaveLength(2);
     expect(screen.getByTestId("cheer-meter")).toHaveAttribute(
       "aria-valuenow",
       "0.5"
@@ -179,8 +207,36 @@ describe("TV crowd layer", () => {
       () => 0.5
     );
     expect(crowd.floaters).toHaveLength(CHEER_RULES.tvHeartPoolSize);
-    expect(crowd.floaters[0].key).toBe(21);
-    expect(crowd.floaters[0]).toMatchObject({ left: 50, size: 4 });
+    expect(crowd.floaters[0].key).toBe(70 * 4 - 50 + 1);
+    expect(crowd.floaters[0]).toMatchObject({ left: 83, size: 4 });
+  });
+
+  it("sends up more floaters for more taps, in the side lanes", () => {
+    expect([1, 3, 4, 9, 50].map(floatersFor)).toEqual([1, 1, 2, 3, 4]);
+    expect(laneLeft(0)).toBe(3);
+    expect(laneLeft(0.49)).toBeCloseTo(12.8);
+    expect(laneLeft(0.5)).toBe(83);
+    expect(laneLeft(0.99)).toBeCloseTo(92.8);
+    let key = 0;
+    const crowd = applyTick(
+      { floaters: [], meter: 0, applause: false },
+      tick({ bursts: [{ emoji: "🔥", count: 7, guestId: BOB.id }] }),
+      () => ++key,
+      () => 0
+    );
+    expect(crowd.floaters.map(f => f.delayMs)).toEqual([0, 180, 360]);
+  });
+
+  it("clears each floater from the TV once it has floated away", () => {
+    setParty({ status: "joined", snapshot: onStage(1) }, connection);
+    render(<TvApp />);
+    act(() => connection.ticks.receive(tick({ seq: 1 })));
+    const floaters = screen.getAllByTestId("cheer-floater");
+    expect(floaters).toHaveLength(2);
+    animationEnd(floaters[0]);
+    expect(screen.getAllByTestId("cheer-floater")).toHaveLength(1);
+    animationEnd(floaters[1]);
+    expect(screen.queryByTestId("cheer-floater")).toBeNull();
   });
 
   it("drops out-of-order and malformed ticks until reset", () => {
