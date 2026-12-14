@@ -19,6 +19,8 @@ type Props = {
 
 /** Looks like a pasted YouTube link (the server checks it properly). */
 const LINK = /(^|[/.])(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S/i;
+/** Just the link, from text the YouTube app shares around it ("Watch … https://…"). */
+const LINK_TOKEN = /\S*(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S*/i;
 
 function useSearchEnabled(): boolean {
   const [enabled, setEnabled] = useState(false);
@@ -50,7 +52,10 @@ export function YouTubeSearch({
   const run = () => {
     setBusy(true);
     setError(null);
-    searchYouTube(query, tokens())
+    searchYouTube(
+      isLink ? (query.match(LINK_TOKEN)?.[0] ?? query) : query,
+      tokens()
+    )
       .then(setResult)
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));

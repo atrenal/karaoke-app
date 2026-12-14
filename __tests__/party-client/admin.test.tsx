@@ -119,17 +119,20 @@ describe("AdminApp", () => {
 
     const seek = screen.getByTestId("seek-slider");
     expect(seek).toHaveValue("30");
-    fireEvent.change(seek, { target: { value: "60" } });
+    // Dragging only moves the thumb; letting go (the native change) seeks.
+    fireEvent.input(seek, { target: { value: "60" } });
     expect(screen.getByTestId("playback-current-time")).toHaveTextContent(
       "1:00"
     );
-    fireEvent.pointerUp(seek);
+    expect(connection.act).toHaveBeenCalledTimes(3);
+    fireEvent.change(seek, { target: { value: "60" } });
     expect(connection.act).toHaveBeenLastCalledWith("playback", {
       action: "seek",
       positionSec: 60,
     });
-    fireEvent.keyUp(seek);
     expect(connection.act).toHaveBeenCalledTimes(4);
+    // Until the server's clock moves, the thumb stays where it was let go.
+    expect(seek).toHaveValue("60");
 
     const volume = screen.getByTestId("volume-slider");
     fireEvent.change(volume, { target: { value: "0.5" } });

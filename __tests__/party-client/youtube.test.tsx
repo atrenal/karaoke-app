@@ -40,15 +40,25 @@ function fakePlayer(state: number = YT_STATE.cued, at = 0) {
   const p = {
     state,
     at,
+    muted: true,
+    volume: 100,
     getCurrentTime: vi.fn(() => p.at),
     getDuration: vi.fn(() => 212),
     getPlayerState: vi.fn(() => p.state),
     seekTo: vi.fn(),
     playVideo: vi.fn(),
     pauseVideo: vi.fn(),
-    setVolume: vi.fn(),
-    mute: vi.fn(),
-    unMute: vi.fn(),
+    setVolume: vi.fn((v: number) => {
+      p.volume = v;
+    }),
+    getVolume: vi.fn(() => p.volume),
+    isMuted: vi.fn(() => p.muted),
+    mute: vi.fn(() => {
+      p.muted = true;
+    }),
+    unMute: vi.fn(() => {
+      p.muted = false;
+    }),
     destroy: vi.fn(),
   };
   return p;
@@ -111,6 +121,7 @@ describe("followClock", () => {
     durationSec: 300,
     volume: 0.5,
     muted: false,
+    soundAllowed: true,
     leader: true,
     clockChanged: false,
     sinceSeekMs: Infinity,
@@ -126,6 +137,26 @@ describe("followClock", () => {
     expect(p.seekTo).toHaveBeenCalledWith(30, true);
   });
 
+  it("tells the player about sound only when it differs", () => {
+    const p = fakePlayer(YT_STATE.playing, 0);
+    for (let i = 0; i < 4; i++) followClock(p, { ...base, clock: clock(0) });
+    expect(p.unMute).toHaveBeenCalledTimes(1);
+    expect(p.setVolume).toHaveBeenCalledTimes(1);
+    followClock(p, { ...base, volume: 0.8, clock: clock(0) });
+    expect(p.setVolume).toHaveBeenLastCalledWith(80);
+    expect(p.unMute).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays muted until the page may play sound", () => {
+    const p = fakePlayer(YT_STATE.cued, 0);
+    followClock(p, { ...base, soundAllowed: false, clock: clock(0) });
+    expect(p.playVideo).toHaveBeenCalled();
+    expect(p.unMute).not.toHaveBeenCalled();
+    expect(p.isMuted()).toBe(true);
+    followClock(p, { ...base, clock: clock(0) });
+    expect(p.isMuted()).toBe(false);
+  });
+
   it("pauses when the host pauses, and leaves an ended video alone", () => {
     const p = fakePlayer(YT_STATE.playing, 10);
     followClock(p, { ...base, clock: clock(10, 0) });
@@ -137,6 +168,7 @@ describe("followClock", () => {
 
   it("keeps mirrors muted and catches them up when they drift", () => {
     const p = fakePlayer(YT_STATE.playing, 10);
+    p.muted = false;
     followClock(p, { ...base, leader: false, clock: clock(20) });
     expect(p.mute).toHaveBeenCalled();
     expect(p.unMute).not.toHaveBeenCalled();
@@ -310,11 +342,30 @@ describe("YouTubeLayer", () => {
     expect(reports.filter(r => r.kind === "error")).toEqual([]);
   });
 
+  it("plays muted with a hint until someone clicks or presses a key on the TV", async () => {
+    Object.defineProperty(navigator, "userActivation", {
+      value: { hasBeenActive: false },
+      configurable: true,
+    });
+    try {
+      const yt = await mount(ytSnapshot("song"));
+      expect(yt.player.playVideo).toHaveBeenCalled();
+      expect(yt.player.isMuted()).toBe(true);
+      expect(screen.getByTestId("youtube-sound-hint")).toBeVisible();
+      fireEvent.keyDown(window, { key: "Enter" });
+      expect(screen.queryByTestId("youtube-sound-hint")).toBeNull();
+      expect(yt.player.isMuted()).toBe(false);
+    } finally {
+      delete (navigator as { userActivation?: unknown }).userActivation;
+    }
+  });
+
   it("leaves reporting to the main TV", async () => {
     const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
     act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
     expect(reports).toEqual([]);
-    expect(yt.player.mute).toHaveBeenCalled();
+    expect(yt.player.isMuted()).toBe(true);
+    expect(yt.player.unMute).not.toHaveBeenCalled();
   });
 
   describe("with fake timers", () => {
@@ -501,6 +552,23 @@ describe("YouTube search on the phone", () => {
     await act(async () => fireEvent.click(button));
     fireEvent.click(screen.getByTestId("add-song-button"));
     expect(onAdd).toHaveBeenCalledWith(YT);
+  });
+
+  it("sends only the link from text shared by the YouTube app", async () => {
+    render(
+      <YouTubeSearch
+        query="Check this out! https://youtu.be/dQw4w9WgXcQ?si=xyz"
+        onAdd={vi.fn()}
+        tokens={() => ["t"]}
+      />
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByTestId("youtube-search-button"))
+    );
+    const url = String(fetchMock.mock.calls.at(-1)![0]);
+    expect(new URL(url, "http://x").searchParams.get("q")).toBe(
+      "https://youtu.be/dQw4w9WgXcQ?si=xyz"
+    );
   });
 
   it("searches by name when the party has a key, and shows notices and errors", async () => {

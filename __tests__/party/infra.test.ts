@@ -66,7 +66,7 @@ describe("config", () => {
       dbPath: "/tmp/x.db",
       perSingerLimit: 5,
       bumperMs: 1000,
-      scoreMs: 1000,
+      scoreMs: PHASE_DURATIONS_MS.score * 0.1,
       adminPinHash: "scrypt$1",
     });
     expect(scaledGraceMs(c)).toBe(3000);

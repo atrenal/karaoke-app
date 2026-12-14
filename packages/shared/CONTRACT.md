@@ -278,8 +278,8 @@ any phase → stopped (host stop) → bumper (host play)
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
-  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 10 s
-  each). They apply from the next phase on; the one running keeps its `endsAt`. They
+  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 5 s for
+  the bumper and 6 s for the score). They apply from the next phase on; the one running keeps its `endsAt`. They
   are stored in SQLite, so they outlast a restart and win over env. Unlike the env
   defaults, host-set lengths are not multiplied by `KARAOKE_TIME_SCALE`.
 - **song** has a `clock`. Position at server time `t` is

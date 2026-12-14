@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { SpeakerWaveIcon, SpeakerXMarkIcon } from "@heroicons/react/24/outline";
 import { positionAt, type RoomSnapshot } from "@karaoke/shared";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
@@ -22,19 +22,56 @@ const PHASE_TEXT: Record<string, string> = {
   stopped: "Stopped",
 };
 
+/**
+ * The seek slider's value. A drag only moves the thumb; letting go (the input's
+ * native change event: mouse, touch or keys) sends the seek. Until the server's
+ * clock moves, the thumb stays where it was let go instead of jumping back.
+ */
+function useSeekDrag(
+  connection: PartyConnection,
+  clockKey: string,
+  input: RefObject<HTMLInputElement | null>,
+  /** The slider is on the page (a song is playing). */
+  shown: boolean
+) {
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [held, setHeld] = useState<{ sec: number; clockKey: string } | null>(
+    null
+  );
+  const latest = useRef({ dragging, clockKey });
+  latest.current = { dragging, clockKey };
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const commit = () => {
+      const sec = Number(el.value);
+      setDragging(null);
+      setHeld({ sec, clockKey: latest.current.clockKey });
+      void sendPlayback(connection, { action: "seek", positionSec: sec }).then(
+        reply => !reply.ok && setHeld(null)
+      );
+    };
+    el.addEventListener("change", commit);
+    return () => el.removeEventListener("change", commit);
+  }, [connection, input, shown]);
+  const value = dragging ?? (held?.clockKey === clockKey ? held.sec : null);
+  return { value, setDragging };
+}
+
 /** Drag to any point of the playing song; sent on release. */
 export function Seek({ connection, snapshot, serverNow }: Props) {
   const item = snapshot.currentItem;
   const clock = snapshot.phase.clock;
-  const [dragging, setDragging] = useState<number | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const { value, setDragging } = useSeekDrag(
+    connection,
+    JSON.stringify(clock),
+    input,
+    Boolean(item && clock)
+  );
   if (!item || !clock) return null;
   const duration = item.track.durationSec;
-  const position = dragging ?? positionAt(clock, serverNow, duration);
-  const commit = () => {
-    if (dragging !== null)
-      void sendPlayback(connection, { action: "seek", positionSec: dragging });
-    setDragging(null);
-  };
+  const position = value ?? positionAt(clock, serverNow, duration);
   return (
     <label className="block text-sm">
       <span className="flex justify-between font-mono text-base">
@@ -44,6 +81,7 @@ export function Seek({ connection, snapshot, serverNow }: Props) {
         <span data-testid="playback-duration">{formatDuration(duration)}</span>
       </span>
       <input
+        ref={input}
         data-testid="seek-slider"
         type="range"
         min={0}
@@ -52,9 +90,7 @@ export function Seek({ connection, snapshot, serverNow }: Props) {
         value={Math.floor(position)}
         aria-label="Seek"
         onChange={e => setDragging(Number(e.target.value))}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        className="h-10 w-full cursor-pointer accent-purple-600"
+        className="h-10 w-full cursor-pointer touch-none accent-purple-600"
       />
     </label>
   );
