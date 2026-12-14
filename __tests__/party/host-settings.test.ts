@@ -117,6 +117,15 @@ describe("over the socket", () => {
   it("is host only, and sends phones to the party's-over screen", async () => {
     h = await startHarness();
     const roomCode = h.party.room.state.roomCode;
+    // The first guest becomes host (#107); Alice is the second.
+    await (
+      await h.client()
+    ).call("join", {
+      contractVersion: CONTRACT_VERSION,
+      roomCode,
+      screen: "phone",
+      name: "First",
+    });
     const phone = await h.client();
     await phone.call("join", {
       contractVersion: CONTRACT_VERSION,

@@ -9,10 +9,12 @@ interface AppHeaderProps {
   isConnected: boolean;
   userName: string;
   error: string | null;
-  /** The host screen for this room; it still asks for the PIN. */
+  /** The host screen for this room; it asks for the PIN unless this phone is host. */
   hostHref?: string;
   /** Shows an "Edit profile" button next to the host link. */
   onEditProfile?: () => void;
+  /** This phone has host rights: the host link opens the controls unlocked. */
+  isHost?: boolean;
 }
 
 export function AppHeader({
@@ -21,6 +23,7 @@ export function AppHeader({
   error,
   hostHref,
   onEditProfile,
+  isHost = false,
 }: AppHeaderProps) {
   return (
     <>
@@ -47,7 +50,7 @@ export function AppHeader({
                   data-testid="host-link"
                   className="rounded-lg px-3 py-1 text-sm font-medium text-purple-700 hover:bg-purple-50 focus:ring-2 focus:ring-purple-500"
                 >
-                  Host
+                  {isHost ? "Host controls" : "Host"}
                 </a>
               )}
             </div>
@@ -62,6 +65,14 @@ export function AppHeader({
             >
               {getConnectionStatusText(isConnected, userName, error)}
             </span>
+            {isHost && (
+              <span
+                data-testid="you-are-host"
+                className="ml-2 rounded-full bg-purple-100 px-2 text-xs font-medium text-purple-800"
+              >
+                You&rsquo;re the host
+              </span>
+            )}
           </div>
         </div>
       </div>

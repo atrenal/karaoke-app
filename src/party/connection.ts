@@ -213,6 +213,7 @@ export class PartyConnection {
     if (!current()) return;
     if (!reply.ok) return this.onJoinFailed(reply.code, reply.message);
     if (reply.data.guestToken) this.store.guestToken.set(reply.data.guestToken);
+    if (reply.data.hostToken) this.store.hostToken.set(reply.data.hostToken);
     this.profile = null;
     this.update({ status: "joined", setupError: null });
     await this.resync(current);

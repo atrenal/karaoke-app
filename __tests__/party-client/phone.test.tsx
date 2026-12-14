@@ -60,6 +60,19 @@ describe("PhoneApp", () => {
       "href",
       "/admin?room=KRAZ"
     );
+    expect(screen.getByTestId("host-link")).toHaveTextContent("Host");
+    expect(screen.queryByTestId("you-are-host")).toBeNull();
+  });
+
+  it("tells the host's phone it is the host", () => {
+    const you = { guestId: ALICE.id, screen: "phone", tvRole: null };
+    const snap = asGuest({ you: { ...you, isHost: true } });
+    setParty({ status: "joined", snapshot: snap }, connection);
+    render(<PhoneApp />);
+    expect(screen.getByTestId("you-are-host")).toHaveTextContent(
+      "You’re the host"
+    );
+    expect(screen.getByTestId("host-link")).toHaveTextContent("Host controls");
   });
 
   it("shows the party's over screen and starts over", () => {

@@ -115,14 +115,18 @@ const join: Handler<"join"> = (ctx, p, deps) => {
   if (refused) return refused;
   let guestToken: string | null = null;
   let guestId: string | null = null;
+  let firstHost: string | null = null;
   if (p.screen === "phone") {
     const result = joinGuest(room, p);
     if (!result.ok) return result;
     guestToken = result.data.guestToken;
     guestId = result.data.guest.id;
+    // The first guest of a party with no PIN becomes its host.
+    if (guestToken)
+      firstHost = auth.grantFirstHost(room.now())?.hostToken ?? null;
   }
   leave(ctx, room);
-  const hostToken = p.hostToken ?? null;
+  const hostToken = firstHost ?? p.hostToken ?? null;
   ctx.hostToken = auth.isHost(hostToken, room.now()) ? hostToken : null;
   ctx.screen = p.screen;
   ctx.guestId = guestId;
@@ -130,7 +134,12 @@ const join: Handler<"join"> = (ctx, p, deps) => {
   if (guestId) guestConnected(room, guestId);
   if (p.screen === "tv") room.tv.joined(ctx.clientId);
   room.changed();
-  return ok({ guestId, guestToken, isHost: ctx.hostToken !== null });
+  return ok({
+    guestId,
+    guestToken,
+    isHost: ctx.hostToken !== null,
+    hostToken: firstHost,
+  });
 };
 
 /** After a PIN unlocks: the socket holds the token; a joined one gets a snapshot. */

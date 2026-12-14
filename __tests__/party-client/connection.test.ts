@@ -122,6 +122,9 @@ describe("PartyConnection on the party server", () => {
     expect(guestId).toMatch(/^g_/);
     expect(first.store.guestToken.get()).toBeTruthy();
     expect(first.store.roomCode.get()).toBe(code);
+    // The party's first guest, with no PIN set, is its host (#107).
+    expect(joined.snapshot!.you.isHost).toBe(true);
+    expect(first.store.hostToken.get()).toBeTruthy();
     expect(
       joined.snapshot!.guests.find(g => g.id === guestId)?.avatarEmoji
     ).toBe("🎸");
@@ -129,6 +132,7 @@ describe("PartyConnection on the party server", () => {
     const again = open("phone", first.store);
     const resumed = await until(again.connection, s => s.snapshot !== null);
     expect(resumed.snapshot!.you.guestId).toBe(guestId);
+    expect(resumed.snapshot!.you.isHost).toBe(true);
   });
 
   it("shows a phone the party's over and forgets its guest", async () => {

@@ -147,6 +147,18 @@ export class HostAuth {
     });
   }
 
+  /**
+   * Host rights for the party's first guest: only while no PIN is set and no
+   * unexpired host token exists. Null otherwise.
+   */
+  grantFirstHost(now: number): HostGrant | null {
+    if (this.pinSet()) return null;
+    const held = this.db
+      .prepare("SELECT 1 FROM host_tokens WHERE expires_at > ? LIMIT 1")
+      .get(now);
+    return held ? null : this.issue(now);
+  }
+
   private issue(now: number): HostGrant {
     const hostToken = newToken();
     const expiresAt = now + PARTY_RULES.hostTokenTtlMs;

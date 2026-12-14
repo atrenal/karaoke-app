@@ -208,6 +208,7 @@ describe("queueing over the wire", () => {
 
   it("redacts the hidden window per phone", async () => {
     const screen = await tv();
+    await phone("Host"); // the first guest becomes host and sees everything
     const phones = [await phone("Cy"), await phone("Amy"), await phone("Bo")];
     for (let round = 0; round < 3; round++) {
       for (const p of phones)

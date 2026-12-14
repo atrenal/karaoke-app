@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **3** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **4** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -141,6 +141,16 @@ reply and is not applied twice.
 - **Before joining:** `host-unlock` and `set-pin` work on a socket that hasn't joined,
   so a TV or admin screen opened without its room code can unlock with the PIN and
   then join with the host token. It learns the code from its snapshot.
+- **First guest is host:** while no PIN is set (stored or `ADMIN_PIN_HASH`) and no
+  unexpired host token exists, the first phone to register a new guest gets host
+  rights with its join: the `join` reply carries `hostToken` (null otherwise, and on
+  every later join), and the phone stores it like one from `host-unlock`. It sends it
+  back on every join, so its `/admin` page opens unlocked. Nobody else gets one, so a
+  guest who registers later is a plain guest. The token lasts 12 h like any other;
+  after it expires with still no PIN, the next new guest becomes host. Setting the
+  first PIN (anyone, see "First-set race") revokes it like every token, so a host who
+  wants to keep the role on other screens sets a PIN from `/admin`. On a network you
+  don't trust, set `ADMIN_PIN_HASH`: then no guest is ever made host this way.
 - **First-set race:** the first `set-pin` needs no auth, from any screen, so on a shared
   network the first person to open the admin screen can claim the party. That is
   accepted for a home party. On a network you don't trust, set `ADMIN_PIN_HASH` before

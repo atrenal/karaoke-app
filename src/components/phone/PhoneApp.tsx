@@ -100,6 +100,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         isConnected={state.connected}
         userName={me ? `${me.avatarEmoji} ${me.name}` : ""}
         error={state.notice}
+        isHost={snapshot.you.isHost}
         hostHref={`/admin?room=${snapshot.roomCode}`}
         onEditProfile={me ? () => setEditing(true) : undefined}
       />
