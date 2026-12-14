@@ -27,6 +27,8 @@ export type RoomMeta = {
   bumperMs: number | null;
   scoreMs: number | null;
   approvalRequired: boolean;
+  /** On unless the host turned it off. */
+  autoplay: boolean;
 };
 
 export type LoadedRoom = {
@@ -74,6 +76,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
+    autoplay: raw.get(META_KEYS.autoplay) !== "false",
   };
 }
 

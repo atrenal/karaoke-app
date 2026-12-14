@@ -96,6 +96,15 @@ export const SetApprovalSchema = z.object({
   required: z.boolean(),
 });
 
+/**
+ * Host only. Autoplay on: songs never wait for the host. A server restart, or a
+ * song added while stopped, starts the next song by itself.
+ */
+export const SetAutoplaySchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
 /** Host only. Queues a waiting request. Rejecting one is remove-song. */
 export const ApproveSongSchema = z.object({
   actionId: ActionIdSchema,
@@ -211,6 +220,7 @@ export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
+export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;
 export type VoteSkip = z.infer<typeof VoteSkipSchema>;

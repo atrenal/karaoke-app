@@ -57,6 +57,8 @@ export class Room {
   readonly cheering: Cheering;
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
+  /** The host pressed stop: autoplay leaves the room stopped until a song is added. */
+  heldByHost = false;
   private phaseTimer: unknown = null;
   private voteTimer: unknown = null;
   private votesNeededSeen: number | null = null;
@@ -137,6 +139,7 @@ export class Room {
   /** Next pending song gets its bumper, or the room goes back to the lobby. */
   startNext(): void {
     this.scoredItem = null;
+    this.heldByHost = false;
     const next = pendingItems(this.state.queue)[0];
     if (!next) {
       this.setPhase({ phase: "lobby" });
@@ -197,6 +200,7 @@ export class Room {
   /** Host stop: the song on stage goes back to the front, unplayed. */
   stop(): void {
     this.scoredItem = null;
+    this.heldByHost = true;
     this.saveQueue(
       this.state.queue.map(i => ({ ...i, status: "pending" as const }))
     );

@@ -23,10 +23,15 @@ export function enqueue(room: Room, item: QueueItem): void {
   room.saveQueue(insertPending(room.state.queue, item, index));
 }
 
-/** After songs join the queue: an idle room starts the first one. */
+/**
+ * After songs join the queue: an idle room starts the first one, and so does a
+ * stopped one while autoplay is on.
+ */
 export function queued(room: Room): void {
-  if (room.state.phase.phase === "lobby") room.startNext();
-  else room.changed();
+  const { phase } = room.state.phase;
+  if (phase === "lobby" || (phase === "stopped" && room.state.autoplay)) {
+    room.startNext();
+  } else room.changed();
 }
 
 /** Host only. Turning approval off queues every waiting request, oldest first. */

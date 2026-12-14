@@ -286,6 +286,7 @@ describe("PhoneApp", () => {
         comingSoonCount: 3,
         pinSet: true,
         approvalRequired: true,
+        autoplay: true,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);

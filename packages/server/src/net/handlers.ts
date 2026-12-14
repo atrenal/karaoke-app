@@ -23,6 +23,7 @@ import {
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
+import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
@@ -134,7 +135,8 @@ const join: Handler<"join"> = (ctx, p, deps) => {
   ctx.joined = true;
   if (guestId) guestConnected(room, guestId);
   if (p.screen === "tv") room.tv.joined(ctx.clientId);
-  room.changed();
+  // A room stopped by a restart plays on once there is a TV to show it.
+  if (!autoplayResume(room)) room.changed();
   return ok({
     guestId,
     guestToken,
@@ -214,11 +216,13 @@ export const HANDLERS: Handlers = {
       );
     }
     room.tv.claim(ctx.clientId);
+    autoplayResume(room);
     return ok(null);
   },
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
+  [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {

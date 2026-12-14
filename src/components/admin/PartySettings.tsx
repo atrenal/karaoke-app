@@ -57,6 +57,10 @@ export function SongGap({ connection, snapshot }: Props) {
     const reply = await connection.act(CLIENT_EVENTS.setDurations, next);
     setError(reply.ok ? null : reply.message);
   };
+  const setAutoplay = async (on: boolean) => {
+    const reply = await connection.act(CLIENT_EVENTS.setAutoplay, { on });
+    setError(reply.ok ? null : reply.message);
+  };
   return (
     <section
       data-testid="song-gap"
@@ -75,6 +79,22 @@ export function SongGap({ connection, snapshot }: Props) {
         valueMs={scoreMs}
         onChange={ms => send({ bumperMs: capped(bumperMs), scoreMs: ms })}
       />
+      <label className="flex items-center justify-between gap-3 text-gray-700">
+        <span>
+          Autoplay
+          <span className="block text-sm text-gray-500">
+            Songs start by themselves after a restart or when added while
+            stopped
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="autoplay-toggle"
+          checked={snapshot.rules.autoplay}
+          onChange={e => setAutoplay(e.target.checked)}
+          className="h-5 w-5 accent-purple-600"
+        />
+      </label>
       <button
         type="button"
         data-testid="song-gap-reset"

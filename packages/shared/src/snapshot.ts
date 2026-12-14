@@ -71,6 +71,8 @@ export const RoomSnapshotSchema = z.object({
     pinSet: z.boolean(),
     /** Guests' songs wait for the host to approve them before they join the queue. */
     approvalRequired: z.boolean(),
+    /** Songs never wait for the host: a restart or a song added while stopped plays on. */
+    autoplay: z.boolean(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;
