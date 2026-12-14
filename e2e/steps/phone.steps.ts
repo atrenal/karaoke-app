@@ -50,6 +50,26 @@ Then("I am connected as {string}", async ({ page }, name) => {
   );
 });
 
+When(
+  "I change my profile to {string} with the icon {string}",
+  async ({ page }, name, icon) => {
+    await page.getByTestId("edit-profile-button").click();
+    await page.getByTestId("profile-name-input").fill(name);
+    await page.getByRole("button", { name: `Icon ${icon}` }).click();
+    await page.getByTestId("profile-save-button").click();
+    await expect(page.getByTestId("profile-editor")).toBeHidden();
+  }
+);
+
+Then(
+  "I am connected as {string} with the icon {string}",
+  async ({ page }, name, icon) => {
+    await expect(page.getByTestId("connection-status")).toHaveText(
+      `Connected as ${icon} ${name}`
+    );
+  }
+);
+
 When("I reload the page", async ({ page }) => {
   await page.reload();
 });
