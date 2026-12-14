@@ -279,6 +279,7 @@ describe("snapshots", () => {
         pinSet: false,
         approvalRequired: false,
         autoplay: true,
+        soundboard: false,
       },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);

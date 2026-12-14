@@ -8,6 +8,7 @@ import {
   type RoomSnapshot,
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
+import { CheerButton } from "./CheerButton";
 import { CheerPage } from "./CheerPage";
 
 type CheerPadProps = {
@@ -89,16 +90,13 @@ export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
       </div>
       <div className="grid grid-cols-6 gap-2">
         {CHEER_EMOJIS.map(emoji => (
-          <button
+          <CheerButton
             key={emoji}
-            type="button"
-            data-testid="cheer-button"
-            aria-label={`Cheer ${emoji}`}
-            onClick={() => onCheer(emoji)}
-            className="rounded-xl bg-white/15 py-2 text-2xl active:scale-90 transition-transform focus:ring-2 focus:ring-white"
-          >
-            {emoji}
-          </button>
+            emoji={emoji}
+            testId="cheer-button"
+            onCheer={onCheer}
+            className="rounded-xl bg-white/15 py-2 text-2xl"
+          />
         ))}
       </div>
       {!mine && <VoteSkip connection={connection} snapshot={snapshot} />}

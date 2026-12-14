@@ -8,13 +8,14 @@ import {
   SERVER_EVENTS,
   type Ack,
   type CheerEmoji,
+  type Sound,
   type ClientEvent,
   type JoinResult,
   type RoomSnapshot,
   type Screen,
 } from "@karaoke/shared";
 import { joinPayload, type Profile } from "./join-payload";
-import { CheerTicks } from "./cheer-ticks";
+import { CheerTicks, SoundEvents } from "./cheer-ticks";
 import { ClockSync } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
 import {
@@ -56,6 +57,7 @@ export class PartyConnection {
   private staleSnapshot = true; // held snapshot is from an earlier connection
   private readonly intents: PendingIntents;
   readonly ticks = new CheerTicks();
+  readonly sounds = new SoundEvents();
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -84,6 +86,7 @@ export class PartyConnection {
       [SERVER_EVENTS.snapshot, (raw: unknown) => this.onSnapshot(raw, false)],
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
       [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
+      [SERVER_EVENTS.sound, (raw: unknown) => this.sounds.receive(raw)],
       [SERVER_EVENTS.partyEnded, () => this.onPartyEnded()],
     ];
   }
@@ -147,9 +150,12 @@ export class PartyConnection {
     return reply;
   }
 
-  cheer(counts: Partial<Record<CheerEmoji, number>>): void {
-    if (this.state.status !== "joined") return;
-    this.socket.emit(CLIENT_EVENTS.cheer, { counts });
+  /** Lossy events (cheers, sounds) go out only while joined, with no ack. */
+  cheer = (counts: Partial<Record<CheerEmoji, number>>) =>
+    this.lossy(CLIENT_EVENTS.cheer, { counts });
+  playSound = (sound: Sound) => this.lossy(CLIENT_EVENTS.playSound, { sound });
+  private lossy(event: ClientEvent, payload: object): void {
+    if (this.state.status === "joined") this.socket.emit(event, payload);
   }
 
   /** TV and admin setup: remembers the typed room code and joins with it. */
@@ -183,7 +189,8 @@ export class PartyConnection {
 
   private onDisconnect(): void {
     this.joinGeneration++;
-    this.ticks.reset(); // a restarted server counts ticks from 1 again
+    this.ticks.reset(); // a restarted server counts from 1 again
+    this.sounds.reset();
     this.staleSnapshot = true;
     this.sync.stop();
     this.update({ connected: false, status: "connecting" });

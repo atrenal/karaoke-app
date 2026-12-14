@@ -104,6 +104,7 @@ export function buildSnapshot(
       pinSet,
       approvalRequired: state.approvalRequired,
       autoplay: state.autoplay,
+      soundboard: state.soundboard,
     },
   };
 }

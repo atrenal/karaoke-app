@@ -14,7 +14,7 @@ export function autoplayResume(room: Room): boolean {
   if (
     !state.autoplay ||
     state.phase.phase !== "stopped" ||
-    room.heldByHost ||
+    room.state.heldByHost ||
     room.tv.main === null ||
     pendingItems(state.queue).length === 0
   ) {
@@ -26,8 +26,8 @@ export function autoplayResume(room: Room): boolean {
 
 /** Records the host's Stop (or its release) so it outlasts a restart. */
 export function holdForHost(room: Room, held: boolean): void {
-  if (room.heldByHost === held) return;
-  room.heldByHost = held;
+  if (room.state.heldByHost === held) return;
+  room.state.heldByHost = held;
   room.deps.store.saveMeta(META_KEYS.heldByHost, String(held));
 }
 

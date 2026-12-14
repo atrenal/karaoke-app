@@ -54,6 +54,7 @@ function base(): RoomSnapshot {
       pinSet: false,
       approvalRequired: false,
       autoplay: true,
+      soundboard: false,
     },
   };
 }

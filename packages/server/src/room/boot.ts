@@ -44,6 +44,8 @@ export function bootState(
     requests: loaded.requests,
     approvalRequired: meta.approvalRequired,
     autoplay: meta.autoplay,
+    heldByHost: meta.heldByHost,
+    soundboard: meta.soundboard,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

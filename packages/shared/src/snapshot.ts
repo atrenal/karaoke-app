@@ -73,6 +73,8 @@ export const RoomSnapshotSchema = z.object({
     approvalRequired: z.boolean(),
     /** Songs never wait for the host: a restart or a song added while stopped plays on. */
     autoplay: z.boolean(),
+    /** Guests can play soundboard sounds on the TV. Off by default. */
+    soundboard: z.boolean(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

@@ -31,6 +31,7 @@ export type RoomMeta = {
   autoplay: boolean;
   /** The host pressed Stop and nothing has played since. */
   heldByHost: boolean;
+  soundboard: boolean;
 };
 
 export type LoadedRoom = {
@@ -80,6 +81,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
+    soundboard: raw.get(META_KEYS.soundboard) === "true",
   };
 }
 

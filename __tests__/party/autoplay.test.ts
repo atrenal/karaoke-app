@@ -112,7 +112,7 @@ describe("autoplay", () => {
     endParty(room, false);
     room.dispose();
     const after = makeRoom({ db }).room;
-    expect(after.heldByHost).toBe(false);
+    expect(after.state.heldByHost).toBe(false);
   });
 });
 

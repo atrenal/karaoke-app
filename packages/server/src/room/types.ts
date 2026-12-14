@@ -29,6 +29,10 @@ export type RoomState = {
   approvalRequired: boolean;
   /** Songs never wait for the host (see autoplay.ts). */
   autoplay: boolean;
+  /** The host pressed Stop: autoplay waits until a song is added. Stored. */
+  heldByHost: boolean;
+  /** Guests may play soundboard sounds on the TV. */
+  soundboard: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -76,6 +80,7 @@ export const META_KEYS = {
   bumperMs: "bumper_ms",
   scoreMs: "score_ms",
   approvalRequired: "approval_required",
+  soundboard: "soundboard",
   requests: "song_requests",
   autoplay: "autoplay",
   heldByHost: "held_by_host",
