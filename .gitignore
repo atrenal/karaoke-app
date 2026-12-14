@@ -47,3 +47,4 @@ next-env.d.ts
 # Party server SQLite database (KARAOKE_DB default)
 /data/
 /.e2e/
+.update.lock
