@@ -12,6 +12,7 @@ import {
   type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
+import { holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
@@ -150,6 +151,7 @@ export class Room {
   /** Next pending song gets its bumper, or the room goes back to the lobby. */
   startNext(): void {
     this.scoredItem = null;
+    holdForHost(this, false);
     const next = pendingItems(this.state.queue)[0];
     if (!next) {
       this.setPhase({ phase: "lobby" });
@@ -211,6 +213,7 @@ export class Room {
   /** Host stop: the song on stage goes back to the front, unplayed. */
   stop(): void {
     this.scoredItem = null;
+    holdForHost(this, true);
     this.saveQueue(
       this.state.queue.map(i => ({ ...i, status: "pending" as const }))
     );

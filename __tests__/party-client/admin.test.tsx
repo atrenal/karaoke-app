@@ -311,6 +311,7 @@ describe("host helpers", () => {
         comingSoonCount: 3,
         pinSet: true,
         approvalRequired: true,
+        autoplay: true,
       },
     });
     act(() => setParty({ status: "joined", snapshot: waiting }, connection));

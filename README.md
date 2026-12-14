@@ -51,6 +51,10 @@ Three screens, all served by one process:
   snapshots.
 - State is kept in SQLite (`KARAOKE_DB`), so a restart keeps guests, the queue and
   host sessions.
+- Autoplay is on by default (the host can turn it off on the host page): songs never
+  wait for the host. After a restart the interrupted song starts again once the TV
+  is back, and a song added while stopped starts at once. Only the host's own Stop
+  holds the party, even across a restart, until a song is added or the host plays.
 - `packages/shared` holds the contract (zod schemas, events, rules) used by both
   sides. [`packages/shared/CONTRACT.md`](packages/shared/CONTRACT.md) describes it.
 

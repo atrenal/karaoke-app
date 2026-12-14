@@ -207,6 +207,8 @@ docker run --rm karaoke-party node scripts/self-test.mjs
   booted.
 - `docker stop` sends SIGTERM. The server closes sockets and the database and exits
   with code 0, or forces an exit after 5 s.
+- After a restart, the party plays on by itself once the TV reconnects (autoplay,
+  on by default), unless the host had pressed Stop or turned autoplay off.
 - CI builds the image, runs it on a named volume, checks it turns healthy, checks the
   room code, PIN, guest and queue survive `docker restart`, and checks `docker stop`
   exits promptly with code 0 (`.github/workflows/ci.yml`, `scripts/smoke-restart.mjs`).

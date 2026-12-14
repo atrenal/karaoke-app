@@ -278,6 +278,7 @@ describe("snapshots", () => {
         comingSoonCount: 5,
         pinSet: false,
         approvalRequired: false,
+        autoplay: true,
         soundboard: false,
       },
     };

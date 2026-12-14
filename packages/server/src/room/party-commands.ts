@@ -8,6 +8,7 @@ import {
 } from "@karaoke/shared";
 import { saveRequests } from "./approval.ts";
 import { newRoomCode } from "./boot.ts";
+import { holdForHost } from "./autoplay.ts";
 import type { Room } from "./core.ts";
 import { META_KEYS } from "./types.ts";
 
@@ -60,6 +61,7 @@ export function endParty(
     state.roomCode = newRoomCode();
     deps.store.saveMeta(META_KEYS.roomCode, state.roomCode);
   }
+  holdForHost(room, false);
   room.setPhase({ phase: "lobby" });
   return ok({ roomCode: state.roomCode });
 }

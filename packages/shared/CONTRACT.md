@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **8** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -226,6 +226,23 @@ There is no limit by default (`perSingerLimit` 0). `PER_SINGER_LIMIT` in env set
 a guest may then hold at most that many songs. A song counts while it is `pending` or
 `on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`. Fair
 rotation applies either way, so one guest queueing many songs can't push others back.
+
+### Autoplay
+
+`set-autoplay` (host only, `{ on }`, stored in SQLite; **on** by default, shown as
+`rules.autoplay`). While it is on, songs never wait for the host:
+
+- A room that comes back `stopped` after a restart starts its first song's bumper as
+  soon as a main TV joins (or is claimed). Without a TV it stays stopped, so the
+  interrupted song isn't played to nobody.
+- A song added (or approved) while `stopped` starts at once if a main TV is there,
+  or as soon as one joins. A request waiting for approval starts nothing.
+- The host's own Stop holds the party until a song is added or the host presses play.
+  The hold is stored in SQLite, so it outlasts a restart; ending the party drops it.
+- Turning it on resumes a room that is stopped only for want of the host (not one
+  the host's Stop holds).
+
+With it off, a stopped room waits for the host's play, as before.
 
 ### Re-queueing from history
 

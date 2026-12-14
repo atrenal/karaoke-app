@@ -71,6 +71,8 @@ export const RoomSnapshotSchema = z.object({
     pinSet: z.boolean(),
     /** Guests' songs wait for the host to approve them before they join the queue. */
     approvalRequired: z.boolean(),
+    /** Songs never wait for the host: a restart or a song added while stopped plays on. */
+    autoplay: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
   }),

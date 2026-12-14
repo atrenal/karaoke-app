@@ -27,6 +27,10 @@ export type RoomState = {
   /** Guests' songs waiting for the host's approval, oldest first. */
   requests: QueueItem[];
   approvalRequired: boolean;
+  /** Songs never wait for the host (see autoplay.ts). */
+  autoplay: boolean;
+  /** The host pressed Stop: autoplay waits until a song is added. Stored. */
+  heldByHost: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
   lastScore: LastScore | null;
@@ -78,5 +82,7 @@ export const META_KEYS = {
   approvalRequired: "approval_required",
   soundboard: "soundboard",
   requests: "song_requests",
+  autoplay: "autoplay",
+  heldByHost: "held_by_host",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

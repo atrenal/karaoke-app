@@ -103,6 +103,7 @@ export function buildSnapshot(
       comingSoonCount: PARTY_RULES.comingSoonCount,
       pinSet,
       approvalRequired: state.approvalRequired,
+      autoplay: state.autoplay,
       soundboard: state.soundboard,
     },
   };

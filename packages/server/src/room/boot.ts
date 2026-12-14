@@ -1,6 +1,7 @@
 // The room's starting state, from what load.ts read back. An interrupted song goes
-// back to the front of the queue, unplayed, and the room waits in "stopped" for
-// the host; with nothing queued it opens in the lobby.
+// back to the front of the queue, unplayed, and the room opens "stopped": it plays
+// on once a TV joins with autoplay on (autoplay.ts), or waits for the host with it
+// off. With nothing queued it opens in the lobby.
 import { ROOM_CODE_ALPHABET } from "@karaoke/shared";
 import { randomInt } from "node:crypto";
 import type { LoadedRoom } from "../store/load.ts";
@@ -42,6 +43,8 @@ export function bootState(
     guests: new Map(loaded.guests.map(g => [g.id, g])),
     requests: loaded.requests,
     approvalRequired: meta.approvalRequired,
+    autoplay: meta.autoplay,
+    heldByHost: meta.heldByHost,
     soundboard: meta.soundboard,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
