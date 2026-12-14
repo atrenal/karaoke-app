@@ -49,5 +49,7 @@ Feature: Singing together
     And "Alice" can't vote to skip
     When "Bob" cheers "🔥"
     Then the TV shows a "🔥" cheer
+    When "Bob" cheers "👏" from the full-screen cheer page
+    Then the TV shows a "👏" cheer
     When "Bob" votes to skip
     Then the TV counts a skip vote
