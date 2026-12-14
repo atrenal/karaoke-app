@@ -1,0 +1,38 @@
+name: Update script
+
+# Runs scripts/update.sh through its update, rollback and failure paths with
+# stand-in images (scripts/test-update.sh), whenever the scripts or compose file change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/update.sh
+      - scripts/test-update.sh
+      - scripts/install-ubuntu.sh
+      - docker-compose.yml
+      - .github/workflows/update-script.yml
+  pull_request:
+    paths:
+      - scripts/update.sh
+      - scripts/test-update.sh
+      - scripts/install-ubuntu.sh
+      - docker-compose.yml
+      - .github/workflows/update-script.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20 # `update.sh list` reads recent commits on main
+      - run: git fetch --depth=20 origin main
+      - name: Shellcheck
+        run: shellcheck scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh
+      - name: Update and rollback scenarios
+        run: ./scripts/test-update.sh

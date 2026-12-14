@@ -83,6 +83,7 @@ npm run format:check    # Prettier
   - `docker`: builds and boots the image, runs the same smoke against it, then the in-image self-test (`node scripts/self-test.mjs`).
   - `e2e`: every Playwright project against the production build.
 - Docker publishing (`docker-publish.yml`) only runs on pushes to `main`.
+- `update-script.yml` runs `scripts/test-update.sh` (update, rollback and failure paths of `scripts/update.sh` against a local registry with stand-in images) when the scripts or `docker-compose.yml` change. It replaces the local `karaoke-party` container and volume, so run it only on a machine without a real party.
 
 ## Pre-commit
 
