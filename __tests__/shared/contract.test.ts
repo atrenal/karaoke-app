@@ -281,6 +281,7 @@ describe("snapshots", () => {
         approvalRequired: false,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        autoplay: true,
         soundboard: false,
       },
     };

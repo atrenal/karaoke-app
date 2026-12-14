@@ -24,6 +24,7 @@ import {
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
 import { clearVideoCache, setVideoFallback } from "../room/fallback.ts";
+import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
 import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
@@ -137,7 +138,8 @@ const join: Handler<"join"> = (ctx, p, deps) => {
   ctx.joined = true;
   if (guestId) guestConnected(room, guestId);
   if (p.screen === "tv") room.tv.joined(ctx.clientId);
-  room.changed();
+  // A room stopped by a restart plays on once there is a TV to show it.
+  if (!autoplayResume(room)) room.changed();
   return ok({
     guestId,
     guestToken,
@@ -225,6 +227,7 @@ export const HANDLERS: Handlers = {
       );
     }
     room.tv.claim(ctx.clientId);
+    autoplayResume(room);
     return ok(null);
   },
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
@@ -234,6 +237,7 @@ export const HANDLERS: Handlers = {
     setVideoFallback(room, p.on),
   [CLIENT_EVENTS.clearVideoCache]: (_ctx, _p, { room }) =>
     clearVideoCache(room),
+  [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>

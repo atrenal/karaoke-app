@@ -138,6 +138,16 @@ describe("party tab", () => {
     });
   });
 
+  it("turns autoplay off and on", () => {
+    showAdmin({}, "status");
+    const toggle = screen.getByTestId("autoplay-toggle");
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(connection.act).toHaveBeenLastCalledWith("set-autoplay", {
+      on: false,
+    });
+  });
+
   it("offers the current gap even when it isn't a usual choice", () => {
     expect(secondChoices(2_000)).toContain(2);
     expect(secondChoices(60_000)).toContain(60);

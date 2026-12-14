@@ -288,6 +288,7 @@ describe("PhoneApp", () => {
         approvalRequired: true,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        autoplay: true,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);

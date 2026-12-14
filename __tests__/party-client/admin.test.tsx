@@ -313,6 +313,7 @@ describe("host helpers", () => {
         approvalRequired: true,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        autoplay: true,
       },
     });
     act(() => setParty({ status: "joined", snapshot: waiting }, connection));

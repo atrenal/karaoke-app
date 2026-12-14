@@ -99,6 +99,8 @@ export const RoomSnapshotSchema = z.object({
     videoFallback: z.enum(VIDEO_FALLBACK),
     /** Space the fetched videos take on the server. */
     videoCacheBytes: z.number().int().nonnegative(),
+    /** Songs never wait for the host: a restart or a song added while stopped plays on. */
+    autoplay: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
   }),
