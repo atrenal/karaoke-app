@@ -138,3 +138,33 @@ When("the host approves {string}", async ({ people }, title) => {
     .getByTestId("approve-song-button")
     .click();
 });
+
+When("the host turns on the soundboard", async ({ people }) => {
+  const toggle = (await hostPage(people)).getByTestId("soundboard-toggle");
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+});
+
+Then("{string} has no soundboard", async ({ people }, name) => {
+  const page = await people.get(name);
+  await expect(page.getByTestId("search-content")).toBeVisible();
+  await expect(page.getByTestId("soundboard")).toBeHidden();
+});
+
+When("{string} plays the {string} sound", async ({ people }, name, sound) => {
+  const page = await people.get(name);
+  await page
+    .getByTestId("soundboard")
+    .getByRole("button", { name: new RegExp(sound) })
+    .click();
+});
+
+Then(
+  "the TV shows {string} played by {string}",
+  async ({ people }, sound, name) => {
+    const tv = await people.get("TV");
+    await expect(tv.getByTestId("tv-sound-chip")).toContainText(
+      `${sound} · ${name}`
+    );
+  }
+);

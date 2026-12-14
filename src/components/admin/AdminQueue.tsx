@@ -16,6 +16,7 @@ import {
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
 import { formatDuration } from "@/party/format";
+import { QueueHistory } from "./QueueHistory";
 import { SongRequests } from "./SongRequests";
 import { beforeIdForMove, useDragReorder, type Drag } from "./useDragReorder";
 
@@ -174,6 +175,7 @@ export function AdminQueue({ connection, snapshot }: Props) {
           />
         ))}
       </ol>
+      <QueueHistory connection={connection} snapshot={snapshot} />
     </section>
   );
 }

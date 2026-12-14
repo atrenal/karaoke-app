@@ -118,6 +118,7 @@ export function buildSnapshot(
         : state.keylessSearch
           ? "on"
           : "off",
+      soundboard: state.soundboard,
     },
   };
 }

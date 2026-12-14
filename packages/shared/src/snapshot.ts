@@ -42,14 +42,18 @@ export const VIDEO_FALLBACK = ["unavailable", "off", "on"] as const;
  * refused to play it embedded: "fetching" while yt-dlp works (the clock is paused),
  * then "ready" with the file's same-origin URL.
  */
-export const DownloadSchema = z.object({
-  queueItemId: QueueItemIdSchema,
-  status: z.enum(["fetching", "ready"]),
-  url: z
-    .string()
-    .regex(/^\/media\/video\/[A-Za-z0-9_-]{11}\.(mp4|webm)$/)
-    .nullable(),
-});
+export const DownloadSchema = z.discriminatedUnion("status", [
+  z.object({
+    queueItemId: QueueItemIdSchema,
+    status: z.literal("fetching"),
+    url: z.null(),
+  }),
+  z.object({
+    queueItemId: QueueItemIdSchema,
+    status: z.literal("ready"),
+    url: z.string().regex(/^\/media\/video\/[A-Za-z0-9_-]{11}\.(mp4|webm)$/),
+  }),
+]);
 export type Download = z.infer<typeof DownloadSchema>;
 
 export const RoomSnapshotSchema = z.object({
@@ -97,6 +101,8 @@ export const RoomSnapshotSchema = z.object({
     videoCacheBytes: z.number().int().nonnegative(),
     /** YouTube search by name with yt-dlp when there's no API key; "unavailable" without yt-dlp. */
     keylessSearch: z.enum(VIDEO_FALLBACK),
+    /** Guests can play soundboard sounds on the TV. Off by default. */
+    soundboard: z.boolean(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

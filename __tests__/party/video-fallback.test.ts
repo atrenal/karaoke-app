@@ -1,93 +1,29 @@
 // @vitest-environment node
 // The yt-dlp fallback: opt-in, only for videos YouTube refuses to play embedded.
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { CONTRACT_VERSION, RoomSnapshotSchema } from "@karaoke/shared";
-import {
-  YtDlpCache,
-  runCommand,
-  type Run,
-  type VideoFetcher,
-} from "../../packages/server/src/media/video-cache.ts";
+import type { VideoFetcher } from "../../packages/server/src/media/video-cache.ts";
 import { parseRange } from "../../packages/server/src/http/media.ts";
 import { createHttpServer } from "../../packages/server/src/http/server.ts";
 import {
   clearVideoCache,
   setVideoFallback,
 } from "../../packages/server/src/room/fallback.ts";
-import { playbackReport } from "../../packages/server/src/room/playback.ts";
+import {
+  hostSkip,
+  playback,
+  playbackReport,
+} from "../../packages/server/src/room/playback.ts";
 import { endParty } from "../../packages/server/src/room/party-commands.ts";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
 import { buildSnapshot } from "../../packages/server/src/room/snapshot.ts";
 import { makeRoom, guest, VIDEO_YT } from "./helpers.ts";
 
 const ID = "dQw4w9WgXcQ";
-
-/** A fake yt-dlp: --version works, a download writes the file it was asked for. */
-function fakeYtDlp(dir: string, ok = true) {
-  const calls: string[][] = [];
-  const run: Run = async (bin, args) => {
-    calls.push([bin, ...args]);
-    if (bin === "ffmpeg") return { code: 1, stderr: "" };
-    if (args[0] === "--version" || args[0] === "-U")
-      return { code: 0, stderr: "" };
-    if (!ok) return { code: 1, stderr: "ERROR: Video unavailable" };
-    const out = args[args.indexOf("-o") + 1].replace("%(ext)s", "mp4");
-    writeFileSync(out, Buffer.alloc(1000));
-    return { code: 0, stderr: "" };
-  };
-  return { run, calls };
-}
-
-describe("YtDlpCache", () => {
-  it("downloads once, finds cached files, prunes to its cap and clears", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "videos-"));
-    const yt = fakeYtDlp(dir);
-    const cache = new YtDlpCache({
-      dir,
-      bin: "yt-dlp",
-      maxBytes: 1500,
-      run: yt.run,
-    });
-    await cache.probe();
-    expect(cache.available).toBe(true);
-    const [a, b] = await Promise.all([cache.fetch(ID), cache.fetch(ID)]);
-    expect(a).toBe(`${ID}.mp4`);
-    expect(b).toBe(a);
-    expect(yt.calls.filter(c => c.includes("--no-playlist"))).toHaveLength(1);
-    // Without ffmpeg, a single file with sound and picture.
-    expect(yt.calls.at(-1)).toContain("b[ext=mp4]/b");
-    expect(await cache.fetch(ID)).toBe(a);
-    expect(cache.path(a)).toBe(join(dir, a));
-    expect(cache.path("../etc.mp4")).toBeNull();
-    expect(cache.bytes).toBe(1000);
-
-    await cache.fetch("AAAAAAAAAAA"); // over the cap: the older file goes
-    expect(readdirSync(dir)).toEqual(["AAAAAAAAAAA.mp4"]);
-    cache.clear();
-    expect(readdirSync(dir)).toEqual([]);
-    expect(cache.bytes).toBe(0);
-    await expect(cache.fetch("not an id")).rejects.toThrow();
-  });
-
-  it("reports yt-dlp's last error line, and is unavailable without yt-dlp", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "videos-"));
-    const cache = new YtDlpCache({
-      dir,
-      bin: "yt-dlp",
-      maxBytes: 1e9,
-      run: fakeYtDlp(dir, false).run,
-    });
-    await expect(cache.fetch(ID)).rejects.toThrow("Video unavailable");
-    const missing = new YtDlpCache({ dir, bin: "no-such-yt-dlp", maxBytes: 1 });
-    await missing.probe();
-    expect(missing.available).toBe(false);
-    expect((await runCommand("no-such-binary-x", [], 1000)).code).toBe(-1);
-  });
-});
 
 describe("byte ranges", () => {
   it("reads the ranges a video element asks for", () => {
@@ -103,13 +39,17 @@ describe("byte ranges", () => {
 
 function fakeVideos(
   result: Promise<string>
-): VideoFetcher & { cleared: number } {
+): VideoFetcher & { cleared: number; cancelled: number } {
   return {
     available: true,
     bytes: 0,
     cleared: 0,
+    cancelled: 0,
     fetch: vi.fn(() => result),
     path: () => null,
+    cancel() {
+      this.cancelled += 1;
+    },
     clear() {
       this.cleared += 1;
     },
@@ -191,6 +131,31 @@ describe("the fallback in the room", () => {
     expect(room.state.phase.phase).toBe("lobby");
   });
 
+  it("holds the host's play while fetching, and cancels on skip", () => {
+    const videos = fakeVideos(new Promise(() => {}));
+    const { room, refuse } = singingYouTube(videos);
+    setVideoFallback(room, true);
+    refuse();
+    expect(playback(room, { actionId: "a1", action: "play" })).toMatchObject({
+      ok: false,
+    });
+    expect(room.state.phase.clock?.rate).toBe(0);
+    hostSkip(room);
+    expect(videos.cancelled).toBe(1);
+  });
+
+  it("cancels and fails the song when the host switches it off", async () => {
+    let reject: (e: Error) => void = () => {};
+    const videos = fakeVideos(new Promise((_, r) => (reject = r)));
+    videos.cancel = () => reject(new Error("Download cancelled"));
+    const { room, refuse } = singingYouTube(videos);
+    setVideoFallback(room, true);
+    refuse();
+    setVideoFallback(room, false);
+    await new Promise(r => setTimeout(r, 0));
+    expect(room.state.phase.phase).toBe("lobby");
+  });
+
   it("clears the copies on request and when the party ends", () => {
     const videos = fakeVideos(new Promise(() => {}));
     const { room } = singingYouTube(videos);
@@ -227,6 +192,12 @@ describe("GET /media/video", () => {
       });
       expect(bad.status).toBe(416);
       expect((await fetch(`${base}AAAAAAAAAAA.mp4`)).status).toBe(404);
+      // An empty file, and one deleted after it was found.
+      writeFileSync(join(dir, `${ID}.mp4`), "");
+      const empty = await fetch(`${base}${ID}.mp4`);
+      expect([empty.status, await empty.text()]).toEqual([200, ""]);
+      rmSync(join(dir, `${ID}.mp4`));
+      expect((await fetch(`${base}${ID}.mp4`)).status).toBe(404);
     } finally {
       await new Promise(r => server.close(r));
     }

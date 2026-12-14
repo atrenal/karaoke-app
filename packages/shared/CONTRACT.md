@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **9** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -239,12 +239,30 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   the clock at 0 and fetches the video with yt-dlp. When the copy is ready, `download`
   becomes `{ status: "ready", url: "/media/video/<id>.<mp4|webm>" }` and the clock
   plays from 0. The TV plays the URL in its own video element (with byte ranges) and
-  reports progress, `ended` and `error` as usual. A second `error`, or a failed
-  fetch, fails the song.
-- `download` is only ever about the song on stage, and null otherwise.
+  reports progress (with the file's real `durationSec`), `ended` and `error` as
+  usual. A second `error`, or a failed fetch, fails the song.
+- While fetching, the host's `play`, `restart` and `seek` answer `INVALID_PHASE`.
+- One download runs at a time. It is cancelled when its song leaves the stage
+  (skip, stop, end of party), and cancelled with its song failed when the host
+  switches the fallback off or clears the copies. A failed or cancelled download
+  leaves no file behind.
+- `download` is only ever about the song on stage, and null otherwise: `url` is null
+  while `fetching` and set once `ready`.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
-  `end-party` deletes them all. The oldest copies go once they exceed
-  `VIDEO_CACHE_MB`.
+  `end-party` deletes them all. The oldest copies go before a download so the folder
+  stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
+- `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
+  anyone on the network who knows a video id that was fetched can download the copy.
+
+### Re-queueing from history
+
+`requeue-song` (host only, `{ queueItemId, next }`) puts a song from the party's
+history (its `queueItemId` there, from `GET /api/history`) back in the queue for the
+same singer, with the stored track, so a YouTube song works after the search cache
+has forgotten it. It follows `add-song`'s rules (per-singer limit, fair rotation) but
+skips approval; with `next: true` it then moves before the first pending song. The
+reply is an `AddSongResult`. An id not in the history replies `ITEM_NOT_FOUND`, and a
+singer no longer at the party (after `end-party`) replies `NOT_JOINED`.
 
 ### Keyless search
 
@@ -428,6 +446,22 @@ see the empty lobby, with the new code if there is one.
   each tick (`averageMeter`). Paused time doesn't count.
 - **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
   Distinct cheerers are guests with at least one counted tap, so never the singer.
+
+## Soundboard
+
+- Guests play short sounds on the TV: `applause`, `airhorn`, `drumroll` and `rimshot`
+  (`SOUNDS`). The TV makes them itself with the Web Audio API, so there are no sound
+  files.
+- **Off by default.** The host turns it on or off with `set-soundboard`
+  (`{ actionId, enabled }`, host only). The setting is stored in SQLite meta and shows
+  in `rules.soundboard`. Phones show the buttons only while it is on.
+- Phones send `play-sound` (`{ sound }`), unacked. The server drops it silently while
+  the soundboard is off, from a socket with no guest (TV, admin), or over a rate limit:
+  each guest has a bucket of 2 sounds refilled one every 5 s, and no sound starts within
+  1.5 s of the last one in the room (`SOUNDBOARD_RULES`).
+- A sound that gets through goes to every joined socket as `sound` (`{ seq, sound,
+guestId }`, not part of the snapshot). Only the main TV plays it, at the room volume,
+  and not while the room is muted.
 
 ## Scoring
 

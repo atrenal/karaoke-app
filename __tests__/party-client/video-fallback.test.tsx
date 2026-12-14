@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PlaybackReport } from "@karaoke/shared";
 import { VideoFallback, formatBytes } from "@/components/admin/VideoFallback";
-import { LocalVideoLayer } from "@/components/tv/LocalVideoLayer";
+import { LocalVideoLayer, realLength } from "@/components/tv/LocalVideoLayer";
 import { NOW, onStage, snapshot } from "./fixtures";
 import { fakeConnection } from "./mockParty";
 
@@ -42,13 +42,18 @@ describe("VideoFallback", () => {
 });
 
 describe("LocalVideoLayer", () => {
+  it("reports the copy's real length once the video knows it", () => {
+    expect(realLength({ duration: 212.5 })).toEqual({ durationSec: 212.5 });
+    expect(realLength({ duration: NaN })).toEqual({});
+    expect(realLength({ duration: Infinity })).toEqual({});
+  });
+
   const withDownload = (url: string | null) => {
     const snap = onStage(1, { positionSec: 0 });
-    snap.download = {
-      queueItemId: snap.currentItem!.id,
-      status: url ? "ready" : "fetching",
-      url,
-    };
+    const queueItemId = snap.currentItem!.id;
+    snap.download = url
+      ? { queueItemId, status: "ready", url }
+      : { queueItemId, status: "fetching", url: null };
     return snap;
   };
 

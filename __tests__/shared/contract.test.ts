@@ -282,6 +282,7 @@ describe("snapshots", () => {
         videoFallback: "unavailable",
         videoCacheBytes: 0,
         keylessSearch: "unavailable",
+        soundboard: false,
       },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);

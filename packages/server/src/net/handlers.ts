@@ -28,7 +28,9 @@ import {
   setKeylessSearch,
   setVideoFallback,
 } from "../room/fallback.ts";
+import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
+import { setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
 import { voteSkip } from "../room/vote-skip.ts";
@@ -197,6 +199,14 @@ export const HANDLERS: Handlers = {
     if (ctx.guestId) room.cheering.receive(ctx.guestId, p);
     return null;
   },
+  // Unacked and lossy like cheers: dropped while the soundboard is off, from a
+  // screen that isn't a guest, or over a rate limit.
+  [CLIENT_EVENTS.playSound]: (ctx, p, { room }) => {
+    if (ctx.guestId && room.state.soundboard) {
+      room.soundboard.play(ctx.guestId, p.sound);
+    }
+    return null;
+  },
   [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>
     room.tv.main === ctx.clientId
       ? playbackReport(room, p)
@@ -230,8 +240,12 @@ export const HANDLERS: Handlers = {
     clearVideoCache(room),
   [CLIENT_EVENTS.setKeylessSearch]: (_ctx, p, { room }) =>
     setKeylessSearch(room, p.on),
+  [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
+    requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
     approveSong(room, p.queueItemId),
+  [CLIENT_EVENTS.setSoundboard]: (_ctx, p, { room }) =>
+    setSoundboard(room, p.enabled),
   [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {
     const reply = endParty(deps.room, p.newRoomCode);
     if (reply.ok) deps.partyEnded();

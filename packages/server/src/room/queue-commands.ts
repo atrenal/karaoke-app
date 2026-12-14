@@ -10,6 +10,7 @@ import {
   type Ack,
   type AddSongResult,
   type QueueItem,
+  type Track,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
 import { enqueue, queued, removeRequest, saveRequests } from "./approval.ts";
@@ -62,7 +63,8 @@ export function etaAt(room: Room, index: number): number | null {
 }
 
 /** Position and ETA for an item, whether it's pending or already in its bumper. */
-function placement(room: Room, itemId: string) {
+/** Where a pending song stands, and when it should start. */
+export function placement(room: Room, itemId: string) {
   const index = pendingItems(room.state.queue).findIndex(i => i.id === itemId);
   if (index >= 0) return { position: index + 1, etaAt: etaAt(room, index) };
   return { position: 1, etaAt: room.state.phase.endsAt ?? room.now() };
@@ -84,11 +86,23 @@ export function addSong(
   trackId: string,
   asHost = false
 ): Ack<AddSongResult> {
-  const guest = room.state.guests.get(guestId);
-  if (!guest) return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
+  if (!room.state.guests.has(guestId))
+    return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
   const track = room.deps.resolveTrack(trackId);
   if (!track)
     return fail(ERROR_CODES.TRACK_NOT_FOUND, "We couldn't find that song");
+  return addTrack(room, guestId, track, asHost);
+}
+
+/** add-song once the track is known (also requeue-song, from history). */
+export function addTrack(
+  room: Room,
+  guestId: string,
+  track: Track,
+  asHost = false
+): Ack<AddSongResult> {
+  const guest = room.state.guests.get(guestId);
+  if (!guest) return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
   const limit = room.deps.perSingerLimit;
   if (limit > 0 && load(room, guestId) >= limit) {
     return fail(

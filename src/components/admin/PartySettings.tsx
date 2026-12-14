@@ -92,6 +92,45 @@ export function SongGap({ connection, snapshot }: Props) {
   );
 }
 
+/** The host's soundboard switch: off by default, takes effect right away. */
+export function SoundboardSwitch({ connection, snapshot }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const set = async (enabled: boolean) => {
+    const reply = await connection.act(CLIENT_EVENTS.setSoundboard, {
+      enabled,
+    });
+    setError(reply.ok ? null : reply.message);
+  };
+  return (
+    <section
+      data-testid="soundboard-settings"
+      className="space-y-2 rounded-lg bg-white p-4 text-gray-900"
+    >
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block font-semibold">Soundboard</span>
+          <span className="block text-sm text-gray-600">
+            Guests can play applause, an air horn, a drum roll and a ba-dum-tss
+            on the TV
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="soundboard-toggle"
+          checked={snapshot.rules.soundboard}
+          onChange={e => set(e.target.checked)}
+          className="h-5 w-5 shrink-0 accent-purple-600"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** Ends the party after a confirm step; it can't be undone. */
 export function EndParty({ connection }: Pick<Props, "connection">) {
   const [confirming, setConfirming] = useState(false);

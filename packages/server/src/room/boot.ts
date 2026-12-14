@@ -45,6 +45,7 @@ export function bootState(
     videoFallback: meta.videoFallback,
     keylessSearch: meta.keylessSearch,
     download: null,
+    soundboard: meta.soundboard,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

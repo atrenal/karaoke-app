@@ -57,6 +57,7 @@ function base(): RoomSnapshot {
       videoFallback: "unavailable",
       videoCacheBytes: 0,
       keylessSearch: "unavailable",
+      soundboard: false,
     },
   };
 }

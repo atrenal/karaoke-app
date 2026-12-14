@@ -41,6 +41,14 @@ function follow(
   }
 }
 
+/** The copy's real length, for a song that only had an estimate. */
+export function realLength(video: { duration: number }): {
+  durationSec?: number;
+} {
+  const d = video.duration;
+  return Number.isFinite(d) && d > 0 ? { durationSec: d } : {};
+}
+
 /**
  * A YouTube song that YouTube refused to play embedded, played from the copy the
  * server fetched with yt-dlp (opt-in by the host). While it downloads, a waiting
@@ -71,6 +79,7 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
         kind: "progress",
         queueItemId: itemId,
         positionSec: video.currentTime,
+        ...realLength(video),
       });
     }, REPORT_EVERY_MS);
     return () => clearInterval(every);

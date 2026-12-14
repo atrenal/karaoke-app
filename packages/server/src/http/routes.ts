@@ -6,9 +6,12 @@ import {
   CONTRACT_VERSION,
   CatalogSearchQuerySchema,
   ERROR_CODES,
+  PARTY_RULES,
   type CatalogSearchResult,
+  type HistoryPage,
   type Track,
 } from "@karaoke/shared";
+import { z } from "zod";
 import { readBuildInfo } from "../build-info.ts";
 import { VIDEO_PREFIX, serveVideo } from "./media.ts";
 import type { RemoteSearch } from "../catalog/remote-search.ts";
@@ -31,7 +34,37 @@ export type CatalogRoutes = {
   remote?: RemoteSearch;
   /** The path of a video the yt-dlp fallback fetched, or null. */
   videoPath?: (file: string) => string | null;
+  /** GET /api/history pages (store/history.ts). */
+  history?: (limit: number, before: number | null) => HistoryPage;
 };
+
+const HistoryQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PARTY_RULES.historyPageMax)
+    .default(PARTY_RULES.historyPageDefault),
+  before: z.coerce.number().int().optional(),
+});
+
+function history(
+  url: URL,
+  res: ServerResponse,
+  read: NonNullable<CatalogRoutes["history"]>
+) {
+  const parsed = HistoryQuerySchema.safeParse(
+    Object.fromEntries(url.searchParams)
+  );
+  if (!parsed.success) {
+    sendJson(res, 400, {
+      code: ERROR_CODES.INVALID_PAYLOAD,
+      message: `History takes limit (1–${PARTY_RULES.historyPageMax}) and before`,
+    });
+    return;
+  }
+  sendJson(res, 200, read(parsed.data.limit, parsed.data.before ?? null));
+}
 
 function header(req: IncomingMessage, name: string): string | null {
   const value = req.headers[name];
@@ -122,6 +155,12 @@ export function handlePartyRoute(
         typeof search === "function" ? { local: search } : search
       );
       return true;
+    case "/api/history": {
+      const routes = typeof search === "function" ? null : search;
+      if (!routes?.history) return false;
+      history(url, res, routes.history);
+      return true;
+    }
     default:
       return false;
   }

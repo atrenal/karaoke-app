@@ -121,15 +121,22 @@ across fresh databases (handy for a printed sign), set `ROOM_CODE`.
 
 All optional.
 
-| Variable                    | What it does                                         | Default            |
-| --------------------------- | ---------------------------------------------------- | ------------------ |
-| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash | _unset_            |
-| `ROOM_CODE`                 | Fixed room code: 4 letters, no I or O                | random, then kept  |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit      | `0`                |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it      | `10000`            |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it          | `10000`            |
-| `PORT`                      | Port inside the container                            | `3000`             |
-| `KARAOKE_DB`                | SQLite file                                          | `/data/karaoke.db` |
+| Variable                    | What it does                                             | Default            |
+| --------------------------- | -------------------------------------------------------- | ------------------ |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash     | _unset_            |
+| `ROOM_CODE`                 | Fixed room code: 4 letters, no I or O                    | random, then kept  |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit          | `0`                |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it          | `5000`             |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it              | `6000`             |
+| `PORT`                      | Port inside the container                                | `3000`             |
+| `KARAOKE_DB`                | SQLite file                                              | `/data/karaoke.db` |
+| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback; empty turns it off | `/app/bin/yt-dlp`  |
+| `KARAOKE_VIDEO_DIR`         | Where fetched copies go                                  | `/data/videos`     |
+| `VIDEO_CACHE_MB`            | Most space the copies may take, in MB                    | `2048`             |
+
+The video fallback's copies are served at `/media/video/<id>.mp4` without a host
+token, like the rest of the party: anyone on the network who knows the id of a
+fetched video can download it. They are deleted when the party ends.
 
 Make the PIN hash with the image itself. It asks for the PIN, so it never lands in
 your shell history:

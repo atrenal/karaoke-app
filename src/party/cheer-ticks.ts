@@ -1,24 +1,51 @@
-// The cheer-tick stream: parsed, in order (older ticks are dropped), and handed to
-// whoever listens (the TV's crowd layer).
-import { CheerTickSchema, type CheerTick } from "@karaoke/shared";
+// Streams outside the snapshot (cheer ticks, soundboard sounds): parsed, in order
+// (older events are dropped), and handed to whoever listens on the TV.
+import {
+  CheerTickSchema,
+  SoundEventSchema,
+  type CheerTick,
+  type SoundEvent,
+} from "@karaoke/shared";
 
-export class CheerTicks {
+type Parser<T> = {
+  safeParse(raw: unknown): { success: true; data: T } | { success: false };
+};
+
+export class SeqStream<T extends { seq: number }> {
   private lastSeq = 0;
-  private readonly listeners = new Set<(tick: CheerTick) => void>();
+  private readonly listeners = new Set<(event: T) => void>();
+  private readonly schema: Parser<T>;
+
+  constructor(schema: Parser<T>) {
+    this.schema = schema;
+  }
 
   receive(raw: unknown): void {
-    const parsed = CheerTickSchema.safeParse(raw);
+    const parsed = this.schema.safeParse(raw);
     if (!parsed.success || parsed.data.seq <= this.lastSeq) return;
     this.lastSeq = parsed.data.seq;
     for (const listener of this.listeners) listener(parsed.data);
   }
 
+  /** A restarted server counts from 1 again. */
   reset(): void {
     this.lastSeq = 0;
   }
 
-  subscribe = (listener: (tick: CheerTick) => void): (() => void) => {
+  subscribe = (listener: (event: T) => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+}
+
+export class CheerTicks extends SeqStream<CheerTick> {
+  constructor() {
+    super(CheerTickSchema);
+  }
+}
+
+export class SoundEvents extends SeqStream<SoundEvent> {
+  constructor() {
+    super(SoundEventSchema);
+  }
 }
