@@ -28,3 +28,10 @@ Feature: Joining the party
     When I reload the page
     Then I am still in the party
     And I am connected as "ReturningUser"
+
+  Scenario: I can change my name and icon
+    Given I have joined the party as "Shy"
+    When I change my profile to "Bold" with the icon "🦊"
+    Then I am connected as "Bold" with the icon "🦊"
+    When I reload the page
+    Then I am connected as "Bold" with the icon "🦊"

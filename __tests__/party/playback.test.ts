@@ -223,6 +223,37 @@ describe("main TV playback reports", () => {
     clock.advance(5_000);
     expect(room.state.phase.phase).toBe("score");
   });
+
+  it("takes a YouTube video's real length from the TV", () => {
+    const { room, clock } = singing(VIDEO_YT.id);
+    clock.advance(10_000);
+    report(room, { kind: "progress", positionSec: 9.5, durationSec: 250 });
+    expect(room.current()?.track.durationSec).toBe(250);
+    expect(room.state.phase.endsAt).toBe(clock.t + 240.5 * 1000);
+    // Saved, so a restart keeps it; a near-identical length changes nothing.
+    const before = room.state.phase.clock;
+    report(room, { kind: "progress", positionSec: 9.5, durationSec: 250.4 });
+    expect(room.state.phase.clock).toBe(before);
+  });
+
+  it("ends a video that outlasts its estimate, whatever the TV reports", () => {
+    const { room, clock } = singing(VIDEO_YT.id);
+    clock.advance(VIDEO_YT.durationSec * 1000);
+    for (const at of [101, 103]) {
+      report(room, { kind: "progress", positionSec: at });
+      clock.advance(2_000);
+    }
+    report(room, { kind: "progress", positionSec: 105 });
+    expect(room.state.phase.phase).toBe("song");
+    clock.advance(1_000);
+    expect(room.state.phase.phase).toBe("score");
+  });
+
+  it("ignores a reported length for local songs", () => {
+    const { room } = singing();
+    report(room, { kind: "progress", positionSec: 0, durationSec: 999 });
+    expect(room.current()?.track.durationSec).toBe(LONG.durationSec);
+  });
 });
 
 describe("TV roles", () => {

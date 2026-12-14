@@ -64,6 +64,17 @@ export const MIGRATIONS: readonly string[] = [
    );`,
   // v4: guests of an ended party are kept for history but no longer load.
   `ALTER TABLE guests ADD COLUMN left_at INTEGER;`,
+  // v5: YouTube search cache, so repeated searches don't spend quota.
+  `CREATE TABLE youtube_tracks (
+     id TEXT PRIMARY KEY,
+     track TEXT NOT NULL,
+     fetched_at INTEGER NOT NULL
+   );
+   CREATE TABLE youtube_searches (
+     query TEXT PRIMARY KEY,
+     video_ids TEXT NOT NULL,
+     fetched_at INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;

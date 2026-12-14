@@ -7,7 +7,11 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { Duplex } from "node:stream";
-import { handlePartyRoute, type CatalogSearch } from "./routes.ts";
+import {
+  handlePartyRoute,
+  type CatalogRoutes,
+  type CatalogSearch,
+} from "./routes.ts";
 
 export type WebApp = {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>;
@@ -24,7 +28,7 @@ const NO_WEB_APP: WebApp = {
 export const SOCKET_PATH = "/socket.io/";
 
 export function createHttpServer(
-  search: CatalogSearch,
+  search: CatalogSearch | CatalogRoutes,
   web: WebApp = NO_WEB_APP,
   healthy?: () => boolean
 ): Server {

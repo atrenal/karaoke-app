@@ -89,10 +89,13 @@ export function SongScreen({
   const { volume, muted } = snapshot.phase;
   const playsAudio = isDemoTrack(track) && snapshot.you.tvRole === "main";
   const showLyrics = track.kind === "audio" && track.hasLyrics;
+  // A YouTube video plays behind this screen (YouTubeLayer); keep text legible on it.
+  const onVideo = track.source === "youtube";
+  const veil = onVideo ? "rounded-xl bg-black/60 px-6 py-3" : "";
 
   return (
     <section className="flex min-h-screen flex-col items-center justify-between p-12">
-      <header data-testid="current-song-info" className="text-center">
+      <header data-testid="current-song-info" className={`text-center ${veil}`}>
         <h1 data-testid="current-song-title" className="text-4xl font-bold">
           {track.title}
         </h1>
@@ -105,6 +108,8 @@ export function SongScreen({
       </header>
       {showLyrics ? (
         <Lyrics lines={lyrics.lines} index={lyrics.index} />
+      ) : onVideo ? (
+        <div className="flex-1" />
       ) : (
         <div data-testid="video-placeholder" className="text-2xl text-gray-500">
           {track.kind === "video"
@@ -129,7 +134,9 @@ export function SongScreen({
           Paused
         </p>
       )}
-      <Progress position={position} duration={track.durationSec} />
+      <div className={`w-full max-w-4xl ${veil}`}>
+        <Progress position={position} duration={track.durationSec} />
+      </div>
     </section>
   );
 }
