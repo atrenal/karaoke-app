@@ -91,6 +91,10 @@ export function buildSnapshot(
     skipVote: skipVoteView(room, viewer.guestId),
     lastScore: state.lastScore,
     scoresVersion: state.scoresVersion,
+    download:
+      state.download?.queueItemId === state.phase.currentItemId
+        ? state.download
+        : null,
     you: {
       guestId: viewer.guestId,
       screen: viewer.screen,
@@ -103,6 +107,12 @@ export function buildSnapshot(
       comingSoonCount: PARTY_RULES.comingSoonCount,
       pinSet,
       approvalRequired: state.approvalRequired,
+      videoFallback: !deps.videos?.available
+        ? "unavailable"
+        : state.videoFallback
+          ? "on"
+          : "off",
+      videoCacheBytes: deps.videos?.bytes ?? 0,
     },
   };
 }

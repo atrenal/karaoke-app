@@ -34,6 +34,24 @@ export type LastScore = z.infer<typeof LastScoreSchema>;
  * greater than the last applied one. History and leaderboard are REST (scoresVersion
  * tells clients when to refetch).
  */
+/** What the yt-dlp fallback's host setting can be (see CONTRACT.md, Video fallback). */
+export const VIDEO_FALLBACK = ["unavailable", "off", "on"] as const;
+
+/**
+ * The song on stage is played from a file the server fetched, because YouTube
+ * refused to play it embedded: "fetching" while yt-dlp works (the clock is paused),
+ * then "ready" with the file's same-origin URL.
+ */
+export const DownloadSchema = z.object({
+  queueItemId: QueueItemIdSchema,
+  status: z.enum(["fetching", "ready"]),
+  url: z
+    .string()
+    .regex(/^\/media\/video\/[A-Za-z0-9_-]{11}\.(mp4|webm)$/)
+    .nullable(),
+});
+export type Download = z.infer<typeof DownloadSchema>;
+
 export const RoomSnapshotSchema = z.object({
   /** Monotonic per server process + boot; never reused after a restart. */
   version: z.number().int().nonnegative(),
@@ -54,6 +72,8 @@ export const RoomSnapshotSchema = z.object({
   skipVote: SkipVoteSchema.nullable(),
   lastScore: LastScoreSchema.nullable(),
   scoresVersion: z.number().int().nonnegative(),
+  /** Only for the song on stage, and only while the fallback handles it. */
+  download: DownloadSchema.nullable(),
   you: z.object({
     guestId: GuestIdSchema.nullable(),
     screen: z.enum(SCREENS),
@@ -71,6 +91,10 @@ export const RoomSnapshotSchema = z.object({
     pinSet: z.boolean(),
     /** Guests' songs wait for the host to approve them before they join the queue. */
     approvalRequired: z.boolean(),
+    /** "unavailable" when the server has no yt-dlp. */
+    videoFallback: z.enum(VIDEO_FALLBACK),
+    /** Space the fetched videos take on the server. */
+    videoCacheBytes: z.number().int().nonnegative(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

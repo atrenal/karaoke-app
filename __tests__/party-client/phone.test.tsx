@@ -286,6 +286,8 @@ describe("PhoneApp", () => {
         comingSoonCount: 3,
         pinSet: true,
         approvalRequired: true,
+        videoFallback: "unavailable",
+        videoCacheBytes: 0,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);

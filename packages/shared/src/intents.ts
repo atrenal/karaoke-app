@@ -96,6 +96,18 @@ export const SetApprovalSchema = z.object({
   required: z.boolean(),
 });
 
+/**
+ * Host only. On: a YouTube video that refuses to play embedded is fetched with
+ * yt-dlp and played from the server instead of failing. Off by default.
+ */
+export const SetVideoFallbackSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
+/** Host only. Deletes every video the fallback fetched. */
+export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
+
 /** Host only. Queues a waiting request. Rejecting one is remove-song. */
 export const ApproveSongSchema = z.object({
   actionId: ActionIdSchema,
@@ -211,6 +223,7 @@ export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
+export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;
 export type VoteSkip = z.infer<typeof VoteSkipSchema>;

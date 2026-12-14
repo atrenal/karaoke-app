@@ -1,5 +1,6 @@
 import type {
   Avatar,
+  Download,
   HistoryEntry,
   LastScore,
   PhaseState,
@@ -27,6 +28,10 @@ export type RoomState = {
   /** Guests' songs waiting for the host's approval, oldest first. */
   requests: QueueItem[];
   approvalRequired: boolean;
+  /** The host switched the yt-dlp fallback on (fallback.ts). */
+  videoFallback: boolean;
+  /** The fallback's work on the song on stage. Memory only. */
+  download: Download | null;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -73,5 +78,6 @@ export const META_KEYS = {
   scoreMs: "score_ms",
   approvalRequired: "approval_required",
   requests: "song_requests",
+  videoFallback: "video_fallback",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

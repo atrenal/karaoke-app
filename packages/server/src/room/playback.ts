@@ -13,6 +13,7 @@ import {
   type QueueItem,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import { tryFallback } from "./fallback.ts";
 import { pendingItems } from "./queue-ops.ts";
 import { META_KEYS } from "./types.ts";
 
@@ -148,7 +149,7 @@ export function playbackReport(room: Room, report: PlaybackReport): Ack<null> {
   if (report.kind === "ended") {
     room.finishCurrent("completed");
   } else if (report.kind === "error") {
-    room.finishCurrent("failed");
+    if (!tryFallback(room, current)) room.finishCurrent("failed");
   } else {
     progress(room, clock, current, report);
   }

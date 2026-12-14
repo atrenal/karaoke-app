@@ -46,6 +46,7 @@ function base(): RoomSnapshot {
     skipVote: null,
     lastScore: null,
     scoresVersion: 0,
+    download: null,
     you: { guestId: null, screen: "tv", isHost: false, tvRole: "main" },
     durations: { bumperMs: 15_000, scoreMs: 15_000 },
     rules: {
@@ -53,6 +54,8 @@ function base(): RoomSnapshot {
       comingSoonCount: 5,
       pinSet: false,
       approvalRequired: false,
+      videoFallback: "unavailable",
+      videoCacheBytes: 0,
     },
   };
 }

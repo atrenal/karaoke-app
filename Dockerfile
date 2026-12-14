@@ -61,6 +61,22 @@ RUN mkdir /data && chown nextjs:nodejs /data && chmod 700 /data
 ENV KARAOKE_DB=/data/karaoke.db
 VOLUME ["/data"]
 
+# yt-dlp for the opt-in video fallback: off until a host switches it on, and only
+# used for videos whose owners block embedding. The standalone binary needs no
+# Python, and it updates itself at startup (yt-dlp -U), since YouTube changes often
+# and old versions stop working. No ffmpeg: copies are single files (often 360p).
+ARG TARGETARCH
+RUN set -eux; \
+  case "${TARGETARCH:-amd64}" in \
+    arm64) file=yt-dlp_musllinux_aarch64 ;; \
+    *) file=yt-dlp_musllinux ;; \
+  esac; \
+  mkdir -p /app/bin; \
+  wget -q -O /app/bin/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$file"; \
+  chmod 755 /app/bin/yt-dlp; \
+  chown -R nextjs:nodejs /app/bin
+ENV YTDLP_PATH=/app/bin/yt-dlp
+
 # The commit this image was built from, shown by /healthz and the host screen.
 # Pass --build-arg GIT_COMMIT=$(git rev-parse HEAD); without it, "unknown".
 ARG GIT_COMMIT=unknown

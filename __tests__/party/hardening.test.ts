@@ -272,7 +272,7 @@ describe("same-origin sockets", () => {
   it("refuses a cross-site socket at the handshake", async () => {
     const http = createServer();
     const party = createParty({
-      config: readConfig({ KARAOKE_DB: ":memory:" }),
+      config: readConfig({ KARAOKE_DB: ":memory:", YTDLP_PATH: "" }),
       httpServer: http,
     });
     await new Promise<void>(resolve => http.listen(0, resolve));

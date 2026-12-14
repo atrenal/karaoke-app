@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **5** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **6** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -226,6 +226,25 @@ There is no limit by default (`perSingerLimit` 0). `PER_SINGER_LIMIT` in env set
 a guest may then hold at most that many songs. A song counts while it is `pending` or
 `on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`. Fair
 rotation applies either way, so one guest queueing many songs can't push others back.
+
+### Video fallback
+
+Opt-in, off by default, because downloading goes against YouTube's terms.
+
+- `rules.videoFallback` is `"unavailable"` when the server has no yt-dlp, else `"off"`
+  or `"on"`; `set-video-fallback` (host only, `{ on }`, stored in SQLite) switches it.
+  `rules.videoCacheBytes` is the space fetched copies take.
+- While it is on, a main-TV `error` report for a YouTube song doesn't fail it. The
+  server sets `download` to `{ queueItemId, status: "fetching", url: null }`, pauses
+  the clock at 0 and fetches the video with yt-dlp. When the copy is ready, `download`
+  becomes `{ status: "ready", url: "/media/video/<id>.<mp4|webm>" }` and the clock
+  plays from 0. The TV plays the URL in its own video element (with byte ranges) and
+  reports progress, `ended` and `error` as usual. A second `error`, or a failed
+  fetch, fails the song.
+- `download` is only ever about the song on stage, and null otherwise.
+- `clear-video-cache` (host only) deletes every copy except the one playing.
+  `end-party` deletes them all. The oldest copies go once they exceed
+  `VIDEO_CACHE_MB`.
 
 ### Song approval
 

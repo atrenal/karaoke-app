@@ -10,6 +10,7 @@ import {
   type PhaseState,
   type QueueItem,
 } from "@karaoke/shared";
+import type { VideoFetcher } from "../media/video-cache.ts";
 import type { LoadedRoom } from "../store/load.ts";
 import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
@@ -33,6 +34,9 @@ export type RoomDeps = {
   clock: Clock;
   store: RoomStore;
   resolveTrack: TrackResolver;
+  /** yt-dlp, for videos YouTube won't play embedded (fallback.ts). */
+  videos?: VideoFetcher;
+  log?: (message: string) => void;
   /** 0 means no limit. */
   perSingerLimit: number;
   /** Server defaults; the host's setting (state.durations) wins. */
@@ -137,6 +141,7 @@ export class Room {
   /** Next pending song gets its bumper, or the room goes back to the lobby. */
   startNext(): void {
     this.scoredItem = null;
+    this.state.download = null;
     const next = pendingItems(this.state.queue)[0];
     if (!next) {
       this.setPhase({ phase: "lobby" });
