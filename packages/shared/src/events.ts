@@ -10,6 +10,7 @@ import {
   RemoveSongSchema,
   ResyncSchema,
   SetApprovalSchema,
+  RequeueSongSchema,
   SetDurationsSchema,
   SetPinSchema,
   SkipSchema,
@@ -42,6 +43,7 @@ export const CLIENT_EVENTS = {
   endParty: "end-party",
   setApproval: "set-approval",
   approveSong: "approve-song",
+  requeueSong: "requeue-song",
   playSound: "play-sound",
   setSoundboard: "set-soundboard",
 } as const;
@@ -81,6 +83,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.endParty]: EndPartySchema,
   [CLIENT_EVENTS.setApproval]: SetApprovalSchema,
   [CLIENT_EVENTS.approveSong]: ApproveSongSchema,
+  [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
   [CLIENT_EVENTS.playSound]: PlaySoundSchema,
   [CLIENT_EVENTS.setSoundboard]: SetSoundboardSchema,
 } as const;
@@ -95,6 +98,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.endParty,
   CLIENT_EVENTS.setApproval,
   CLIENT_EVENTS.approveSong,
+  CLIENT_EVENTS.requeueSong,
   CLIENT_EVENTS.setSoundboard,
 ];
 

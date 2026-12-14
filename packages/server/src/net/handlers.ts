@@ -23,6 +23,7 @@ import {
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
+import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
@@ -228,6 +229,8 @@ export const HANDLERS: Handlers = {
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
+  [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
+    requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.setSoundboard]: (_ctx, p, { room }) =>

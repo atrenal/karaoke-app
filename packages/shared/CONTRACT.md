@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **6** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -227,6 +227,16 @@ a guest may then hold at most that many songs. A song counts while it is `pendin
 `on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`. Fair
 rotation applies either way, so one guest queueing many songs can't push others back.
 
+### Re-queueing from history
+
+`requeue-song` (host only, `{ queueItemId, next }`) puts a song from the party's
+history (its `queueItemId` there, from `GET /api/history`) back in the queue for the
+same singer, with the stored track, so a YouTube song works after the search cache
+has forgotten it. It follows `add-song`'s rules (per-singer limit, fair rotation) but
+skips approval; with `next: true` it then moves before the first pending song. The
+reply is an `AddSongResult`. An id not in the history replies `ITEM_NOT_FOUND`, and a
+singer no longer at the party (after `end-party`) replies `NOT_JOINED`.
+
 ### Song approval
 
 The host can require approval (`set-approval`, host only, `{ required }`, stored in
@@ -278,8 +288,8 @@ any phase → stopped (host stop) → bumper (host play)
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
-  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 10 s
-  each). They apply from the next phase on; the one running keeps its `endsAt`. They
+  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 5 s for
+  the bumper and 6 s for the score). They apply from the next phase on; the one running keeps its `endsAt`. They
   are stored in SQLite, so they outlast a restart and win over env. Unlike the env
   defaults, host-set lengths are not multiplied by `KARAOKE_TIME_SCALE`.
 - **song** has a `clock`. Position at server time `t` is
@@ -447,7 +457,12 @@ have no rating.
   chosen `trackId` to `add-song`. The server looks it up again and refuses unknown ids
   with `TRACK_NOT_FOUND`. Clients never send track metadata.
 - **Local search is open and unmetered:** a search of the local sources (mock, later
-  local files) costs only CPU. That is the default, `source=local`.
+  local files) costs only CPU. That is the default, `source=local`. It also covers
+  the **songbook**: every YouTube video that has joined the queue on this server
+  (usually from a pasted link) is kept in SQLite with no expiry, matched by every
+  word of the query against its title and artist, most queued first, and listed
+  ahead of the mock songs. Its ids resolve for `add-song` after the YouTube cache
+  has forgotten them.
 - **YouTube** (`source=youtube`) spends quota, so it is guarded:
   - It needs a joined guest's or an unlocked host's token in the `x-party-token`
     header (`CATALOG_SEARCH.tokenHeader`); otherwise 401 `NOT_JOINED`.

@@ -9,6 +9,7 @@ import {
   type HistoryStatus,
   type PhaseState,
   type QueueItem,
+  type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
 import { bootState } from "./boot.ts";
@@ -34,6 +35,8 @@ export type RoomDeps = {
   clock: Clock;
   store: RoomStore;
   resolveTrack: TrackResolver;
+  /** A song joined the queue (the songbook keeps YouTube ones). */
+  onQueued?: (track: Track) => void;
   /** 0 means no limit. */
   perSingerLimit: number;
   /** Server defaults; the host's setting (state.durations) wins. */
@@ -59,6 +62,13 @@ export class Room {
   readonly soundboard: Soundboard;
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
+  /**
+   * Until then the main TV says its video is still inside its length (an ad may
+   * have played first), so a YouTube song isn't ended under it. Memory only.
+   */
+  tvPlayingUntil = 0;
+  /** When the host last moved the clock (seek, restart, play). Memory only. */
+  hostClockAt = -Infinity;
   private phaseTimer: unknown = null;
   private voteTimer: unknown = null;
   private votesNeededSeen: number | null = null;
@@ -165,6 +175,7 @@ export class Room {
     this.votes.voters.clear();
     this.votesNeededSeen = null;
     this.cheering.startSong(item.id);
+    this.tvPlayingUntil = 0;
     this.setPhase({ phase: "song", currentItemId: item.id });
     this.scheduleVoteCheck();
     this.setClock({
@@ -230,10 +241,15 @@ export class Room {
     const { phase, endsAt } = this.state.phase;
     if (phase !== "song" || endsAt === null) return endsAt;
     const mock = this.current()?.track.source === "mock";
-    return mock ? endsAt : endsAt + PARTY_RULES.endFallbackSec * 1000;
+    if (mock) return endsAt;
+    return Math.max(
+      endsAt + PARTY_RULES.endFallbackSec * 1000,
+      this.tvPlayingUntil
+    );
   }
 
-  private schedule(): void {
+  /** Re-arms the phase timer from the current deadline. */
+  schedule(): void {
     if (this.phaseTimer !== null) this.deps.clock.clearTimeout(this.phaseTimer);
     this.phaseTimer = null;
     const at = this.deadline();

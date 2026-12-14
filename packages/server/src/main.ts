@@ -5,6 +5,7 @@ import nextModule from "next";
 import { createParty } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
+import { readHistory } from "./store/history.ts";
 
 // Node's ESM loader hands us next's CommonJS export, which is the factory itself;
 // TypeScript under nodenext types the import as the module namespace instead.
@@ -45,6 +46,7 @@ const httpServer = createHttpServer(
   {
     local: (query, limit) => party.catalog.search(query, limit),
     remote: request => party.catalog.remote!(request),
+    history: (limit, before) => readHistory(party.db, limit, before),
   },
   await webApp(),
   dbAnswers

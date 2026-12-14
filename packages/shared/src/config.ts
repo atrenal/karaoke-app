@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 6;
+export const CONTRACT_VERSION = 7;
 
 export const AVATARS = [
   "🎤",
@@ -92,8 +92,9 @@ export const PARTY_RULES = {
  * and the host's set-durations overrides both. 0 skips the phase.
  */
 export const PHASE_DURATIONS_MS = {
-  bumper: 10_000,
-  score: 10_000,
+  /** Long enough to read who's up and load their video, short enough not to drag. */
+  bumper: 5_000,
+  score: 6_000,
   /** The most the host may set either one to. */
   max: 30_000,
 } as const;

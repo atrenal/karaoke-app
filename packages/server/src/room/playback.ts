@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   clampSeek,
   fail,
+  hasEstimatedLength,
   needsReanchor,
   ok,
   positionAt,
@@ -18,11 +19,27 @@ import { META_KEYS } from "./types.ts";
 
 const NOT_PLAYING = "Nothing is playing";
 
+/**
+ * A YouTube song isn't ended on its deadline while the main TV reported, this
+ * recently, that its video is still inside its length (it reports every 2 s).
+ */
+export const TV_PLAYING_GRACE_MS = 10_000;
+/**
+ * After the host moves the clock, the TV's reports are ignored this long for
+ * drift: one sent before it heard about the seek would undo it.
+ */
+export const HOST_SEEK_SETTLE_MS = 3_000;
+
+function hostMoved(room: Room, clock: PlaybackClock) {
+  room.hostClockAt = room.now();
+  room.setClock(clock);
+}
+
 function play(room: Room): Ack<null> {
   const { phase, clock } = room.state.phase;
   if (phase === "bumper") room.startSong();
   else if (phase === "song" && clock?.rate === 0) {
-    room.setClock({ ...clock, anchorServerMs: room.now(), rate: 1 });
+    hostMoved(room, { ...clock, anchorServerMs: room.now(), rate: 1 });
   } else if (phase === "lobby" || phase === "stopped") {
     if (pendingItems(room.state.queue).length === 0) {
       return fail(ERROR_CODES.INVALID_PHASE, "The queue is empty");
@@ -44,7 +61,7 @@ function restart(room: Room): Ack<null> {
   const { phase } = room.state.phase;
   if (phase === "bumper") room.startSong();
   else if (phase === "song") {
-    room.setClock({
+    hostMoved(room, {
       anchorServerMs: room.now(),
       anchorPositionSec: 0,
       rate: 1,
@@ -59,7 +76,7 @@ function seek(room: Room, positionSec: number): Ack<null> {
   if (phase !== "song" || !clock || !item) {
     return fail(ERROR_CODES.INVALID_PHASE, NOT_PLAYING);
   }
-  room.setClock({
+  hostMoved(room, {
     anchorServerMs: room.now(),
     anchorPositionSec: clampSeek(positionSec, item.track.durationSec),
     rate: clock.rate,
@@ -122,12 +139,14 @@ export function hostSkip(room: Room): Ack<null> {
 
 /**
  * A YouTube video found by link has only an estimated length until the TV's player
- * knows it. Returns the item with the corrected length.
+ * knows it. Returns the item with the corrected length. A real length only grows:
+ * while an ad plays before the video, the player reports the ad's shorter length.
  */
 function correctDuration(room: Room, item: QueueItem, durationSec?: number) {
   const known = item.track.durationSec;
   if (item.track.source !== "youtube" || durationSec === undefined) return item;
   if (Math.abs(durationSec - known) <= 1) return item;
+  if (durationSec < known && !hasEstimatedLength(item.track)) return item;
   const fixed = { ...item, track: { ...item.track, durationSec } };
   room.saveQueue(room.state.queue.map(i => (i.id === item.id ? fixed : i)));
   return fixed;
@@ -167,8 +186,14 @@ function progress(
   // Past the known end (a live or over-long video on its estimate), a report must
   // not re-anchor, or it would push the end fallback out forever.
   const position = Math.min(report.positionSec, duration);
+  if (report.positionSec < duration) {
+    room.tvPlayingUntil = room.now() + TV_PLAYING_GRACE_MS;
+    room.schedule();
+  }
   const expected = positionAt(clock, room.now(), duration);
-  const drifted = clock.rate === 1 && needsReanchor(expected, position);
+  const settling = room.now() - room.hostClockAt < HOST_SEEK_SETTLE_MS;
+  const drifted =
+    clock.rate === 1 && !settling && needsReanchor(expected, position);
   if (item === current && !drifted) return;
   room.setClock({
     anchorServerMs: room.now(),

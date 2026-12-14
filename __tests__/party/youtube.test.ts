@@ -95,6 +95,9 @@ describe("YouTube helpers", () => {
       `https://m.youtube.com/shorts/${ID}`,
       `https://music.youtube.com/watch?v=${ID}`,
       `https://www.youtube-nocookie.com/embed/${ID}`,
+      // Shared from the YouTube app, with its text around the link.
+      `Check out this video! https://youtu.be/${ID}?si=AbC123 via YouTube`,
+      `Song title\nhttps://www.youtube.com/watch?v=${ID}&feature=shared`,
     ]) {
       expect(videoIdFromLink(link)).toBe(ID);
     }
