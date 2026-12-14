@@ -45,6 +45,11 @@ export const JoinResultSchema = z.object({
   /** Returned only when a new guest is registered. */
   guestToken: GuestTokenSchema.nullable(),
   isHost: z.boolean(),
+  /**
+   * Returned only when this join made a new phone guest the party's host: the
+   * first guest to join while no PIN is set and nobody holds host rights.
+   */
+  hostToken: HostTokenSchema.nullable(),
 });
 
 export const UpdateProfileSchema = z.object({
