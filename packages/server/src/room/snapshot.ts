@@ -113,6 +113,11 @@ export function buildSnapshot(
           ? "on"
           : "off",
       videoCacheBytes: deps.videos?.bytes ?? 0,
+      keylessSearch: !deps.videos?.available
+        ? "unavailable"
+        : state.keylessSearch
+          ? "on"
+          : "off",
     },
   };
 }

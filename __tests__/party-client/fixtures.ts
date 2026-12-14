@@ -101,6 +101,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       approvalRequired: false,
       videoFallback: "unavailable",
       videoCacheBytes: 0,
+      keylessSearch: "unavailable",
       ...rules,
     },
     ...rest,

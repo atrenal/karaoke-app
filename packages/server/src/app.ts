@@ -11,6 +11,7 @@ import {
 } from "./catalog/remote-search.ts";
 import { Songbook } from "./catalog/songbook.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
+import { createYtDlpSearch } from "./catalog/ytdlp-search.ts";
 import { YtDlpCache, type VideoFetcher } from "./media/video-cache.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import type { CatalogSearch } from "./http/routes.ts";
@@ -111,6 +112,13 @@ export function createParty(options: PartyOptions): Party {
     now: () => clock.now(),
     fetch: options.fetch,
     log: message => console.warn(message),
+    // Built now, asked later: the room below holds the host's switch.
+    keyless: config.ytdlpPath
+      ? createYtDlpSearch({
+          bin: config.ytdlpPath,
+          enabled: () => room.state.keylessSearch && Boolean(videos?.available),
+        })
+      : undefined,
   });
   const songbook = new Songbook(db, () => clock.now());
   const catalog =

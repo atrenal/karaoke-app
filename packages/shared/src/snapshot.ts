@@ -95,6 +95,8 @@ export const RoomSnapshotSchema = z.object({
     videoFallback: z.enum(VIDEO_FALLBACK),
     /** Space the fetched videos take on the server. */
     videoCacheBytes: z.number().int().nonnegative(),
+    /** YouTube search by name with yt-dlp when there's no API key; "unavailable" without yt-dlp. */
+    keylessSearch: z.enum(VIDEO_FALLBACK),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

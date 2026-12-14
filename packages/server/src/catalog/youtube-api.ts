@@ -20,7 +20,13 @@ export const UNKNOWN_DURATION_SEC = YOUTUBE_ESTIMATED_SEC;
 export const SEARCH_MIN_SEC = 60;
 
 /** Why a call failed, which decides what the source does next. */
-export type YouTubeErrorKind = "quota" | "key" | "unplayable" | "unavailable";
+export type YouTubeErrorKind =
+  | "quota"
+  | "key"
+  | "unplayable"
+  | "unavailable"
+  /** Keyless search (yt-dlp) failed. */
+  | "search";
 
 export class YouTubeError extends Error {
   readonly kind: YouTubeErrorKind;

@@ -17,6 +17,7 @@ import {
   videoIdFromLink,
   type Fetch,
 } from "./youtube-api.ts";
+import type { KeylessSearch } from "./ytdlp-search.ts";
 
 export const YOUTUBE_CACHE = {
   searchTtlMs: 24 * 60 * 60_000,
@@ -31,6 +32,7 @@ export const NOTICES = {
     "YouTube search is resting until the quota resets. Paste a YouTube link, or pick from these.",
   key: "YouTube search isn't working (the host should check the API key). Paste a YouTube link instead.",
   unavailable: "YouTube didn't answer. Try again in a moment.",
+  search: "YouTube search isn't working right now. Paste a link instead.",
 } as const;
 
 export type SourceAnswer = { tracks: Track[]; notice?: string };
@@ -41,6 +43,8 @@ export type YouTubeSourceOptions = {
   now: () => number;
   fetch?: Fetch;
   log?: (message: string) => void;
+  /** Search without a key (yt-dlp), when the host switched it on. */
+  keyless?: KeylessSearch;
 };
 
 function normalize(query: string): string {
@@ -53,6 +57,7 @@ export class YouTubeSource {
   private readonly inFlight = new Map<string, Promise<SourceAnswer>>();
   private pausedUntil = 0;
   private keyWarned = false;
+  private searchWarned = false;
 
   constructor(options: YouTubeSourceOptions) {
     this.options = options;
@@ -101,7 +106,7 @@ export class YouTubeSource {
   private async searchApi(query: string): Promise<SourceAnswer> {
     const cached = this.cachedSearch(query);
     if (cached) return { tracks: cached };
-    if (!this.hasKey) return { tracks: [], notice: NOTICES.noKey };
+    if (!this.hasKey) return this.searchKeyless(query);
     if (!this.canCallApi()) return { tracks: [], notice: NOTICES.quota };
     const { apiKey } = this.options as { apiKey: string };
     const q = /karaoke/i.test(query) ? query : `${query} karaoke`;
@@ -112,6 +117,16 @@ export class YouTubeSource {
       CATALOG_SEARCH.youtubeMax
     );
     const tracks = await fetchVideos(this.fetch, apiKey, ids, SEARCH_MIN_SEC);
+    this.save(tracks, query);
+    return { tracks };
+  }
+
+  /** The API's fallback when there's no key: yt-dlp, if the host allows it. */
+  private async searchKeyless(query: string): Promise<SourceAnswer> {
+    const keyless = this.options.keyless;
+    if (!keyless?.enabled()) return { tracks: [], notice: NOTICES.noKey };
+    const tracks = await keyless.search(query);
+    this.searchWarned = false;
     this.save(tracks, query);
     return { tracks };
   }
@@ -160,6 +175,10 @@ export class YouTubeSource {
     } else if (error.kind === "key" && !this.keyWarned) {
       this.keyWarned = true;
       this.options.log?.(`[youtube] ${error.message}; check YOUTUBE_API_KEY`);
+    } else if (error.kind === "search" && !this.searchWarned) {
+      // Once until a search works again, not on every guest's tap.
+      this.searchWarned = true;
+      this.options.log?.(`[youtube] ${error.message}`);
     }
   }
 

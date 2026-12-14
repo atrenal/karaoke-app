@@ -43,6 +43,7 @@ export function bootState(
     requests: loaded.requests,
     approvalRequired: meta.approvalRequired,
     videoFallback: meta.videoFallback,
+    keylessSearch: meta.keylessSearch,
     download: null,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,

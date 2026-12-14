@@ -30,6 +30,8 @@ export type RoomState = {
   approvalRequired: boolean;
   /** The host switched the yt-dlp fallback on (fallback.ts). */
   videoFallback: boolean;
+  /** The host switched keyless YouTube search (yt-dlp) on. */
+  keylessSearch: boolean;
   /** The fallback's work on the song on stage. Memory only. */
   download: Download | null;
   lastScore: LastScore | null;
@@ -79,5 +81,6 @@ export const META_KEYS = {
   approvalRequired: "approval_required",
   requests: "song_requests",
   videoFallback: "video_fallback",
+  keylessSearch: "keyless_search",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

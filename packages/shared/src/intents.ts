@@ -108,6 +108,15 @@ export const SetVideoFallbackSchema = z.object({
 /** Host only. Deletes every video the fallback fetched. */
 export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
 
+/**
+ * Host only. On: with no YouTube API key, guests search YouTube by name through
+ * yt-dlp. Off by default.
+ */
+export const SetKeylessSearchSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
 /** Host only. Queues a waiting request. Rejecting one is remove-song. */
 export const ApproveSongSchema = z.object({
   actionId: ActionIdSchema,

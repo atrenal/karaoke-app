@@ -28,6 +28,7 @@ export type RoomMeta = {
   scoreMs: number | null;
   approvalRequired: boolean;
   videoFallback: boolean;
+  keylessSearch: boolean;
 };
 
 export type LoadedRoom = {
@@ -76,6 +77,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
     videoFallback: raw.get(META_KEYS.videoFallback) === "true",
+    keylessSearch: raw.get(META_KEYS.keylessSearch) === "true",
   };
 }
 

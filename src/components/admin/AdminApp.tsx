@@ -13,6 +13,7 @@ import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
 import { GuestList } from "./GuestList";
 import { EndParty, SongGap } from "./PartySettings";
+import { KeylessSearch } from "./KeylessSearch";
 import { VideoFallback } from "./VideoFallback";
 
 const TABS = [
@@ -168,6 +169,7 @@ export function AdminApp() {
               <GuestList snapshot={snapshot} />
               <SongGap connection={connection} snapshot={snapshot} />
               <VideoFallback connection={connection} snapshot={snapshot} />
+              <KeylessSearch connection={connection} snapshot={snapshot} />
               <EndParty connection={connection} />
             </>
           )}

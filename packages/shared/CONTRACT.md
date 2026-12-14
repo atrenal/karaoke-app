@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **6** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -246,6 +246,16 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   `end-party` deletes them all. The oldest copies go once they exceed
   `VIDEO_CACHE_MB`.
 
+### Keyless search
+
+Opt-in, off by default, because reading YouTube's search pages goes against its terms.
+
+- `rules.keylessSearch` is `"unavailable"` when the server has no yt-dlp, else `"off"`
+  or `"on"`; `set-keyless-search` (host only, `{ on }`, stored in SQLite) switches it.
+- While it is on and `YOUTUBE_API_KEY` is not set, YouTube search by name runs
+  `yt-dlp --flat-playlist --dump-json -- "ytsearch15:<q>"` (see Catalog search below).
+  An API key always wins. Phones offer search by name when either is available.
+
 ### Song approval
 
 The host can require approval (`set-approval`, host only, `{ required }`, stored in
@@ -466,7 +476,14 @@ have no rating.
     allows, else through oEmbed (no key, no quota, length estimated until the TV
     reports it). Any other `q` searches by name, which needs `YOUTUBE_API_KEY`
     (101 units, search plus details, so about 99 searches on the free 10,000 a day;
-    " karaoke" is added unless present).
+    " karaoke" is added unless present), or, without a key, keyless search switched
+    on. Keyless search runs yt-dlp with no shell, the query after `--`, and a 10 s
+    limit; it drops videos under 1 minute, Shorts, live or upcoming streams and
+    videos over 4 h (embeddability isn't known until the TV tries). When it fails,
+    the answer carries the notice "YouTube search isn't working right now. Paste a
+    link instead." and the server logs the error once until a search works again.
+  - Each token may have one search running at a time; another one meanwhile gets
+    429 `RATE_LIMITED`.
   - Results are cached in SQLite: a search for 24 h per normalized query, always
     fetched at full size so a small `limit` can't shrink it for others, and never
     when empty; a track for 7 days. Identical searches in flight share one call.

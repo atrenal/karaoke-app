@@ -281,6 +281,7 @@ describe("snapshots", () => {
         approvalRequired: false,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        keylessSearch: "unavailable",
       },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);

@@ -23,7 +23,11 @@ import {
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
-import { clearVideoCache, setVideoFallback } from "../room/fallback.ts";
+import {
+  clearVideoCache,
+  setKeylessSearch,
+  setVideoFallback,
+} from "../room/fallback.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
@@ -224,6 +228,8 @@ export const HANDLERS: Handlers = {
     setVideoFallback(room, p.on),
   [CLIENT_EVENTS.clearVideoCache]: (_ctx, _p, { room }) =>
     clearVideoCache(room),
+  [CLIENT_EVENTS.setKeylessSearch]: (_ctx, p, { room }) =>
+    setKeylessSearch(room, p.on),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {

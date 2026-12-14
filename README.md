@@ -28,6 +28,11 @@ Three screens, all served by one process:
 - **Search by name (optional):** set `YOUTUBE_API_KEY` (see
   [`.env.example`](.env.example)) and phones also get **Search YouTube**. The free
   quota allows about 99 searches a day; repeated searches are cached.
+- **Search by name without a key (optional):** on a server with yt-dlp (the Docker
+  image has it), the host can switch on **Search YouTube without a key** (Party tab).
+  The server then reads YouTube's search results with yt-dlp, with no API key or
+  quota. It is off by default because it goes against YouTube's terms of service,
+  and an API key, when set, is used instead.
 - **No ads:** sign the TV's browser in to a YouTube Premium account once. Open the
   TV's host panel (**H**, a remote's menu key, or arrow to the hidden ⚙ in the
   bottom-left corner and press OK), enter the PIN, and use **Sign in to YouTube**.
@@ -158,7 +163,7 @@ All optional; see [`.env.example`](.env.example).
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`                        |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`                        |
 | `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_                       |
-| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback; empty turns it off                                                                                             | `yt-dlp`                      |
+| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback and keyless search; empty turns both off                                                                        | `yt-dlp`                      |
 | `KARAOKE_VIDEO_DIR`         | Where the fallback keeps fetched videos                                                                                                              | `videos` next to the database |
 | `VIDEO_CACHE_MB`            | Most space the fetched videos may take                                                                                                               | `2048`                        |
 
