@@ -163,13 +163,16 @@ function progress(
   report: Extract<PlaybackReport, { kind: "progress" }>
 ) {
   const item = correctDuration(room, current, report.durationSec);
-  const expected = positionAt(clock, room.now(), item.track.durationSec);
-  const drifted =
-    clock.rate === 1 && needsReanchor(expected, report.positionSec);
+  const duration = item.track.durationSec;
+  // Past the known end (a live or over-long video on its estimate), a report must
+  // not re-anchor, or it would push the end fallback out forever.
+  const position = Math.min(report.positionSec, duration);
+  const expected = positionAt(clock, room.now(), duration);
+  const drifted = clock.rate === 1 && needsReanchor(expected, position);
   if (item === current && !drifted) return;
   room.setClock({
     anchorServerMs: room.now(),
-    anchorPositionSec: Math.min(report.positionSec, item.track.durationSec),
+    anchorPositionSec: position,
     rate: clock.rate,
   });
 }

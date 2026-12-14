@@ -214,6 +214,47 @@ describe("YouTube source with an API key", () => {
     ).toHaveLength(2);
   });
 
+  it("gives each caller of a shared search its own size", async () => {
+    const { yt } = source("key");
+    const [one, all] = await Promise.all([
+      yt.search("abba", 1),
+      yt.search("abba", 15),
+    ]);
+    const [late] = await Promise.all([
+      yt.search("queen", 15),
+      yt.search("queen", 0),
+    ]);
+    expect(one.tracks).toHaveLength(1);
+    expect(all.tracks).toHaveLength(1);
+    expect(late.tracks).toHaveLength(1);
+    const pair = source("key", url =>
+      url.pathname.endsWith("/videos")
+        ? { body: { items: [video(ID), video(ID2)] } }
+        : youtubeApi(url)
+    );
+    const [first, both] = await Promise.all([
+      pair.yt.search("x", 1),
+      pair.yt.search("x", 15),
+    ]);
+    expect(first.tracks).toHaveLength(1);
+    expect(both.tracks).toHaveLength(2);
+  });
+
+  it("takes a short clip by link, though search drops it", async () => {
+    const { yt } = source("key", url =>
+      url.pathname.endsWith("/videos")
+        ? {
+            body: {
+              items: [video(ID, { contentDetails: { duration: "PT45S" } })],
+            },
+          }
+        : youtubeApi(url)
+    );
+    expect((await yt.search(`youtu.be/${ID}`, 15)).tracks[0].durationSec).toBe(
+      45
+    );
+  });
+
   it("keeps YouTube's order and drops Shorts", async () => {
     const { yt } = source("key", url =>
       url.pathname.endsWith("/videos")

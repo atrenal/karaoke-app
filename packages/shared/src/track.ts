@@ -79,8 +79,9 @@ export const CATALOG_SEARCH = {
 /**
  * A YouTube video added by link without the Data API has no known length until
  * the TV's player reports it, so it carries this estimate (in seconds) meanwhile.
+ * About ten minutes, and not a whole second, so no real video's length matches it.
  */
-export const YOUTUBE_ESTIMATED_SEC = 600;
+export const YOUTUBE_ESTIMATED_SEC = 599.5;
 
 /** True while a track's length is only that estimate: don't show it as real. */
 export function hasEstimatedLength(track: Track): boolean {

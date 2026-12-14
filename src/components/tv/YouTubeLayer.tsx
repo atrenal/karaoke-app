@@ -215,6 +215,11 @@ export function YouTubeLayer({
     setError
   );
   useFollow(player, snapshot, serverNow, leader);
+  // Playing again clears an earlier stall or error, so a mirror that recovered
+  // doesn't fail the song if it later becomes the main TV.
+  useEffect(() => {
+    if (state === YT_STATE.playing) setError(null);
+  }, [state]);
   const blocked = useReports({
     itemId: item.id,
     player,

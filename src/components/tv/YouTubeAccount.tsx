@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /** Google's sign-in, then YouTube. The TV's browser keeps the sign-in for months. */
 export const YOUTUBE_SIGN_IN_URL =
   "https://accounts.google.com/ServiceLogin?service=youtube&continue=" +
@@ -15,11 +17,21 @@ const BUTTON =
  * account plays the party's videos without ads. Opens in a new tab; closing it
  * comes back to the party.
  */
+/** Opens a tab with no way back into the party page; false if the browser blocked it. */
+export function openTab(url: string): boolean {
+  const tab = window.open(url, "_blank");
+  if (!tab) return false;
+  tab.opener = null;
+  return true;
+}
+
 export function YouTubeAccount({
-  open = (url: string, target: string) => void window.open(url, target),
+  open = openTab,
 }: {
-  open?: (url: string, target: string) => void;
+  open?: (url: string) => boolean;
 }) {
+  const [blocked, setBlocked] = useState(false);
+  const go = (url: string) => setBlocked(!open(url));
   return (
     <section data-testid="youtube-account" className="space-y-2">
       <h3 className="font-semibold">YouTube on this TV</h3>
@@ -30,7 +42,7 @@ export function YouTubeAccount({
       <button
         type="button"
         data-testid="youtube-sign-in"
-        onClick={() => open(YOUTUBE_SIGN_IN_URL, "_blank")}
+        onClick={() => go(YOUTUBE_SIGN_IN_URL)}
         className={BUTTON}
       >
         Sign in to YouTube
@@ -38,11 +50,17 @@ export function YouTubeAccount({
       <button
         type="button"
         data-testid="youtube-check-account"
-        onClick={() => open(YOUTUBE_ACCOUNT_URL, "_blank")}
+        onClick={() => go(YOUTUBE_ACCOUNT_URL)}
         className={BUTTON}
       >
         Check which account and Premium
       </button>
+      {blocked && (
+        <p role="alert" className="text-sm text-yellow-300">
+          This browser blocked the new tab. Allow pop-ups for this page, or open
+          youtube.com in another tab and sign in there.
+        </p>
+      )}
     </section>
   );
 }

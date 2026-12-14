@@ -9,6 +9,7 @@ import {
 } from "@karaoke/shared";
 import type { Db } from "../store/db.ts";
 import {
+  SEARCH_MIN_SEC,
   YouTubeError,
   fetchOEmbed,
   fetchVideos,
@@ -79,13 +80,17 @@ export class YouTubeSource {
     const videoId = videoIdFromLink(query.trim());
     const key = videoId ? `link:${videoId}` : normalize(query);
     if (!key) return Promise.resolve({ tracks: [] });
+    const slice = (a: SourceAnswer) => ({
+      ...a,
+      tracks: a.tracks.slice(0, max),
+    });
     const running = this.inFlight.get(key);
-    if (running) return running;
+    if (running) return running.then(slice);
     const answer = (videoId ? this.lookup(videoId) : this.searchApi(key))
       .catch(error => this.failed(error))
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, answer);
-    return answer.then(a => ({ ...a, tracks: a.tracks.slice(0, max) }));
+    return answer.then(slice);
   }
 
   private canCallApi(): boolean {
@@ -106,7 +111,7 @@ export class YouTubeSource {
       q,
       CATALOG_SEARCH.youtubeMax
     );
-    const tracks = await fetchVideos(this.fetch, apiKey, ids);
+    const tracks = await fetchVideos(this.fetch, apiKey, ids, SEARCH_MIN_SEC);
     this.save(tracks, query);
     return { tracks };
   }

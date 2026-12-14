@@ -16,8 +16,8 @@ const OEMBED = "https://www.youtube.com/oembed";
 const TIMEOUT_MS = 8_000;
 /** Used until the TV reports the real length of a video found without the API. */
 export const UNKNOWN_DURATION_SEC = YOUTUBE_ESTIMATED_SEC;
-/** Shorter than this is a Short or a clip, not a song. */
-const MIN_DURATION_SEC = 60;
+/** In search results, shorter than this is a Short or a clip, not a song. */
+export const SEARCH_MIN_SEC = 60;
 
 /** Why a call failed, which decides what the source does next. */
 export type YouTubeErrorKind = "quota" | "key" | "unplayable" | "unavailable";
@@ -140,7 +140,8 @@ type VideoItem = {
 export async function fetchVideos(
   fetchImpl: Fetch,
   key: string,
-  ids: readonly string[]
+  ids: readonly string[],
+  minSec = 1
 ): Promise<Track[]> {
   if (ids.length === 0) return [];
   const params = new URLSearchParams({
@@ -154,15 +155,15 @@ export async function fetchVideos(
   const found = new Map((body.items ?? []).map(v => [v.id, v]));
   return ids.flatMap(id => {
     const v = found.get(id);
-    return v ? playable(v) : [];
+    return v ? playable(v, minSec) : [];
   });
 }
 
-function playable(v: VideoItem): Track[] {
+function playable(v: VideoItem, minSec: number): Track[] {
   const duration = parseDuration(v.contentDetails?.duration ?? "");
   const live = (v.snippet?.liveBroadcastContent ?? "none") !== "none";
   if (!v.status?.embeddable || live || !VIDEO_ID.test(v.id)) return [];
-  if (duration < MIN_DURATION_SEC || duration > MAX_TRACK_SEC) return [];
+  if (duration < minSec || duration > MAX_TRACK_SEC) return [];
   const { title = "", channelTitle = "" } = v.snippet ?? {};
   return title ? [youtubeTrack(v.id, title, channelTitle, duration)] : [];
 }

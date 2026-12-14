@@ -83,6 +83,26 @@ describe("loadYouTubeApi", () => {
     expect(await loadYouTubeApi()).toBe(api);
     delete (window as unknown as { YT?: unknown }).YT;
   });
+
+  it("fails once, and an old failure can't drop a newer attempt", async () => {
+    vi.useFakeTimers();
+    const first = loadYouTubeApi();
+    const failedFirst = expect(first).rejects.toThrow();
+    vi.advanceTimersByTime(10_000);
+    const script = [
+      ...document.querySelectorAll<HTMLScriptElement>(
+        'script[src*="iframe_api"]'
+      ),
+    ].at(-1)!;
+    script.onerror!(new Event("error"));
+    await failedFirst;
+    const second = loadYouTubeApi();
+    const failedSecond = expect(second).rejects.toThrow();
+    vi.advanceTimersByTime(5_000); // the first attempt's own timeout fires now
+    expect(loadYouTubeApi()).toBe(second);
+    vi.advanceTimersByTime(10_000);
+    await failedSecond;
+  });
 });
 
 describe("followClock", () => {
@@ -282,6 +302,14 @@ describe("YouTubeLayer", () => {
     );
   });
 
+  it("forgets a mirror's error once it plays, so promotion doesn't fail the song", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onError!({ data: 5 }));
+    act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
+    yt.rerender(ytSnapshot("song"));
+    expect(reports.filter(r => r.kind === "error")).toEqual([]);
+  });
+
   it("leaves reporting to the main TV", async () => {
     const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
     act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
@@ -312,6 +340,17 @@ describe("YouTubeLayer", () => {
         kind: "error",
         message: "The video stopped loading",
       });
+    });
+
+    it("fails a stall even when buffering flaps between states", async () => {
+      const yt = await mount(ytSnapshot("song"));
+      for (let i = 0; i < 5; i++) {
+        act(() => yt.events().onStateChange!({ data: YT_STATE.buffering }));
+        act(() => vi.advanceTimersByTime(5_000));
+        act(() => yt.events().onStateChange!({ data: YT_STATE.unstarted }));
+        act(() => vi.advanceTimersByTime(5_000));
+      }
+      expect(reports.at(-1)).toMatchObject({ kind: "error" });
     });
 
     it("fails the song when the player never loads", async () => {

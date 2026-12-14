@@ -275,10 +275,13 @@ returns their median offset. Clients resample every 30 s and on reconnect.
   **mirror**: it renders the same clock muted and never reports.
 - The main TV sends `playback-report` progress about every 5 s (every 2 s, and on
   starting to play, for YouTube). The server re-anchors only if the report is more
-  than 1.5 s from the clock (`needsReanchor`).
+  than 1.5 s from the clock (`needsReanchor`). A reported position past the
+  song's duration counts as the duration, so it never re-anchors past the end and
+  never pushes back the end fallback.
 - A progress report may carry `durationSec`, the media's real length. For a `youtube`
   track it replaces the catalog's length when they differ by more than 1 s (a video
-  added by link without the API starts with a 600 s estimate, `YOUTUBE_ESTIMATED_SEC`,
+  added by link without the API starts with an estimate of about 600 s (`YOUTUBE_ESTIMATED_SEC`, 599.5, which no
+  real length matches),
   which phones don't show as a length), is saved with the
   queue, and re-anchors the clock so the song's end moves with it. Other sources
   ignore it.
@@ -413,11 +416,12 @@ have no rating.
     `add-song` resolves a `youtube:` id from that cache, so a video must be found
     before it is queued. A link's oEmbed estimate is looked up again once the API
     can give the real length.
-  - Through the Data API, only embeddable, finished (not live) videos of 1 minute to
-    4 h are returned, in YouTube's order. A link added through oEmbed can't be
+  - Search by name returns only embeddable, finished (not live) videos of 1 minute
+    to 4 h, in YouTube's order; a link looked up through the API may be any length
+    up to 4 h. A link added through oEmbed can't be
     screened that way: a video that blocks embedding fails on the TV, and a live
-    stream or a video over 4 h keeps the 600 s estimate (the TV doesn't report a
-    length the schema refuses), so it ends at the estimate. All YouTube tracks are
+    stream or a video over 4 h keeps the estimate (the TV doesn't report a
+    length the schema refuses), so it ends at the estimate plus `endFallbackSec`. All YouTube tracks are
     `kind: "video"` with `hasLyrics: false`: the lyrics are in the video.
   - When YouTube can't answer (no key for a name search, quota spent, which pauses
     API calls for an hour, a refused key, the network), the result carries a

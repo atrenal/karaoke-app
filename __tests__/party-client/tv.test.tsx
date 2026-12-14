@@ -194,20 +194,26 @@ describe("TvApp", () => {
 
 describe("YouTube account on the TV", () => {
   it("opens Google's sign-in and the Premium page in a new tab", () => {
-    const open = vi.fn();
+    const open = vi.fn(() => true);
     render(<YouTubeAccount open={open} />);
     fireEvent.click(screen.getByTestId("youtube-sign-in"));
-    expect(open).toHaveBeenCalledWith(YOUTUBE_SIGN_IN_URL, "_blank");
+    expect(open).toHaveBeenCalledWith(YOUTUBE_SIGN_IN_URL);
     expect(YOUTUBE_SIGN_IN_URL).toMatch(/^https:\/\/accounts\.google\.com\//);
     fireEvent.click(screen.getByTestId("youtube-check-account"));
-    expect(open).toHaveBeenLastCalledWith(YOUTUBE_ACCOUNT_URL, "_blank");
+    expect(open).toHaveBeenLastCalledWith(YOUTUBE_ACCOUNT_URL);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("uses window.open by default", () => {
-    const spy = vi.spyOn(window, "open").mockReturnValue(null);
+  it("cuts the new tab off from the party page, and says when it's blocked", () => {
+    const tab = { opener: window } as unknown as Window;
+    const spy = vi.spyOn(window, "open").mockReturnValueOnce(tab);
     render(<YouTubeAccount />);
     fireEvent.click(screen.getByTestId("youtube-sign-in"));
     expect(spy).toHaveBeenCalledWith(YOUTUBE_SIGN_IN_URL, "_blank");
+    expect(tab.opener).toBeNull();
+    spy.mockReturnValueOnce(null);
+    fireEvent.click(screen.getByTestId("youtube-check-account"));
+    expect(screen.getByRole("alert")).toHaveTextContent("blocked the new tab");
     spy.mockRestore();
   });
 });

@@ -20,11 +20,18 @@ export function useStall(
 ) {
   const stall = useRef(onStall);
   stall.current = onStall;
+  // Measured from the last moment it played (or wasn't meant to), so buffering
+  // that flaps between states can't keep putting the failure off.
+  const okAt = useRef(Date.now());
+  const fine = !shouldPlay || state === YT_STATE.playing;
+  if (fine) okAt.current = Date.now();
   useEffect(() => {
-    if (!shouldPlay || state === YT_STATE.playing) return;
-    const timer = setTimeout(() => stall.current(), STALL_LIMIT_MS);
-    return () => clearTimeout(timer);
-  }, [state, shouldPlay]);
+    if (fine) return;
+    const check = setInterval(() => {
+      if (Date.now() - okAt.current >= STALL_LIMIT_MS) stall.current();
+    }, 1_000);
+    return () => clearInterval(check);
+  }, [fine]);
 }
 
 /** Should be moving but the video hasn't started: the browser blocked autoplay. */

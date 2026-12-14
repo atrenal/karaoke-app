@@ -55,27 +55,35 @@ export const API_LOAD_TIMEOUT_MS = 15_000;
 export function loadYouTubeApi(): Promise<YouTubeApi> {
   const w = window as YouTubeWindow;
   if (w.YT?.Player) return Promise.resolve(w.YT as YouTubeApi);
-  loading ??= new Promise<YouTubeApi>((resolve, reject) => {
-    const previous = w.onYouTubeIframeAPIReady;
-    w.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      resolve(w.YT as YouTubeApi);
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    const fail = () => {
-      loading = null;
-      script.remove();
-      reject(new Error("The YouTube player didn't load"));
-    };
-    script.onerror = fail;
-    setTimeout(() => {
-      if (!w.YT?.Player) fail();
-    }, API_LOAD_TIMEOUT_MS);
-    document.head.append(script);
-  });
-  return loading;
+  if (loading) return loading;
+  const attempt: Promise<YouTubeApi> = new Promise<YouTubeApi>(
+    (resolve, reject) => {
+      const previous = w.onYouTubeIframeAPIReady;
+      w.onYouTubeIframeAPIReady = () => {
+        previous?.();
+        if (loading === attempt) loading = null; // later calls find window.YT
+        resolve(w.YT as YouTubeApi);
+      };
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      let failed = false;
+      const fail = () => {
+        if (failed) return;
+        failed = true;
+        if (loading === attempt) loading = null;
+        script.remove();
+        reject(new Error("The YouTube player didn't load"));
+      };
+      script.onerror = fail;
+      setTimeout(() => {
+        if (!w.YT?.Player) fail();
+      }, API_LOAD_TIMEOUT_MS);
+      document.head.append(script);
+    }
+  );
+  loading = attempt;
+  return attempt;
 }
 
 /** Hides YouTube's controls, keyboard, annotations and related videos where it can. */
