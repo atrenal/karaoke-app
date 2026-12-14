@@ -66,11 +66,25 @@ describe("phone cheer page", () => {
     expect(screen.getByTestId("cheer-pad")).toBeInTheDocument();
   });
 
-  it("closes by itself when the song ends", () => {
+  it("closes when the song ends and stays closed for the next song", () => {
     openPage();
     act(() =>
       setParty({ status: "joined", snapshot: snapshot(asGuest(BOB.id)) })
     );
+    expect(screen.queryByTestId("cheer-page")).toBeNull();
+    act(() =>
+      setParty({
+        status: "joined",
+        snapshot: onStage(2, {}, asGuest(BOB.id)),
+      })
+    );
+    expect(screen.getByTestId("cheer-pad")).toBeInTheDocument();
+    expect(screen.queryByTestId("cheer-page")).toBeNull();
+  });
+
+  it("closes on Escape", () => {
+    openPage();
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("cheer-page")).toBeNull();
   });
 });

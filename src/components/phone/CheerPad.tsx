@@ -60,7 +60,10 @@ function VoteSkip({ connection, snapshot }: Omit<CheerPadProps, "onCheer">) {
  */
 export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
   const [fullScreen, setFullScreen] = useState(false);
-  if (snapshot.phase.phase !== "song" || !snapshot.currentItem) return null;
+  const inSong = snapshot.phase.phase === "song" && !!snapshot.currentItem;
+  // Closed for good once the song ends, so it never pops up on the next one.
+  if (!inSong && fullScreen) setFullScreen(false);
+  if (!inSong || !snapshot.currentItem) return null;
   const singer = snapshot.currentItem.singer;
   const mine = snapshot.currentItem.guestId === snapshot.you.guestId;
   return (
