@@ -62,3 +62,14 @@ export function openBrowserParty(screen: Screen): BrowserParty {
     },
   };
 }
+
+/** This device's guest and host tokens, either of which lets it search YouTube. */
+export function storedPartyTokens(): string[] {
+  const store = createPartyStore(
+    browserStorage("localStorage"),
+    browserStorage("sessionStorage")
+  );
+  return [store.guestToken.get(), store.hostToken.get()].filter(
+    (t): t is string => Boolean(t)
+  );
+}

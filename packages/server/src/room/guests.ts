@@ -24,7 +24,10 @@ export type GuestJoinResult = {
   guestToken: string | null;
 };
 
-function findByToken(room: Room, token: string): GuestRecord | undefined {
+export function findByToken(
+  room: Room,
+  token: string
+): GuestRecord | undefined {
   const hash = hashToken(token);
   for (const guest of room.state.guests.values()) {
     if (guest.tokenHash === hash) return guest;

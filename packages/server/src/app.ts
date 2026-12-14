@@ -5,22 +5,54 @@ import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { HostAuth } from "./auth/host-auth.ts";
 import { resolveMockTrack, searchMockTracks } from "./catalog/mock.ts";
+import {
+  createRemoteSearch,
+  type RemoteSearch,
+} from "./catalog/remote-search.ts";
+import { YouTubeSource } from "./catalog/youtube.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import type { CatalogSearch } from "./http/routes.ts";
 import { attachGateway, type Gateway } from "./net/gateway.ts";
 import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
+import { findByToken } from "./room/guests.ts";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
 import { createRoomStore, loadRoom } from "./store/repo.ts";
 
-/** Where songs come from: mock now, YouTube and local files later. */
-export type Catalog = { resolve: TrackResolver; search: CatalogSearch };
+/**
+ * Where songs come from. `search` covers the local sources (mock now, local files
+ * later) and is open; `remote` is YouTube, guarded (catalog/remote-search.ts).
+ */
+export type Catalog = {
+  resolve: TrackResolver;
+  search: CatalogSearch;
+  remote?: RemoteSearch;
+};
 
 export const MOCK_CATALOG: Catalog = {
   resolve: resolveMockTrack,
   search: searchMockTracks,
 };
+
+/** Mock plus YouTube: each track id names its source, which resolves it. */
+function defaultCatalog(
+  youtube: YouTubeSource,
+  isMember: (token: string) => boolean,
+  now: () => number
+): Catalog {
+  return {
+    resolve: id =>
+      id.startsWith("youtube:") ? youtube.resolve(id) : resolveMockTrack(id),
+    search: searchMockTracks,
+    remote: createRemoteSearch({
+      youtube,
+      local: searchMockTracks,
+      isMember,
+      now,
+    }),
+  };
+}
 
 export type Party = {
   db: Db;
@@ -37,16 +69,29 @@ export type PartyOptions = {
   httpServer: HttpServer;
   clock?: Clock;
   catalog?: Catalog;
+  /** YouTube's HTTP calls; tests pass a fake. */
+  fetch?: typeof fetch;
 };
 
 export function createParty(options: PartyOptions): Party {
   const { config, httpServer } = options;
-  const catalog = options.catalog ?? MOCK_CATALOG;
+  const clock = options.clock ?? realClock;
   const db = openDb(config.dbPath);
   const auth = new HostAuth(db, config.adminPinHash);
-  const room = new Room(
+  const isMember = (token: string) =>
+    Boolean(findByToken(room, token)) || auth.isHost(token, clock.now());
+  const youtube = new YouTubeSource({
+    db,
+    apiKey: config.youtubeApiKey,
+    now: () => clock.now(),
+    fetch: options.fetch,
+    log: message => console.warn(message),
+  });
+  const catalog =
+    options.catalog ?? defaultCatalog(youtube, isMember, () => clock.now());
+  const room: Room = new Room(
     {
-      clock: options.clock ?? realClock,
+      clock,
       store: createRoomStore(db),
       resolveTrack: catalog.resolve,
       perSingerLimit: config.perSingerLimit,

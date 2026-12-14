@@ -8,6 +8,7 @@ import { SongGap } from "@/components/admin/PartySettings";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import type { PartyConnection } from "@/party/connection";
+import { YouTubeAccount } from "./YouTubeAccount";
 
 type Props = {
   connection: PartyConnection;
@@ -17,8 +18,8 @@ type Props = {
 };
 
 /**
- * Press H on the TV: the admin page's controls (scrub, queue, gap between songs),
- * behind the host PIN. /admin stays the main place to run the party.
+ * Press H (or a remote's menu key, or the hidden gear in the corner) on the TV: the admin page's controls (scrub, queue, gap between songs),
+ * plus TV settings (YouTube sign-in), behind the host PIN. /admin stays the main place to run the party.
  */
 export function TvHostPanel({
   connection,
@@ -65,6 +66,7 @@ export function TvHostPanel({
               Take over as main TV
             </button>
           )}
+          <YouTubeAccount />
         </>
       ) : (
         <HostUnlock
