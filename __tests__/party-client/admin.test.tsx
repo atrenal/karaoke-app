@@ -311,6 +311,8 @@ describe("host helpers", () => {
         comingSoonCount: 3,
         pinSet: true,
         approvalRequired: true,
+        videoFallback: "unavailable",
+        videoCacheBytes: 0,
         autoplay: true,
       },
     });

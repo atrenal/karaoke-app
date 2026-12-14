@@ -27,6 +27,32 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && rm -rf .next/cache
 
+# yt-dlp for the opt-in video fallback: off until a host switches it on, and only
+# used for videos whose owners block embedding. The standalone binary needs no
+# Python. The version is pinned, and the download must match the release's
+# SHA2-256SUMS, whose signature is checked against yt-dlp's signing key
+# (docker/yt-dlp-public.key, from the yt-dlp repository). YouTube changes often:
+# bump YTDLP_VERSION (and rebuild) when copies stop working. No ffmpeg: copies are
+# single files (often 360p).
+FROM base AS ytdlp
+ARG TARGETARCH
+ARG YTDLP_VERSION=2026.12.12
+RUN apk add --no-cache gnupg
+COPY docker/yt-dlp-public.key /tmp/yt-dlp-public.key
+RUN set -eux; \
+  case "${TARGETARCH:-amd64}" in \
+    arm64) file=yt-dlp_musllinux_aarch64 ;; \
+    *) file=yt-dlp_musllinux ;; \
+  esac; \
+  mkdir /out; cd /out; \
+  base="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}"; \
+  wget -q "$base/$file" "$base/SHA2-256SUMS" "$base/SHA2-256SUMS.sig"; \
+  export GNUPGHOME="$(mktemp -d)"; \
+  gpg --batch --import /tmp/yt-dlp-public.key; \
+  gpg --batch --verify SHA2-256SUMS.sig SHA2-256SUMS; \
+  grep " ${file}\$" SHA2-256SUMS | sha256sum -c -; \
+  mv "$file" yt-dlp; chmod 755 yt-dlp
+
 # Production image
 FROM base AS runner
 WORKDIR /app
@@ -60,6 +86,11 @@ COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 RUN mkdir /data && chown nextjs:nodejs /data && chmod 700 /data
 ENV KARAOKE_DB=/data/karaoke.db
 VOLUME ["/data"]
+
+# yt-dlp for the opt-in video fallback (see the ytdlp stage): read-only, owned by
+# root, so the server can neither update nor replace it.
+COPY --from=ytdlp /out/yt-dlp /app/bin/yt-dlp
+ENV YTDLP_PATH=/app/bin/yt-dlp
 
 # The commit this image was built from, shown by /healthz and the host screen.
 # Pass --build-arg GIT_COMMIT=$(git rev-parse HEAD); without it, "unknown".

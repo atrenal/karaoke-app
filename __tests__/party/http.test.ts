@@ -124,7 +124,7 @@ describe("party HTTP routes", () => {
     };
     const base = await listen(web);
     const party = createParty({
-      config: readConfig({ KARAOKE_DB: ":memory:" }),
+      config: readConfig({ KARAOKE_DB: ":memory:", YTDLP_PATH: "" }),
       httpServer: server!,
     });
     const socket = connect(base, { transports: ["websocket"], forceNew: true });
@@ -161,7 +161,7 @@ describe("YouTube search over HTTP", () => {
       remote: r => party.catalog.remote!(r),
     });
     const party = createParty({
-      config: readConfig({ KARAOKE_DB: ":memory:" }),
+      config: readConfig({ KARAOKE_DB: ":memory:", YTDLP_PATH: "" }),
       httpServer: server,
       fetch: oembed as unknown as typeof fetch,
     });

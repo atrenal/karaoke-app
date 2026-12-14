@@ -97,6 +97,15 @@ export const SetApprovalSchema = z.object({
 });
 
 /**
+ * Host only. On: a YouTube video that refuses to play embedded is fetched with
+ * yt-dlp and played from the server instead of failing. Off by default.
+ */
+export const SetVideoFallbackSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
+/**
  * Host only. Autoplay on: songs never wait for the host. A server restart, or a
  * song added while stopped, starts the next song by itself.
  */
@@ -104,6 +113,9 @@ export const SetAutoplaySchema = z.object({
   actionId: ActionIdSchema,
   on: z.boolean(),
 });
+
+/** Host only. Deletes every video the fallback fetched. */
+export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
 
 /**
  * Host only. A song from the party's history (its queue item id there) joins the
@@ -230,6 +242,7 @@ export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
+export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;

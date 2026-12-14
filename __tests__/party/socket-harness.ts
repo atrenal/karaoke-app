@@ -37,7 +37,7 @@ export async function startHarness(
   const clock = new FakeClock();
   const http: HttpServer = createServer();
   const party = createParty({
-    config: readConfig({ KARAOKE_DB: ":memory:", ...env }),
+    config: readConfig({ KARAOKE_DB: ":memory:", YTDLP_PATH: "", ...env }),
     httpServer: http,
     clock,
   });

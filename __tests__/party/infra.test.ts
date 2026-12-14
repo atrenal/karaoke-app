@@ -48,6 +48,20 @@ describe("config", () => {
       adminPinHash: null,
       roomCode: null,
       youtubeApiKey: null,
+      ytdlpPath: "yt-dlp",
+      videoDir: "data/videos",
+      videoCacheBytes: 2048 * 1024 * 1024,
+    });
+    expect(
+      readConfig({
+        YTDLP_PATH: " ",
+        KARAOKE_DB: "/data/k.db",
+        VIDEO_CACHE_MB: "10",
+      })
+    ).toMatchObject({
+      ytdlpPath: null,
+      videoDir: "/data/videos",
+      videoCacheBytes: 10 * 1024 * 1024,
     });
   });
 

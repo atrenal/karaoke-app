@@ -61,6 +61,8 @@ export function endParty(
     state.roomCode = newRoomCode();
     deps.store.saveMeta(META_KEYS.roomCode, state.roomCode);
   }
+  // Videos the fallback fetched go with the party.
+  deps.videos?.clear();
   holdForHost(room, false);
   room.setPhase({ phase: "lobby" });
   return ok({ roomCode: state.roomCode });

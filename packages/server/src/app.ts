@@ -11,6 +11,7 @@ import {
 } from "./catalog/remote-search.ts";
 import { Songbook } from "./catalog/songbook.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
+import { YtDlpCache, type VideoFetcher } from "./media/video-cache.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import type { CatalogSearch } from "./http/routes.ts";
 import { attachGateway, type Gateway } from "./net/gateway.ts";
@@ -68,6 +69,7 @@ function defaultCatalog(
 export type Party = {
   db: Db;
   catalog: Catalog;
+  videos?: VideoFetcher;
   room: Room;
   auth: HostAuth;
   io: Server;
@@ -82,7 +84,19 @@ export type PartyOptions = {
   catalog?: Catalog;
   /** YouTube's HTTP calls; tests pass a fake. */
   fetch?: typeof fetch;
+  /** The yt-dlp fallback; tests pass a fake. */
+  videos?: VideoFetcher;
 };
+
+function videoCache(config: ServerConfig): YtDlpCache | undefined {
+  if (!config.ytdlpPath) return undefined;
+  return new YtDlpCache({
+    dir: config.videoDir,
+    bin: config.ytdlpPath,
+    maxBytes: config.videoCacheBytes,
+    log: message => console.warn(message),
+  });
+}
 
 export function createParty(options: PartyOptions): Party {
   const { config, httpServer } = options;
@@ -102,11 +116,15 @@ export function createParty(options: PartyOptions): Party {
   const catalog =
     options.catalog ??
     defaultCatalog(youtube, songbook, isMember, () => clock.now());
+  const cache = options.videos ? undefined : videoCache(config);
+  const videos = options.videos ?? cache;
   const room: Room = new Room(
     {
       clock,
       store: createRoomStore(db),
       resolveTrack: catalog.resolve,
+      videos,
+      log: message => console.warn(message),
       onQueued: catalog.queued,
       perSingerLimit: config.perSingerLimit,
       bumperMs: config.bumperMs,
@@ -116,6 +134,14 @@ export function createParty(options: PartyOptions): Party {
     },
     loadRoom(db)
   );
+  // yt-dlp is looked for in the background; hosts see the setting once it's found.
+  void cache?.probe().then(() => {
+    if (!cache.available) return;
+    console.log(
+      "[videos] yt-dlp found: hosts can switch the video fallback on"
+    );
+    room.changed();
+  });
   const io = new Server(httpServer, {
     serveClient: false,
     // Other upgrades (Next's dev hot reload) are left alone, not destroyed.
@@ -130,6 +156,7 @@ export function createParty(options: PartyOptions): Party {
   return {
     db,
     catalog,
+    videos,
     room,
     auth,
     io,

@@ -13,6 +13,7 @@ import {
 } from "@karaoke/shared";
 import { z } from "zod";
 import { readBuildInfo } from "../build-info.ts";
+import { VIDEO_PREFIX, serveVideo } from "./media.ts";
 import type { RemoteSearch } from "../catalog/remote-search.ts";
 
 const BUILD = readBuildInfo();
@@ -31,6 +32,8 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 export type CatalogRoutes = {
   local: CatalogSearch;
   remote?: RemoteSearch;
+  /** The path of a video the yt-dlp fallback fetched, or null. */
+  videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
 };
@@ -127,6 +130,12 @@ export function handlePartyRoute(
 ): boolean {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (req.method !== "GET" && req.method !== "HEAD") return false;
+  if (url.pathname.startsWith(VIDEO_PREFIX)) {
+    const routes = typeof search === "function" ? null : search;
+    const file = url.pathname.slice(VIDEO_PREFIX.length);
+    serveVideo(req, res, routes?.videoPath?.(file) ?? null);
+    return true;
+  }
   switch (url.pathname) {
     case "/healthz": {
       // Healthy means the database answers, not just that the process is up.

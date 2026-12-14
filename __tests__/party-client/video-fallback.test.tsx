@@ -1,0 +1,110 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { PlaybackReport } from "@karaoke/shared";
+import { VideoFallback, formatBytes } from "@/components/admin/VideoFallback";
+import { LocalVideoLayer, realLength } from "@/components/tv/LocalVideoLayer";
+import { NOW, onStage, snapshot } from "./fixtures";
+import { fakeConnection } from "./mockParty";
+
+describe("VideoFallback", () => {
+  it("explains what's missing when the server has no yt-dlp", () => {
+    render(
+      <VideoFallback
+        connection={fakeConnection() as never}
+        snapshot={snapshot()}
+      />
+    );
+    expect(screen.getByTestId("video-fallback-unavailable")).toBeVisible();
+    expect(screen.queryByTestId("video-fallback-toggle")).toBeNull();
+  });
+
+  it("switches the fallback on and clears the copies, showing their size", () => {
+    const connection = fakeConnection();
+    render(
+      <VideoFallback
+        connection={connection as never}
+        snapshot={snapshot({
+          rules: { videoFallback: "off", videoCacheBytes: 300 * 1024 * 1024 },
+        })}
+      />
+    );
+    fireEvent.click(screen.getByTestId("video-fallback-toggle"));
+    expect(connection.act).toHaveBeenLastCalledWith("set-video-fallback", {
+      on: true,
+    });
+    expect(screen.getByTestId("video-cache-size")).toHaveTextContent("300 MB");
+    fireEvent.click(screen.getByTestId("video-cache-clear"));
+    expect(connection.act).toHaveBeenLastCalledWith("clear-video-cache", {});
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(1000)).toBe("under 1 MB");
+    expect(formatBytes(3 * 1024 ** 3)).toBe("3.0 GB");
+  });
+});
+
+describe("LocalVideoLayer", () => {
+  it("reports the copy's real length once the video knows it", () => {
+    expect(realLength({ duration: 212.5 })).toEqual({ durationSec: 212.5 });
+    expect(realLength({ duration: NaN })).toEqual({});
+    expect(realLength({ duration: Infinity })).toEqual({});
+  });
+
+  const withDownload = (url: string | null) => {
+    const snap = onStage(1, { positionSec: 0 });
+    const queueItemId = snap.currentItem!.id;
+    snap.download = url
+      ? { queueItemId, status: "ready", url }
+      : { queueItemId, status: "fetching", url: null };
+    return snap;
+  };
+
+  it("waits while the copy downloads", () => {
+    render(
+      <LocalVideoLayer
+        snapshot={withDownload(null)}
+        serverNow={NOW}
+        report={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("local-video-fetching")).toBeVisible();
+  });
+
+  it("plays the copy on the clock and reports its end and failures", async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
+    const reports: PlaybackReport[] = [];
+    const snap = withDownload("/media/video/dQw4w9WgXcQ.mp4");
+    render(
+      <LocalVideoLayer
+        snapshot={snap}
+        serverNow={NOW}
+        report={r => reports.push(r)}
+      />
+    );
+    const video = screen.getByTestId("local-video") as HTMLVideoElement;
+    expect(video).toHaveAttribute("src", "/media/video/dQw4w9WgXcQ.mp4");
+    expect(play).toHaveBeenCalled();
+    fireEvent.ended(video);
+    fireEvent.error(video);
+    expect(reports.map(r => r.kind)).toEqual(["ended", "error"]);
+    play.mockRestore();
+  });
+
+  it("offers a tap when the browser blocks the video", async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.reject(new Error("blocked")));
+    render(
+      <LocalVideoLayer
+        snapshot={withDownload("/media/video/dQw4w9WgXcQ.mp4")}
+        serverNow={NOW}
+        report={vi.fn()}
+      />
+    );
+    await act(async () => {});
+    const before = play.mock.calls.length;
+    fireEvent.click(screen.getByTestId("local-video-unblock"));
+    expect(play.mock.calls.length).toBeGreaterThan(before);
+    play.mockRestore();
+  });
+});

@@ -1,5 +1,6 @@
 // Server settings, read once from env. Everything has a safe default so the server
 // boots with no configuration at all.
+import { dirname, join } from "node:path";
 import {
   PARTY_RULES,
   PHASE_DURATIONS_MS,
@@ -20,6 +21,12 @@ export type ServerConfig = {
   roomCode: string | null;
   /** YOUTUBE_API_KEY (YouTube Data API v3) turns on YouTube search; links work without it. */
   youtubeApiKey: string | null;
+  /** YTDLP_PATH: the yt-dlp binary for the video fallback ("yt-dlp" on PATH; empty turns it off). */
+  ytdlpPath: string | null;
+  /** KARAOKE_VIDEO_DIR: where fetched videos go (default: a videos folder by the database). */
+  videoDir: string;
+  /** VIDEO_CACHE_MB: the most space fetched videos may take. */
+  videoCacheBytes: number;
 };
 
 type Env = Record<string, string | undefined>;
@@ -58,9 +65,10 @@ function roomCode(value: string | undefined): string | null {
 export function readConfig(env: Env = process.env): ServerConfig {
   const timeScale = positiveNumber(env.KARAOKE_TIME_SCALE, 1);
   const scaled = (ms: number) => Math.round(ms * timeScale);
+  const dbPath = env.KARAOKE_DB || "data/karaoke.db";
   return {
     port: port(env.PORT, 3000),
-    dbPath: env.KARAOKE_DB || "data/karaoke.db",
+    dbPath,
     perSingerLimit: nonNegativeInt(
       env.PER_SINGER_LIMIT,
       PARTY_RULES.perSingerLimit
@@ -75,6 +83,10 @@ export function readConfig(env: Env = process.env): ServerConfig {
     adminPinHash: env.ADMIN_PIN_HASH?.trim() || null,
     roomCode: roomCode(env.ROOM_CODE),
     youtubeApiKey: env.YOUTUBE_API_KEY?.trim() || null,
+    ytdlpPath:
+      env.YTDLP_PATH === undefined ? "yt-dlp" : env.YTDLP_PATH.trim() || null,
+    videoDir: env.KARAOKE_VIDEO_DIR?.trim() || join(dirname(dbPath), "videos"),
+    videoCacheBytes: positiveInt(env.VIDEO_CACHE_MB, 2048) * 1024 * 1024,
   };
 }
 

@@ -46,6 +46,7 @@ const httpServer = createHttpServer(
   {
     local: (query, limit) => party.catalog.search(query, limit),
     remote: request => party.catalog.remote!(request),
+    videoPath: file => party.videos?.path(file) ?? null,
     history: (limit, before) => readHistory(party.db, limit, before),
   },
   await webApp(),

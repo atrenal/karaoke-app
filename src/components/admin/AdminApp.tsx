@@ -12,6 +12,7 @@ import { useRoomLink } from "@/party/useRoomLink";
 import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
 import { GuestList } from "./GuestList";
+import { VideoFallback } from "./VideoFallback";
 import { EndParty, SongGap, SoundboardSwitch } from "./PartySettings";
 
 const TABS = [
@@ -166,6 +167,7 @@ export function AdminApp() {
               <PartyStatus snapshot={snapshot} />
               <GuestList snapshot={snapshot} />
               <SongGap connection={connection} snapshot={snapshot} />
+              <VideoFallback connection={connection} snapshot={snapshot} />
               <SoundboardSwitch connection={connection} snapshot={snapshot} />
               <EndParty connection={connection} />
             </>

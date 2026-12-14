@@ -34,7 +34,15 @@ Three screens, all served by one process:
   The browser stays signed in. Use Chrome; other browsers may hide the sign-in from
   the player. That account's history will list every song guests play.
 - Videos whose owners block playing them outside YouTube are skipped and marked as
-  failed.
+  failed, unless the host switches on the **video fallback** (Party tab): the server
+  then fetches the video with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and the TV
+  plays the copy. It is off by default because downloading goes against YouTube's
+  terms of service. The Docker image includes yt-dlp; on other installs, install it
+  yourself (plus ffmpeg for 720p copies; without it copies are single files, often
+  360p). The image pins a yt-dlp version and checks its signature; YouTube changes
+  often, so update the image (or your own yt-dlp) when copies stop working. Copies
+  are deleted when the party ends, or with **Clear downloaded videos**, and never
+  take more than `VIDEO_CACHE_MB`.
 - **Sound:** videos start on their own, muted, because browsers only let a page
   play sound after someone clicks or presses a key on it. The TV shows a hint until
   then; one click or key press per page load turns the sound on for every song after.
@@ -145,16 +153,19 @@ npm run dev          # http://localhost:3000, /tv and /admin
 
 All optional; see [`.env.example`](.env.example).
 
-| Variable                    | What it does                                                                                                                                         | Default           |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `PORT`                      | Port to listen on                                                                                                                                    | `3000`            |
-| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                                | `data/karaoke.db` |
-| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it             | _unset_           |
-| `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts | random, then kept |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`               |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`            |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`            |
-| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_           |
+| Variable                    | What it does                                                                                                                                         | Default                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `PORT`                      | Port to listen on                                                                                                                                    | `3000`                        |
+| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                                | `data/karaoke.db`             |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it             | _unset_                       |
+| `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts | random, then kept             |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`                           |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`                        |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`                        |
+| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_                       |
+| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback; empty turns it off                                                                                             | `yt-dlp`                      |
+| `KARAOKE_VIDEO_DIR`         | Where the fallback keeps fetched videos                                                                                                              | `videos` next to the database |
+| `VIDEO_CACHE_MB`            | Most space the fetched videos may take                                                                                                               | `2048`                        |
 
 ## Project structure
 

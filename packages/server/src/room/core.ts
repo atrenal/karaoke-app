@@ -25,28 +25,7 @@ import {
   skipVoteView,
   type SkipVotes,
 } from "./vote-skip.ts";
-import {
-  type Clock,
-  type RoomState,
-  type RoomStore,
-  type TrackResolver,
-} from "./types.ts";
-
-export type RoomDeps = {
-  clock: Clock;
-  store: RoomStore;
-  resolveTrack: TrackResolver;
-  /** A song joined the queue (the songbook keeps YouTube ones). */
-  onQueued?: (track: Track) => void;
-  /** 0 means no limit. */
-  perSingerLimit: number;
-  /** Server defaults; the host's setting (state.durations) wins. */
-  bumperMs: number;
-  scoreMs: number;
-  graceMs: number;
-  /** From ROOM_CODE: replaces the stored room code. */
-  roomCode?: string | null;
-};
+import type { RoomDeps, RoomState } from "./types.ts";
 
 export { newRoomCode } from "./boot.ts";
 
@@ -151,6 +130,7 @@ export class Room {
   /** Next pending song gets its bumper, or the room goes back to the lobby. */
   startNext(): void {
     this.scoredItem = null;
+    this.state.download = null;
     holdForHost(this, false);
     const next = pendingItems(this.state.queue)[0];
     if (!next) {

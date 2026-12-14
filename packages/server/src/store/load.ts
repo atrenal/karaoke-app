@@ -27,6 +27,7 @@ export type RoomMeta = {
   bumperMs: number | null;
   scoreMs: number | null;
   approvalRequired: boolean;
+  videoFallback: boolean;
   /** On unless the host turned it off. */
   autoplay: boolean;
   /** The host pressed Stop and nothing has played since. */
@@ -79,6 +80,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
+    videoFallback: raw.get(META_KEYS.videoFallback) === "true",
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",

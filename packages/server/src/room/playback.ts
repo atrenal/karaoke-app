@@ -14,10 +14,12 @@ import {
   type QueueItem,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import { fetchingVideo, tryFallback } from "./fallback.ts";
 import { pendingItems } from "./queue-ops.ts";
 import { META_KEYS } from "./types.ts";
 
 const NOT_PLAYING = "Nothing is playing";
+const MOVES_CLOCK = new Set<Playback["action"]>(["play", "restart", "seek"]);
 
 /**
  * A YouTube song isn't ended on its deadline while the main TV reported, this
@@ -103,6 +105,9 @@ function stop(room: Room): Ack<null> {
 
 /** Host playback intent. Volume and mute work in any phase. */
 export function playback(room: Room, command: Playback): Ack<null> {
+  if (fetchingVideo(room) && MOVES_CLOCK.has(command.action)) {
+    return fail(ERROR_CODES.INVALID_PHASE, "The video is still downloading");
+  }
   switch (command.action) {
     case "play":
       return play(room);
@@ -167,7 +172,7 @@ export function playbackReport(room: Room, report: PlaybackReport): Ack<null> {
   if (report.kind === "ended") {
     room.finishCurrent("completed");
   } else if (report.kind === "error") {
-    room.finishCurrent("failed");
+    if (!tryFallback(room, current)) room.finishCurrent("failed");
   } else {
     progress(room, clock, current, report);
   }

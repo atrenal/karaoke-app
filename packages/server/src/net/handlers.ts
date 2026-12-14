@@ -23,6 +23,7 @@ import {
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
+import { clearVideoCache, setVideoFallback } from "../room/fallback.ts";
 import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
 import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
@@ -232,6 +233,10 @@ export const HANDLERS: Handlers = {
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
+  [CLIENT_EVENTS.setVideoFallback]: (_ctx, p, { room }) =>
+    setVideoFallback(room, p.on),
+  [CLIENT_EVENTS.clearVideoCache]: (_ctx, _p, { room }) =>
+    clearVideoCache(room),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),

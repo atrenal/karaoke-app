@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
+import {
+  CLIENT_EVENTS,
+  type PlaybackReport,
+  type RoomSnapshot,
+} from "@karaoke/shared";
 import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
@@ -19,6 +23,7 @@ import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { SoundboardPlayer } from "./SoundboardPlayer";
 import { TvHostPanel } from "./TvHostPanel";
+import { LocalVideoLayer } from "./LocalVideoLayer";
 import { YouTubeLayer } from "./YouTubeLayer";
 
 /** The YouTube player exists from the bumper on, so it has loaded by the song. */
@@ -26,8 +31,23 @@ function showsYouTube(snapshot: RoomSnapshot): boolean {
   const { phase } = snapshot.phase;
   return (
     (phase === "bumper" || phase === "song") &&
-    snapshot.currentItem?.track.source === "youtube"
+    snapshot.currentItem?.track.source === "youtube" &&
+    snapshot.download === null
   );
+}
+
+/** The song's video: YouTube's player, or the copy the server fetched. */
+function VideoLayer(props: {
+  snapshot: RoomSnapshot;
+  serverNow: number;
+  report(report: PlaybackReport): void;
+}) {
+  const { snapshot } = props;
+  const key = snapshot.currentItem?.id;
+  if (snapshot.download && snapshot.phase.phase === "song") {
+    return <LocalVideoLayer key={key} {...props} />;
+  }
+  return showsYouTube(snapshot) ? <YouTubeLayer key={key} {...props} /> : null;
 }
 
 function Stage({
@@ -133,14 +153,11 @@ export function TvApp() {
           {state.notice}
         </p>
       )}
-      {showsYouTube(snapshot) && (
-        <YouTubeLayer
-          key={snapshot.currentItem!.id}
-          snapshot={snapshot}
-          serverNow={serverNow}
-          report={r => void connection.call(CLIENT_EVENTS.playbackReport, r)}
-        />
-      )}
+      <VideoLayer
+        snapshot={snapshot}
+        serverNow={serverNow}
+        report={r => void connection.call(CLIENT_EVENTS.playbackReport, r)}
+      />
       <div className="relative z-10">
         <Stage snapshot={snapshot} serverNow={serverNow} />
       </div>

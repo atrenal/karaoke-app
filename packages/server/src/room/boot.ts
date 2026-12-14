@@ -43,6 +43,8 @@ export function bootState(
     guests: new Map(loaded.guests.map(g => [g.id, g])),
     requests: loaded.requests,
     approvalRequired: meta.approvalRequired,
+    videoFallback: meta.videoFallback,
+    download: null,
     autoplay: meta.autoplay,
     heldByHost: meta.heldByHost,
     soundboard: meta.soundboard,
