@@ -53,6 +53,25 @@ beforeEach(() => {
 });
 
 describe("PhoneApp", () => {
+  it("links to the host screen for this room", () => {
+    setParty({ status: "joined", snapshot: asGuest() }, connection);
+    render(<PhoneApp />);
+    expect(screen.getByTestId("host-link")).toHaveAttribute(
+      "href",
+      "/admin?room=KRAZ"
+    );
+  });
+
+  it("shows the party's over screen and starts over", () => {
+    setParty({ status: "ended", snapshot: null }, connection);
+    render(<PhoneApp />);
+    expect(screen.getByTestId("status-ended")).toHaveTextContent(
+      "The party's over"
+    );
+    fireEvent.click(screen.getByTestId("start-over-button"));
+    expect(connection.startOver).toHaveBeenCalled();
+  });
+
   it("shows connecting, then the outdated screen", () => {
     const { rerender } = render(<PhoneApp />);
     expect(screen.getByTestId("status-connecting")).toBeInTheDocument();

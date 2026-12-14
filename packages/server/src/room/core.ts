@@ -33,7 +33,9 @@ export type RoomDeps = {
   clock: Clock;
   store: RoomStore;
   resolveTrack: TrackResolver;
+  /** 0 means no limit. */
   perSingerLimit: number;
+  /** Server defaults; the host's setting (state.durations) wins. */
   bumperMs: number;
   scoreMs: number;
   graceMs: number;
@@ -81,12 +83,11 @@ export class Room {
         for (const listener of this.tickListeners) listener(tick);
       },
     });
-    this.state = bootState(
-      deps.store,
-      loaded,
-      deps.clock.now(),
-      deps.roomCode ?? null
-    );
+    this.state = bootState(deps.store, loaded, deps.clock.now(), {
+      roomCode: deps.roomCode ?? null,
+      bumperMs: deps.bumperMs,
+      scoreMs: deps.scoreMs,
+    });
   }
 
   now(): number {
@@ -146,10 +147,11 @@ export class Room {
       onStage,
       ...this.state.queue.filter(i => i.id !== next.id),
     ]);
+    if (this.state.durations.bumperMs === 0) return this.startSong();
     this.setPhase({
       phase: "bumper",
       currentItemId: next.id,
-      endsAt: this.now() + this.deps.bumperMs,
+      endsAt: this.now() + this.state.durations.bumperMs,
     });
   }
 

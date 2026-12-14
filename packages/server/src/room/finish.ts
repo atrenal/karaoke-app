@@ -79,10 +79,11 @@ export function finishCurrent(room: Room, status: HistoryStatus): void {
       META_KEYS.lastScore,
       JSON.stringify(room.state.lastScore)
     );
+    if (room.state.durations.scoreMs === 0) return room.startNext();
     room.setPhase({
       phase: "score",
       currentItemId: item.id,
-      endsAt: room.now() + room.deps.scoreMs,
+      endsAt: room.now() + room.state.durations.scoreMs,
     });
   });
 }

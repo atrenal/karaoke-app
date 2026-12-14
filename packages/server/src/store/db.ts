@@ -62,7 +62,9 @@ export const MIGRATIONS: readonly string[] = [
      last_failure_at INTEGER NOT NULL,
      locked_until INTEGER NOT NULL
    );`,
-  // v4: YouTube search cache, so repeated searches don't spend quota.
+  // v4: guests of an ended party are kept for history but no longer load.
+  `ALTER TABLE guests ADD COLUMN left_at INTEGER;`,
+  // v5: YouTube search cache, so repeated searches don't spend quota.
   `CREATE TABLE youtube_tracks (
      id TEXT PRIMARY KEY,
      track TEXT NOT NULL,

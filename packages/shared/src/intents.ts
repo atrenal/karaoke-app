@@ -11,6 +11,7 @@ import {
 import { AvatarInputSchema, GuestNameSchema } from "./guest.ts";
 import { TrackIdSchema } from "./track.ts";
 import { SCREENS } from "./snapshot.ts";
+import { PHASE_DURATIONS_MS } from "./config.ts";
 
 // Client -> server payloads. Every one is acked ({ok,data} | {ok:false,code,message})
 // except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
@@ -156,6 +157,27 @@ export const SetPinSchema = z.object({
 /** A mirror TV asks to become main. Requires the host token from join. */
 export const TvClaimSchema = z.object({ actionId: ActionIdSchema });
 
+const PhaseMsSchema = z.number().int().min(0).max(PHASE_DURATIONS_MS.max);
+
+/**
+ * Host only. The "up next" bumper and score screen lengths, from the next phase
+ * on. 0 skips that screen; null goes back to the server's default (env or built-in).
+ */
+export const SetDurationsSchema = z.object({
+  actionId: ActionIdSchema,
+  bumperMs: PhaseMsSchema.nullable(),
+  scoreMs: PhaseMsSchema.nullable(),
+});
+
+/**
+ * Host only. Stops playback, clears the queue, forgets every guest and sends phones
+ * to the "party's over" screen. newRoomCode also replaces the room code.
+ */
+export const EndPartySchema = z.object({
+  actionId: ActionIdSchema,
+  newRoomCode: z.boolean(),
+});
+
 export type Join = z.infer<typeof JoinSchema>;
 export type JoinResult = z.infer<typeof JoinResultSchema>;
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
@@ -173,3 +195,5 @@ export type HostUnlock = z.infer<typeof HostUnlockSchema>;
 export type HostUnlockResult = z.infer<typeof HostUnlockResultSchema>;
 export type SetPin = z.infer<typeof SetPinSchema>;
 export type TvClaim = z.infer<typeof TvClaimSchema>;
+export type SetDurations = z.infer<typeof SetDurationsSchema>;
+export type EndParty = z.infer<typeof EndPartySchema>;

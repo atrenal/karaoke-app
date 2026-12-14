@@ -2,6 +2,7 @@
 // answer, and which join failures send a phone back to the join form.
 import { ERROR_CODES, fail } from "@karaoke/shared";
 import type { PartyStore } from "./storage";
+import type { PartyEnv } from "./types";
 
 export const NO_ANSWER = fail(
   ERROR_CODES.INTERNAL,
@@ -41,4 +42,19 @@ export function isAck(reply: unknown): boolean {
     reply !== null &&
     typeof (reply as { ok?: unknown }).ok === "boolean"
   );
+}
+
+/**
+ * On a contract mismatch: reloads once per server contract version and returns
+ * true. False when this page already reloaded for that version: it needs an update.
+ */
+export async function reloadOnce(
+  store: PartyStore,
+  env: Pick<PartyEnv, "serverContract" | "reload">
+): Promise<boolean> {
+  const server = String((await env.serverContract()) ?? "unknown");
+  if (store.reloadedFor.get() === server) return false;
+  store.reloadedFor.set(server);
+  env.reload();
+  return true;
 }
