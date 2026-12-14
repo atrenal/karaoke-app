@@ -3,12 +3,23 @@
 # throwaway registry (localhost:5000) and small stand-in images that answer /healthz
 # like the real server, so it takes seconds rather than real builds. CI runs it
 # (.github/workflows/update-script.yml). It replaces the karaoke-party container and
-# images and the compose volume: don't run it on a machine hosting a real party.
+# images and the compose volume, so outside CI it needs an explicit opt-in and refuses
+# to run where a party is installed:
 #
-#   ./scripts/test-update.sh
+#   KARAOKE_TEST_UPDATE=yes ./scripts/test-update.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+if [ "${CI:-}" != true ]; then
+  [ "${KARAOKE_TEST_UPDATE:-}" = yes ] ||
+    { echo "This test deletes the karaoke-party container, images and volume. Run it with KARAOKE_TEST_UPDATE=yes." >&2; exit 2; }
+  project="$(basename "$PWD" | tr '[:upper:]' '[:lower:]')"
+  if docker container inspect karaoke-party >/dev/null 2>&1 ||
+    docker volume inspect "${project}_karaoke-data" >/dev/null 2>&1; then
+    echo "A karaoke-party container or volume exists here; refusing to replace a real party." >&2
+    exit 2
+  fi
+fi
 R=localhost:5000/test/karaoke-party
 export KARAOKE_REMOTE_IMAGE=$R KARAOKE_UPDATE_TIMEOUT=20
 U=./scripts/update.sh
@@ -68,9 +79,9 @@ ARG CMD="node server.js"
 ENV CMD=$CMD
 CMD ["sh", "-c", "exec $CMD"]
 EOF
-docker compose down -v >/dev/null 2>&1 || true
 docker rm -f karaoke-update-registry >/dev/null 2>&1 || true
-docker run -d --name karaoke-update-registry -p 5000:5000 registry:2 >/dev/null
+docker run -d --name karaoke-update-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null
+docker compose down -v >/dev/null 2>&1 || true
 docker image rm -f karaoke-party:latest karaoke-party:previous >/dev/null 2>&1 || true
 docker build -q --build-arg GIT_COMMIT=0000000 -t karaoke-party:latest "$WORK" >/dev/null
 for c in aaaaaaa bbbbbbb ccccccc ddddddd; do
@@ -86,6 +97,8 @@ sleep 3
 expect_running 0000000
 
 step "Arguments"
+KARAOKE_UPDATE_TIMEOUT=abc run 1 status
+expect_out "KARAOKE_UPDATE_TIMEOUT must be whole seconds"
 run 1 --nope
 run 1 a b
 run 0 --help

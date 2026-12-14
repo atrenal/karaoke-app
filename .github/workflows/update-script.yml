@@ -19,6 +19,9 @@ on:
       - docker-compose.yml
       - .github/workflows/update-script.yml
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
