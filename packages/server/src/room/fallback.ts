@@ -81,6 +81,14 @@ export function setVideoFallback(room: Room, on: boolean): Ack<null> {
   return ok(null);
 }
 
+/** Host only. Guests search YouTube by name with yt-dlp when there's no API key. */
+export function setKeylessSearch(room: Room, on: boolean): Ack<null> {
+  room.state.keylessSearch = on;
+  room.deps.store.saveMeta(META_KEYS.keylessSearch, String(on));
+  room.changed();
+  return ok(null);
+}
+
 /**
  * Host only. The file of a song playing from it now stays; a download in progress
  * is cancelled, and its song fails.

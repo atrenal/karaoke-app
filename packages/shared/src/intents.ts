@@ -118,6 +118,15 @@ export const SetAutoplaySchema = z.object({
 export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
 
 /**
+ * Host only. On: with no YouTube API key, guests search YouTube by name through
+ * yt-dlp. Off by default.
+ */
+export const SetKeylessSearchSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
+/**
  * Host only. A song from the party's history (its queue item id there) joins the
  * queue again for the same singer: at its fair place, or next.
  */

@@ -102,9 +102,16 @@ function DemoSongCard({
   );
 }
 
-type CatalogBrowserProps = { onAdd(track: Track): void };
+type CatalogBrowserProps = {
+  onAdd(track: Track): void;
+  /** The host switched on YouTube search without an API key. */
+  keylessSearch?: boolean;
+};
 
-export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
+export function CatalogBrowser({
+  onAdd,
+  keylessSearch = false,
+}: CatalogBrowserProps) {
   const [query, setQuery] = useState("");
   const [artist, setArtist] = useState<string | null>(null);
   const { tracks, error } = useCatalog(query.trim());
@@ -154,7 +161,12 @@ export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
         </ul>
       )}
       {tracks && query.trim() && (
-        <YouTubeSearch key={query.trim()} query={query.trim()} onAdd={onAdd} />
+        <YouTubeSearch
+          key={query.trim()}
+          query={query.trim()}
+          onAdd={onAdd}
+          keyless={keylessSearch}
+        />
       )}
       {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
       {tracks && !query.trim() && !picked && (

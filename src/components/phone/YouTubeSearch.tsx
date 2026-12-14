@@ -15,6 +15,8 @@ type Props = {
   query: string;
   onAdd(track: Track): void;
   tokens?: () => string[];
+  /** Search by name works without an API key (the host switched yt-dlp on). */
+  keyless?: boolean;
 };
 
 /** Looks like a pasted YouTube link (the server checks it properly). */
@@ -22,7 +24,8 @@ const LINK = /(^|[/.])(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S/i;
 /** Just the link, from text the YouTube app shares around it ("Watch … https://…"). */
 const LINK_TOKEN = /\S*(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S*/i;
 
-function useSearchEnabled(): boolean {
+/** An API key on the server, or keyless search switched on by the host. */
+function useSearchEnabled(keyless = false): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let live = true;
@@ -31,7 +34,7 @@ function useSearchEnabled(): boolean {
       live = false;
     };
   }, []);
-  return enabled;
+  return enabled || keyless;
 }
 
 /**
@@ -42,11 +45,12 @@ export function YouTubeSearch({
   query,
   onAdd,
   tokens = storedPartyTokens,
+  keyless,
 }: Props) {
   const [result, setResult] = useState<YouTubeResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const searchable = useSearchEnabled();
+  const searchable = useSearchEnabled(keyless);
   const isLink = LINK.test(query);
 
   const run = () => {

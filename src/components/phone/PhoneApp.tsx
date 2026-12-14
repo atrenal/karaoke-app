@@ -129,7 +129,10 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
       />
       {tab === "search" && (
         <div data-testid="search-content">
-          <CatalogBrowser onAdd={addSong} />
+          <CatalogBrowser
+            onAdd={addSong}
+            keylessSearch={snapshot.rules.keylessSearch === "on"}
+          />
         </div>
       )}
       {tab === "queue" && (
