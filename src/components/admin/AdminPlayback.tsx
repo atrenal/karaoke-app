@@ -22,7 +22,8 @@ const PHASE_TEXT: Record<string, string> = {
   stopped: "Stopped",
 };
 
-function Seek({ connection, snapshot, serverNow }: Props) {
+/** Drag to any point of the playing song; sent on release. */
+export function Seek({ connection, snapshot, serverNow }: Props) {
   const item = snapshot.currentItem;
   const clock = snapshot.phase.clock;
   const [dragging, setDragging] = useState<number | null>(null);
@@ -35,8 +36,8 @@ function Seek({ connection, snapshot, serverNow }: Props) {
     setDragging(null);
   };
   return (
-    <label className="block text-sm text-gray-700">
-      <span className="flex justify-between">
+    <label className="block text-sm">
+      <span className="flex justify-between font-mono text-base">
         <span data-testid="playback-current-time">
           {formatDuration(position)}
         </span>
@@ -53,7 +54,7 @@ function Seek({ connection, snapshot, serverNow }: Props) {
         onChange={e => setDragging(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
-        className="w-full"
+        className="h-10 w-full cursor-pointer accent-purple-600"
       />
     </label>
   );

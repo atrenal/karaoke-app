@@ -10,6 +10,8 @@ import { useBuildInfo } from "@/party/useBuildInfo";
 import { useRoomLink } from "@/party/useRoomLink";
 import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
+import { GuestList } from "./GuestList";
+import { EndParty, SongGap } from "./PartySettings";
 
 const TABS = [
   ["playback", "Playback"],
@@ -41,7 +43,9 @@ function PartyStatus({ snapshot }: { snapshot: RoomSnapshot }) {
           : snapshot.queue.total}
       </dd>
       <dt className="text-gray-500">Songs per singer</dt>
-      <dd>{snapshot.rules.perSingerLimit}</dd>
+      <dd data-testid="per-singer-limit">
+        {snapshot.rules.perSingerLimit || "No limit"}
+      </dd>
       {build && (
         <>
           <dt className="text-gray-500">Version</dt>
@@ -132,7 +136,14 @@ export function AdminApp() {
           {tab === "queue" && (
             <AdminQueue connection={connection} snapshot={snapshot} />
           )}
-          {tab === "status" && <PartyStatus snapshot={snapshot} />}
+          {tab === "status" && (
+            <>
+              <PartyStatus snapshot={snapshot} />
+              <GuestList snapshot={snapshot} />
+              <SongGap connection={connection} snapshot={snapshot} />
+              <EndParty connection={connection} />
+            </>
+          )}
         </div>
       )}
     </main>

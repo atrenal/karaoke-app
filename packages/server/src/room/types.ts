@@ -26,6 +26,8 @@ export type RoomState = {
   guests: Map<string, GuestRecord>;
   lastScore: LastScore | null;
   scoresVersion: number;
+  /** In effect now: the host's setting, else the server default. */
+  durations: { bumperMs: number; scoreMs: number };
 };
 
 /** Everything the room needs from the outside world. Injected so tests control time. */
@@ -52,6 +54,8 @@ export type RoomStore = {
   saveQueue(queue: readonly QueueItem[]): void;
   appendHistory(entry: HistoryEntry): void;
   saveMeta(key: MetaKey, value: string): void;
+  /** Ends every current guest: kept for history, not loaded again. */
+  retireGuests(at: number): void;
 };
 
 export const META_KEYS = {
@@ -62,5 +66,7 @@ export const META_KEYS = {
   scoresVersion: "scores_version",
   lastScore: "last_score",
   snapshotVersion: "snapshot_version",
+  bumperMs: "bumper_ms",
+  scoreMs: "score_ms",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

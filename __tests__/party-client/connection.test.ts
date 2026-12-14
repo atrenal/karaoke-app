@@ -20,6 +20,7 @@ import { PendingIntents } from "@/party/pending-intents";
 import { hostSkip, sendPlayback, unlockHost } from "@/party/host";
 import { startHarness, type Harness } from "../party/socket-harness";
 import { snapshot } from "./fixtures";
+import { endParty } from "../../packages/server/src/room/party-commands.ts";
 
 function testEnv(over: Partial<PartyEnv> = {}): PartyEnv {
   return {
@@ -128,6 +129,21 @@ describe("PartyConnection on the party server", () => {
     const again = open("phone", first.store);
     const resumed = await until(again.connection, s => s.snapshot !== null);
     expect(resumed.snapshot!.you.guestId).toBe(guestId);
+  });
+
+  it("shows a phone the party's over and forgets its guest", async () => {
+    const code = await roomCode();
+    const { connection, store } = open("phone");
+    await until(connection, s => s.status === "needs-setup");
+    connection.register("Alice", code);
+    await until(connection, s => s.snapshot !== null);
+    endParty(h.party.room, false);
+    h.party.gateway.deps.partyEnded();
+    const ended = await until(connection, s => s.status === "ended");
+    expect(ended.snapshot).toBeNull();
+    expect(store.guestToken.get()).toBeNull();
+    connection.startOver();
+    expect(connection.getState().status).toBe("needs-setup");
   });
 
   it("sends a phone back to the form and forgets a wrong room code", async () => {

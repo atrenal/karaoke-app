@@ -1,5 +1,6 @@
 import {
   AddSongSchema,
+  EndPartySchema,
   HostUnlockSchema,
   JoinSchema,
   MoveSongSchema,
@@ -7,6 +8,7 @@ import {
   PlaybackSchema,
   RemoveSongSchema,
   ResyncSchema,
+  SetDurationsSchema,
   SetPinSchema,
   SkipSchema,
   TimeSyncSchema,
@@ -33,6 +35,8 @@ export const CLIENT_EVENTS = {
   hostUnlock: "host-unlock",
   setPin: "set-pin",
   tvClaim: "tv-claim",
+  setDurations: "set-durations",
+  endParty: "end-party",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -40,6 +44,8 @@ export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 export const SERVER_EVENTS = {
   snapshot: "room-snapshot",
   cheerTick: "cheer-tick",
+  /** To phones when the host ends the party: they forget their guest and show "party's over". */
+  partyEnded: "party-ended",
   /** Unacked failures (e.g. a dropped cheer batch is silent; this is for the rest). */
   error: "error",
 } as const;
@@ -62,6 +68,8 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.hostUnlock]: HostUnlockSchema,
   [CLIENT_EVENTS.setPin]: SetPinSchema,
   [CLIENT_EVENTS.tvClaim]: TvClaimSchema,
+  [CLIENT_EVENTS.setDurations]: SetDurationsSchema,
+  [CLIENT_EVENTS.endParty]: EndPartySchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -70,6 +78,8 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.playback,
   CLIENT_EVENTS.skip,
   CLIENT_EVENTS.tvClaim,
+  CLIENT_EVENTS.setDurations,
+  CLIENT_EVENTS.endParty,
 ];
 
 /** Events a socket may send before it has joined. */

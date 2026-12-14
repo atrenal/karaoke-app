@@ -27,6 +27,12 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
+function nonNegativeInt(value: string | undefined, fallback: number): number {
+  if (!value?.trim()) return fallback;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
 function port(value: string | undefined, fallback: number): number {
   const n = positiveInt(value, fallback);
   return n <= 65_535 ? n : fallback;
@@ -53,15 +59,15 @@ export function readConfig(env: Env = process.env): ServerConfig {
   return {
     port: port(env.PORT, 3000),
     dbPath: env.KARAOKE_DB || "data/karaoke.db",
-    perSingerLimit: positiveInt(
+    perSingerLimit: nonNegativeInt(
       env.PER_SINGER_LIMIT,
       PARTY_RULES.perSingerLimit
     ),
     bumperMs: scaled(
-      positiveInt(env.NEXT_SONG_DURATION, PHASE_DURATIONS_MS.bumper)
+      nonNegativeInt(env.NEXT_SONG_DURATION, PHASE_DURATIONS_MS.bumper)
     ),
     scoreMs: scaled(
-      positiveInt(env.RATING_ANIMATION_DURATION, PHASE_DURATIONS_MS.score)
+      nonNegativeInt(env.RATING_ANIMATION_DURATION, PHASE_DURATIONS_MS.score)
     ),
     timeScale,
     adminPinHash: env.ADMIN_PIN_HASH?.trim() || null,

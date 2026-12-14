@@ -92,7 +92,7 @@ export function buildSnapshot(
       isHost: viewer.isHost,
       tvRole,
     },
-    durations: { bumperMs: deps.bumperMs, scoreMs: deps.scoreMs },
+    durations: state.durations,
     rules: {
       perSingerLimit: deps.perSingerLimit,
       comingSoonCount: PARTY_RULES.comingSoonCount,

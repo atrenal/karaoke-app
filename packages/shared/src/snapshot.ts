@@ -60,7 +60,8 @@ export const RoomSnapshotSchema = z.object({
     scoreMs: z.number().int().nonnegative(),
   }),
   rules: z.object({
-    perSingerLimit: z.number().int().positive(),
+    /** 0 means no limit. */
+    perSingerLimit: z.number().int().nonnegative(),
     comingSoonCount: z.number().int().positive(),
     pinSet: z.boolean(),
   }),
