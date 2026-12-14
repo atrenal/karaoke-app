@@ -2,7 +2,7 @@
 
 // What the TV does while a YouTube song should be playing but isn't.
 import { useEffect, useRef, useState } from "react";
-import { YT_STATE } from "@/party/youtube";
+import { YT_STATE, pageHasBeenActive } from "@/party/youtube";
 
 /** Not playing for this long while it should be: the song fails. */
 export const STALL_LIMIT_MS = 45_000;
@@ -58,6 +58,38 @@ export function TapToStart({ onTap }: { onTap(): void }) {
       >
         ▶ Tap to start the video
       </button>
+    </div>
+  );
+}
+
+/**
+ * True once the browser lets the page play sound: at load if someone already
+ * clicked or pressed a key on it, or from their first click, tap or key press.
+ */
+export function useSoundAllowed(): boolean {
+  const [allowed, setAllowed] = useState(pageHasBeenActive);
+  useEffect(() => {
+    if (allowed) return;
+    const allow = () => setAllowed(true);
+    const events = ["pointerdown", "keydown"] as const;
+    for (const e of events) window.addEventListener(e, allow, true);
+    return () => {
+      for (const e of events) window.removeEventListener(e, allow, true);
+    };
+  }, [allowed]);
+  return allowed;
+}
+
+/** The video plays, muted, until someone clicks or presses a key on the TV. */
+export function SoundHint() {
+  return (
+    <div
+      data-testid="youtube-sound-hint"
+      className="absolute inset-x-0 top-6 z-30 flex justify-center"
+    >
+      <p className="rounded-full bg-black/70 px-6 py-3 text-xl text-white">
+        🔇 Click or press any key on this screen to turn the sound on
+      </p>
     </div>
   );
 }

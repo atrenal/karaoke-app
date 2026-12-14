@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { RoomSnapshot } from "@karaoke/shared";
 import { HostUnlock } from "@/components/host/HostUnlock";
@@ -59,6 +60,27 @@ function PartyStatus({ snapshot }: { snapshot: RoomSnapshot }) {
   );
 }
 
+const LINK =
+  "rounded-lg bg-purple-100 px-3 py-2 text-sm font-medium text-purple-800 focus:ring-2 focus:ring-purple-500";
+
+/** Back to the show: the TV screen for this room, or the guest's own phone page. */
+function ScreenLinks({ roomCode }: { roomCode: string }) {
+  return (
+    <nav className="flex gap-2" aria-label="Other screens">
+      <Link
+        data-testid="admin-open-tv"
+        href={`/tv?room=${encodeURIComponent(roomCode)}`}
+        className={LINK}
+      >
+        📺 TV screen
+      </Link>
+      <Link data-testid="admin-open-phone" href="/" className={LINK}>
+        🎤 Phone page
+      </Link>
+    </nav>
+  );
+}
+
 export function AdminApp() {
   const { connection, state } = useParty();
   const serverNow = useServerNow(500);
@@ -81,16 +103,19 @@ export function AdminApp() {
 
   return (
     <main className="min-h-screen bg-gray-50">
-      <header className="border-b bg-white px-4 py-3">
-        <h1
-          data-testid="app-title"
-          className="text-lg font-semibold text-gray-900"
-        >
-          Karaoke Party · Host
-        </h1>
-        <p data-testid="connection-status" className="text-sm text-gray-600">
-          {state.connected ? "Connected" : "Reconnecting…"}
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3">
+        <div>
+          <h1
+            data-testid="app-title"
+            className="text-lg font-semibold text-gray-900"
+          >
+            Karaoke Party · Host
+          </h1>
+          <p data-testid="connection-status" className="text-sm text-gray-600">
+            {state.connected ? "Connected" : "Reconnecting…"}
+          </p>
+        </div>
+        <ScreenLinks roomCode={snapshot.roomCode} />
       </header>
       {state.notice && (
         <p

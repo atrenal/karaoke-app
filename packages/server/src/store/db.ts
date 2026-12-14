@@ -75,6 +75,14 @@ export const MIGRATIONS: readonly string[] = [
      video_ids TEXT NOT NULL,
      fetched_at INTEGER NOT NULL
    );`,
+  // v6: the songbook, YouTube songs that were queued here, found by name later.
+  `CREATE TABLE songbook (
+     id TEXT PRIMARY KEY,
+     track TEXT NOT NULL,
+     search_text TEXT NOT NULL,
+     times INTEGER NOT NULL,
+     last_added_at INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;

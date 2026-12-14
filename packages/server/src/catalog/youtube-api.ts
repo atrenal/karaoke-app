@@ -33,11 +33,16 @@ export class YouTubeError extends Error {
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const HOSTS = /^(?:www\.|m\.|music\.)?(?:youtube\.com|youtube-nocookie\.com)$/;
 
+/** A YouTube link inside other text, as the YouTube app shares it ("Watch … https://youtu.be/…"). */
+const LINK_IN_TEXT =
+  /(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+/i;
+
 /** The video id in a pasted YouTube link (watch, youtu.be, shorts, embed, live), or null. */
 export function videoIdFromLink(text: string): string | null {
+  const link = text.match(LINK_IN_TEXT)?.[0] ?? text;
   let url: URL;
   try {
-    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    url = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`);
   } catch {
     return null;
   }
