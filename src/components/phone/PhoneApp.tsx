@@ -50,7 +50,15 @@ function useSongActions(
       return;
     }
     record(track);
-    const { position, etaAt } = reply.data;
+    const { position, etaAt, awaitingApproval } = reply.data;
+    if (awaitingApproval) {
+      show({
+        title: "Sent to the host",
+        message: `${track.title} joins the queue once the host approves it.`,
+        type: "success",
+      });
+      return;
+    }
     show({
       title: "Added to the queue!",
       message: `${track.title} is number ${position}, ${formatEta(etaAt, connection.serverNow())}.`,

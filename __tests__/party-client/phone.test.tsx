@@ -255,4 +255,40 @@ describe("PhoneApp", () => {
     fireEvent.click(screen.getByTestId("queue-tab"));
     expect(screen.getByTestId("empty-queue")).toBeInTheDocument();
   });
+
+  it("tells the guest when a song waits for approval, and lists it", async () => {
+    connection.replies["add-song"] = {
+      ok: true,
+      data: {
+        queueItemId: item(1).id,
+        awaitingApproval: true,
+        position: null,
+        etaAt: null,
+      },
+    };
+    const snap = asGuest({
+      requests: [item(1)],
+      rules: {
+        perSingerLimit: 0,
+        comingSoonCount: 3,
+        pinSet: true,
+        approvalRequired: true,
+      },
+    });
+    setParty({ status: "joined", snapshot: snap }, connection);
+    render(<PhoneApp />);
+    fireEvent.click((await screen.findAllByTestId("artist-item"))[0]);
+    fireEvent.click(screen.getAllByTestId("add-song-button")[0]);
+    const dialog = await screen.findByTestId("confirmation-dialog");
+    expect(dialog).toHaveTextContent("Sent to the host");
+
+    fireEvent.click(screen.getByTestId("queue-tab"));
+    const request = screen.getByTestId("my-request");
+    expect(request).toHaveTextContent("Waiting for the host to approve");
+    expect(screen.queryByTestId("empty-queue")).toBeNull();
+    fireEvent.click(within(request).getByTestId("remove-song-button"));
+    expect(connection.act).toHaveBeenCalledWith("remove-song", {
+      queueItemId: item(1).id,
+    });
+  });
 });

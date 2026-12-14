@@ -1,5 +1,6 @@
 import {
   AddSongSchema,
+  ApproveSongSchema,
   EndPartySchema,
   HostUnlockSchema,
   JoinSchema,
@@ -8,6 +9,7 @@ import {
   PlaybackSchema,
   RemoveSongSchema,
   ResyncSchema,
+  SetApprovalSchema,
   SetDurationsSchema,
   SetPinSchema,
   SkipSchema,
@@ -37,6 +39,8 @@ export const CLIENT_EVENTS = {
   tvClaim: "tv-claim",
   setDurations: "set-durations",
   endParty: "end-party",
+  setApproval: "set-approval",
+  approveSong: "approve-song",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -70,6 +74,8 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.tvClaim]: TvClaimSchema,
   [CLIENT_EVENTS.setDurations]: SetDurationsSchema,
   [CLIENT_EVENTS.endParty]: EndPartySchema,
+  [CLIENT_EVENTS.setApproval]: SetApprovalSchema,
+  [CLIENT_EVENTS.approveSong]: ApproveSongSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -80,6 +86,8 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.tvClaim,
   CLIENT_EVENTS.setDurations,
   CLIENT_EVENTS.endParty,
+  CLIENT_EVENTS.setApproval,
+  CLIENT_EVENTS.approveSong,
 ];
 
 /** Events a socket may send before it has joined. */

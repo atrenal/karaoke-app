@@ -40,6 +40,8 @@ export function bootState(
     roomCode,
     queue,
     guests: new Map(loaded.guests.map(g => [g.id, g])),
+    requests: loaded.requests,
+    approvalRequired: meta.approvalRequired,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

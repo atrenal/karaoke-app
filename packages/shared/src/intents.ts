@@ -69,13 +69,30 @@ export const AddSongSchema = z.object({
 });
 export const AddSongResultSchema = z.object({
   queueItemId: QueueItemIdSchema,
+  /** True when the song waits for the host's approval; position and etaAt are null then. */
+  awaitingApproval: z.boolean(),
   /** 1-based among pending songs, after fair-rotation placement. */
-  position: z.number().int().positive(),
+  position: z.number().int().positive().nullable(),
   /** Null while the room is stopped or the current song is paused. */
   etaAt: z.number().int().nullable(),
 });
 
 export const RemoveSongSchema = z.object({
+  actionId: ActionIdSchema,
+  queueItemId: QueueItemIdSchema,
+});
+
+/**
+ * Host only. While required, guests' songs wait as requests until approved.
+ * Turning it off queues every waiting request, oldest first.
+ */
+export const SetApprovalSchema = z.object({
+  actionId: ActionIdSchema,
+  required: z.boolean(),
+});
+
+/** Host only. Queues a waiting request. Rejecting one is remove-song. */
+export const ApproveSongSchema = z.object({
   actionId: ActionIdSchema,
   queueItemId: QueueItemIdSchema,
 });
@@ -181,6 +198,8 @@ export type AddSong = z.infer<typeof AddSongSchema>;
 export type AddSongResult = z.infer<typeof AddSongResultSchema>;
 export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
+export type SetApproval = z.infer<typeof SetApprovalSchema>;
+export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;
 export type VoteSkip = z.infer<typeof VoteSkipSchema>;
