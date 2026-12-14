@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { CHEER_EMOJIS, type CheerEmoji, type Singer } from "@karaoke/shared";
+import { CheerButton } from "./CheerButton";
 
 type CheerPageProps = {
   singer: Singer;
@@ -43,16 +44,13 @@ export function CheerPage({ singer, mine, onCheer, onClose }: CheerPageProps) {
       </div>
       <div className="mt-4 grid flex-1 grid-cols-2 grid-rows-3 gap-3">
         {CHEER_EMOJIS.map(emoji => (
-          <button
+          <CheerButton
             key={emoji}
-            type="button"
-            data-testid="cheer-page-button"
-            aria-label={`Cheer ${emoji}`}
-            onClick={() => onCheer(emoji)}
-            className="touch-manipulation select-none rounded-3xl bg-white/15 text-6xl transition-transform active:scale-90 focus:ring-2 focus:ring-white"
-          >
-            {emoji}
-          </button>
+            emoji={emoji}
+            testId="cheer-page-button"
+            onCheer={onCheer}
+            className="rounded-3xl bg-white/15 text-6xl"
+          />
         ))}
       </div>
     </section>

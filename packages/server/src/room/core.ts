@@ -16,6 +16,7 @@ import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
+import { Soundboard } from "./soundboard.ts";
 import { TvRoles } from "./tv-roles.ts";
 import {
   VOTE_CHECK_MS,
@@ -58,6 +59,7 @@ export class Room {
   /** Skip votes for the song on stage. Memory only: a restart stops the song anyway. */
   readonly votes: SkipVotes = { itemId: null, voters: new Set() };
   readonly cheering: Cheering;
+  readonly soundboard: Soundboard;
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
   /**
@@ -93,6 +95,7 @@ export class Room {
         for (const listener of this.tickListeners) listener(tick);
       },
     });
+    this.soundboard = new Soundboard(deps.clock);
     this.state = bootState(deps.store, loaded, deps.clock.now(), {
       roomCode: deps.roomCode ?? null,
       bumperMs: deps.bumperMs,
@@ -285,6 +288,7 @@ export class Room {
     if (this.voteTimer !== null) this.deps.clock.clearTimeout(this.voteTimer);
     this.voteTimer = null;
     this.cheering.dispose();
+    this.soundboard.dispose();
     this.tickListeners.clear();
     this.tv.dispose();
     this.phaseTimer = null;

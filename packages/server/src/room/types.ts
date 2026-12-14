@@ -27,6 +27,8 @@ export type RoomState = {
   /** Guests' songs waiting for the host's approval, oldest first. */
   requests: QueueItem[];
   approvalRequired: boolean;
+  /** Guests may play soundboard sounds on the TV. */
+  soundboard: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -74,6 +76,7 @@ export const META_KEYS = {
   bumperMs: "bumper_ms",
   scoreMs: "score_ms",
   approvalRequired: "approval_required",
+  soundboard: "soundboard",
   requests: "song_requests",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

@@ -4,7 +4,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
 import { Seek } from "@/components/admin/AdminPlayback";
 import { AdminQueue } from "@/components/admin/AdminQueue";
-import { SongGap } from "@/components/admin/PartySettings";
+import { SongGap, SoundboardSwitch } from "@/components/admin/PartySettings";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import type { PartyConnection } from "@/party/connection";
@@ -56,6 +56,7 @@ export function TvHostPanel({
           <PlaybackButtons connection={connection} snapshot={snapshot} dark />
           <AdminQueue connection={connection} snapshot={snapshot} />
           <SongGap connection={connection} snapshot={snapshot} />
+          <SoundboardSwitch connection={connection} snapshot={snapshot} />
           {mirror && (
             <button
               type="button"

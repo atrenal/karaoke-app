@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **6** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -409,6 +409,22 @@ see the empty lobby, with the new code if there is one.
   each tick (`averageMeter`). Paused time doesn't count.
 - **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
   Distinct cheerers are guests with at least one counted tap, so never the singer.
+
+## Soundboard
+
+- Guests play short sounds on the TV: `applause`, `airhorn`, `drumroll` and `rimshot`
+  (`SOUNDS`). The TV makes them itself with the Web Audio API, so there are no sound
+  files.
+- **Off by default.** The host turns it on or off with `set-soundboard`
+  (`{ actionId, enabled }`, host only). The setting is stored in SQLite meta and shows
+  in `rules.soundboard`. Phones show the buttons only while it is on.
+- Phones send `play-sound` (`{ sound }`), unacked. The server drops it silently while
+  the soundboard is off, from a socket with no guest (TV, admin), or over a rate limit:
+  each guest has a bucket of 2 sounds refilled one every 5 s, and no sound starts within
+  1.5 s of the last one in the room (`SOUNDBOARD_RULES`).
+- A sound that gets through goes to every joined socket as `sound` (`{ seq, sound,
+guestId }`, not part of the snapshot). Only the main TV plays it, at the room volume,
+  and not while the room is muted.
 
 ## Scoring
 

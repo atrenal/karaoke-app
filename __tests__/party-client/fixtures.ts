@@ -98,6 +98,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       comingSoonCount: 3,
       pinSet: false,
       approvalRequired: false,
+      soundboard: false,
       ...rules,
     },
     ...rest,
