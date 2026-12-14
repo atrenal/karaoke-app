@@ -71,6 +71,12 @@ print_qr() {
     "$1" || true
 }
 
+# The commit an image was built from (empty when there's no image).
+image_commit() {
+  "${DOCKER[@]}" image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null |
+    sed -n 's/^GIT_COMMIT=//p' || true
+}
+
 command -v docker >/dev/null 2>&1 || install_docker
 pick_docker
 
@@ -80,10 +86,13 @@ flock -n 9 || die "Another install or update is running."
 
 say "Building and starting the party server on port $PORT…"
 OLD_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest 2>/dev/null || true)"
+OLD_COMMIT="$(image_commit karaoke-party:latest)"
 "${DOCKER[@]}" compose build
 # Keep the version this replaced, for ./scripts/update.sh rollback (after a good build only).
+# Building the same commit again replaces nothing, so the rollback version stays.
 NEW_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest)"
-if [ -n "$OLD_IMAGE" ] && [ "$OLD_IMAGE" != "$NEW_IMAGE" ]; then
+if [ -n "$OLD_IMAGE" ] && [ "$OLD_IMAGE" != "$NEW_IMAGE" ] &&
+  { [ "$GIT_COMMIT" = unknown ] || [ "$OLD_COMMIT" != "$GIT_COMMIT" ]; }; then
   "${DOCKER[@]}" tag "$OLD_IMAGE" karaoke-party:previous
 fi
 "${DOCKER[@]}" compose up -d --no-build --remove-orphans
