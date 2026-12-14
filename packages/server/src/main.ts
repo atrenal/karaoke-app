@@ -2,7 +2,7 @@
 // it, the party's HTTP routes and Socket.IO from one HTTP server.
 // `npm run party:server` runs the same server without the web app.
 import nextModule from "next";
-import { createParty, MOCK_CATALOG } from "./app.ts";
+import { createParty } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
 
@@ -40,12 +40,21 @@ function dbAnswers(): boolean {
   }
 }
 
+// The party is created after the server it attaches to, so search reaches it lazily.
 const httpServer = createHttpServer(
-  MOCK_CATALOG.search,
+  {
+    local: (query, limit) => party.catalog.search(query, limit),
+    remote: request => party.catalog.remote!(request),
+  },
   await webApp(),
   dbAnswers
 );
-const party = createParty({ config, httpServer, catalog: MOCK_CATALOG });
+const party = createParty({ config, httpServer });
+if (!config.youtubeApiKey) {
+  console.log(
+    "[party] no YOUTUBE_API_KEY: guests can add YouTube songs by link, not search"
+  );
+}
 
 httpServer.on("error", error => {
   console.error(`[party] can't listen on :${config.port}:`, error.message);

@@ -74,8 +74,19 @@ print_qr() {
 command -v docker >/dev/null 2>&1 || install_docker
 pick_docker
 
+# One install or update at a time (scripts/update.sh takes the same lock).
+exec 9>.update.lock
+flock -n 9 || die "Another install or update is running."
+
 say "Building and starting the party server on port $PORT…"
-"${DOCKER[@]}" compose up -d --build --remove-orphans
+OLD_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest 2>/dev/null || true)"
+"${DOCKER[@]}" compose build
+# Keep the version this replaced, for ./scripts/update.sh rollback (after a good build only).
+NEW_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest)"
+if [ -n "$OLD_IMAGE" ] && [ "$OLD_IMAGE" != "$NEW_IMAGE" ]; then
+  "${DOCKER[@]}" tag "$OLD_IMAGE" karaoke-party:previous
+fi
+"${DOCKER[@]}" compose up -d --no-build --remove-orphans
 wait_healthy
 
 say "Running the self-test (a throwaway copy; your party isn't touched)…"

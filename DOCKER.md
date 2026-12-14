@@ -14,7 +14,81 @@ catalog until a real source lands.
 ```
 
 It prints the phone link with the room code, a QR code to scan, and the TV and host
-links. Run it again to update. `KARAOKE_PORT` changes the host port (default 3967).
+links. `KARAOKE_PORT` changes the host port (default 3967). To update afterwards, use
+`scripts/update.sh` (next section).
+
+## Updating and rolling back
+
+`scripts/update.sh` works on installs run with Docker Compose (`install-ubuntu.sh` or
+`docker compose up`), not on a container started with plain `docker run`.
+
+```bash
+./scripts/update.sh              # newest version (ghcr.io/atrenal/karaoke-party:latest)
+./scripts/update.sh list         # last 15 pushes to main: * running, d = image ready
+./scripts/update.sh abc1234      # a commit (image tag sha-abc1234)
+./scripts/update.sh v0.2.0       # a release tag (image tag 0.2.0)
+./scripts/update.sh rollback     # swap back to the previous version; again to undo
+./scripts/update.sh status       # running version and commit, and the rollback target
+./scripts/update.sh --build [c]  # build commit c (default: main on GitHub) here
+```
+
+How it works:
+
+- **Images.** `docker-publish.yml` pushes `latest` and `main` for every push to
+  `main`, `sha-<7 chars>` for every push, and `X.Y.Z`, `X.Y` and `X` for `vX.Y.Z` git
+  tags, for amd64 and arm64. Commits from before the update script have no `sha-`
+  image; use `--build` for those. The package is public, so pulls need no login. If
+  you ever make it private, run `docker login ghcr.io -u <you>` once with a token that
+  has `read:packages`.
+- **Switch.** The chosen image is tagged `karaoke-party:latest`, which is what
+  `docker-compose.yml` runs, and the one it replaces is kept as
+  `karaoke-party:previous`. `docker compose up -d --no-build` then recreates the
+  container on the same volume. `rollback` swaps the two tags, so it needs no
+  download. Older downloaded versions are untagged after a good switch to save disk.
+- **Health check and automatic rollback.** After the restart the script waits up to
+  90 seconds for `/healthz` from a container running the new image. If the new
+  version crashes, never answers or never starts (a compose error, say), it prints
+  its log, puts the previous image back and restarts it. `rollback` still goes where
+  it went before the failed attempt, and the script exits with an error.
+- **Backups.** Before each switch the running server copies its database to
+  `/data/backups/karaoke-<time>.db` (`VACUUM INTO`, safe while it runs). The last 10
+  are kept. If the backup fails (a full disk, say), nothing is switched. When the
+  server isn't running, there's nothing to back up and the switch goes ahead.
+  The backups live in the same volume, so they protect against a bad version, not a
+  lost disk; copy them off the machine with
+  `docker compose cp karaoke-party:/data/backups ./karaoke-backups`.
+- **Restoring a backup.** Rolling back the code doesn't roll back the data. To put a
+  backup back, stop the server, check the backup, keep a copy of the current
+  database, then copy the backup over it:
+
+  ```bash
+  docker compose stop karaoke-party
+  docker compose run --rm --no-deps karaoke-party ls /data/backups   # pick one
+  docker compose run --rm --no-deps -e B=/data/backups/karaoke-<time>.db \
+    --entrypoint sh karaoke-party -c 'set -e
+    node -e "const { DatabaseSync } = require(\"node:sqlite\");
+      const r = new DatabaseSync(process.env.B, { readOnly: true }).prepare(\"PRAGMA integrity_check\").get();
+      if (r.integrity_check !== \"ok\") { console.error(r); process.exit(1); }"
+    for f in /data/karaoke.db*; do cp "$f" "/data/backups/before-restore-${f##*/}"; done
+    cp "$B" /data/karaoke.db && rm -f /data/karaoke.db-wal /data/karaoke.db-shm'
+  docker compose start karaoke-party
+  ```
+
+- **Your checkout.** Updating to the newest version first fast-forwards this clone
+  when it's on a clean `main`, so the restart already uses the new
+  `docker-compose.yml` and scripts. Otherwise it says so and goes on with the
+  compose file you have. Pinning a commit or rolling back leaves the clone alone.
+- **Settings** come from `.env`. The port stays the one the container runs on now
+  unless `KARAOKE_PORT` is set. Other settings given only on the install's command
+  line are not remembered: put them in `.env`.
+- **One at a time.** The update and install scripts share a lock (`.update.lock`),
+  so two can't run at once.
+
+`--build` uses `git archive` of the commit as the build context, so it never touches
+your working tree, and builds offline from commits already fetched. Re-running
+`install-ubuntu.sh` still works: it rebuilds from the checkout and, once the build
+succeeds, keeps the version it replaced as `previous`. It takes no backup and has no
+automatic rollback, so prefer `update.sh` (or `update.sh --build`) for updates.
 
 ## Quick start
 

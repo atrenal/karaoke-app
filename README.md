@@ -4,10 +4,9 @@ Karaoke for a room full of friends. Guests queue songs from their phones, the TV
 shows who's up and the lyrics, and a host keeps things moving.
 
 > **Status: mid-rewrite.** This fork started as Karaoke For Jellyfin. The Jellyfin
-> layer is gone; songs come from a small built-in **mock catalog** (placeholder
-> lyrics, no audio, plus one **demo song** with real music and timed lyrics) until
-> the first real source (YouTube) lands. Cheering, vote
-> skip, scoring and the leaderboard arrive in the next pull requests.
+> layer is gone. Songs come from **YouTube** (see [YouTube songs](#youtube-songs)) and
+> a small built-in **mock catalog** (placeholder lyrics, no audio, plus one **demo
+> song** with real music and timed lyrics).
 
 Three screens, all served by one process:
 
@@ -20,6 +19,22 @@ Three screens, all served by one process:
 3. **Host** (`/admin?room=CODE`): unlock with the host PIN, then play/pause, restart, skip,
    stop, seek, volume and mute, reorder or remove queued songs, and see who's in
    the party.
+
+## YouTube songs
+
+- **Add a song:** on the phone, paste a YouTube link (from the YouTube app's Share
+  button) into the song search and tap **Find this YouTube video**. Karaoke videos
+  with the lyrics on screen work best. No setup or API key is needed.
+- **Search by name (optional):** set `YOUTUBE_API_KEY` (see
+  [`.env.example`](.env.example)) and phones also get **Search YouTube**. The free
+  quota allows about 99 searches a day; repeated searches are cached.
+- **No ads:** sign the TV's browser in to a YouTube Premium account once. Open the
+  TV's host panel (**H**, a remote's menu key, or arrow to the hidden ⚙ in the
+  bottom-left corner and press OK), enter the PIN, and use **Sign in to YouTube**.
+  The browser stays signed in. Use Chrome; other browsers may hide the sign-in from
+  the player. That account's history will list every song guests play.
+- Videos whose owners block playing them outside YouTube are skipped and marked as
+  failed.
 
 ## How it works
 
@@ -57,8 +72,35 @@ code and the links:
   40 seconds of music with lyrics. If the TV asks, tap **Tap to turn on the music**.
 - **Host:** open the printed `/admin?room=CODE` link and choose the host PIN.
 
-Run it again to update; the party stays on its volume. `KARAOKE_PORT=8080
-./scripts/install-ubuntu.sh` uses another port.
+`KARAOKE_PORT=8080 ./scripts/install-ubuntu.sh` uses another port.
+
+### Updating and rolling back
+
+Once it's installed, `scripts/update.sh` switches versions in about a minute. It
+downloads the ready-made image GitHub publishes for each push to `main` (only the
+layers that changed), restarts the server, and keeps the party: room code, PIN,
+guests, queue and scores.
+
+```bash
+./scripts/update.sh              # newest version
+./scripts/update.sh list         # recent versions, newest first (* = running)
+./scripts/update.sh abc1234      # the version built from that commit
+./scripts/update.sh rollback     # back to the version before (run again to undo)
+./scripts/update.sh status       # what's running, and what rollback goes back to
+./scripts/update.sh --build      # build main here instead of downloading it
+```
+
+Before each switch it backs up the database to `/data/backups` in the volume (last 10
+kept), and stops if the backup fails. After it, it waits for `/healthz` from the new
+version; if that version crashes or doesn't answer within 90 seconds, it puts the old
+one back by itself. Phones and the TV reconnect on their own.
+
+No setup is needed beyond a Compose install (`install-ubuntu.sh` or `docker compose
+up`). The image is public at `ghcr.io/atrenal/karaoke-party`; a push to `main` gets
+its image a few minutes after it lands (shown with `d` in `update.sh list`). Commits
+from before the update script, or without an image, can be built on the server with
+`--build <commit>`. Backups, restoring one and the fine print are in
+[DOCKER.md](DOCKER.md#updating-and-rolling-back).
 
 To check an install at any time without touching the party:
 
@@ -103,6 +145,7 @@ All optional; see [`.env.example`](.env.example).
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`               |
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `10000`           |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `10000`           |
+| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_           |
 
 ## Project structure
 

@@ -23,6 +23,7 @@ import { CheerPad } from "./CheerPad";
 import { JoinForm } from "./JoinForm";
 import { MySongs } from "./MySongs";
 import { PhoneQueue } from "./PhoneQueue";
+import { ProfileEditor } from "./ProfileEditor";
 import { StatusScreen } from "./StatusScreen";
 
 type Dialog = { title: string; message: string; type: "success" | "error" };
@@ -89,6 +90,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
   const serverNow = useServerNow(1000);
   const [tab, setTab] = useState<TabType>("search");
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [editing, setEditing] = useState(false);
   const history = useTrackHistory(snapshot.you.guestId);
   // Stable, so the dialog's auto-close timer survives the clock re-rendering.
   const closeDialog = useCallback(() => setDialog(null), []);
@@ -107,7 +109,15 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         userName={me ? `${me.avatarEmoji} ${me.name}` : ""}
         error={state.notice}
         hostHref={`/admin?room=${snapshot.roomCode}`}
+        onEditProfile={me ? () => setEditing(true) : undefined}
       />
+      {editing && me && (
+        <ProfileEditor
+          connection={connection}
+          me={me}
+          onClose={() => setEditing(false)}
+        />
+      )}
       <CheerPad connection={connection} snapshot={snapshot} onCheer={cheer} />
       <NavigationTabs
         activeTab={tab}

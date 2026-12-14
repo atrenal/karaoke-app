@@ -8,7 +8,9 @@ import {
   positionAt,
   type Ack,
   type Playback,
+  type Clock as PlaybackClock,
   type PlaybackReport,
+  type QueueItem,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
 import { pendingItems } from "./queue-ops.ts";
@@ -118,14 +120,27 @@ export function hostSkip(room: Room): Ack<null> {
   return ok(null);
 }
 
+/**
+ * A YouTube video found by link has only an estimated length until the TV's player
+ * knows it. Returns the item with the corrected length.
+ */
+function correctDuration(room: Room, item: QueueItem, durationSec?: number) {
+  const known = item.track.durationSec;
+  if (item.track.source !== "youtube" || durationSec === undefined) return item;
+  if (Math.abs(durationSec - known) <= 1) return item;
+  const fixed = { ...item, track: { ...item.track, durationSec } };
+  room.saveQueue(room.state.queue.map(i => (i.id === item.id ? fixed : i)));
+  return fixed;
+}
+
 /** Main TV only (checked by the gateway). Stale reports for other items are ignored. */
 export function playbackReport(room: Room, report: PlaybackReport): Ack<null> {
   const { phase, clock, currentItemId } = room.state.phase;
-  const item = room.current();
+  const current = room.current();
   if (
     phase !== "song" ||
     !clock ||
-    !item ||
+    !current ||
     report.queueItemId !== currentItemId
   ) {
     return ok(null);
@@ -134,15 +149,30 @@ export function playbackReport(room: Room, report: PlaybackReport): Ack<null> {
     room.finishCurrent("completed");
   } else if (report.kind === "error") {
     room.finishCurrent("failed");
-  } else if (clock.rate === 1) {
-    const expected = positionAt(clock, room.now(), item.track.durationSec);
-    if (needsReanchor(expected, report.positionSec)) {
-      room.setClock({
-        anchorServerMs: room.now(),
-        anchorPositionSec: Math.min(report.positionSec, item.track.durationSec),
-        rate: 1,
-      });
-    }
+  } else {
+    progress(room, clock, current, report);
   }
   return ok(null);
+}
+
+/** Re-anchors on drift while playing, or when the song's length was corrected. */
+function progress(
+  room: Room,
+  clock: PlaybackClock,
+  current: QueueItem,
+  report: Extract<PlaybackReport, { kind: "progress" }>
+) {
+  const item = correctDuration(room, current, report.durationSec);
+  const duration = item.track.durationSec;
+  // Past the known end (a live or over-long video on its estimate), a report must
+  // not re-anchor, or it would push the end fallback out forever.
+  const position = Math.min(report.positionSec, duration);
+  const expected = positionAt(clock, room.now(), duration);
+  const drifted = clock.rate === 1 && needsReanchor(expected, position);
+  if (item === current && !drifted) return;
+  room.setClock({
+    anchorServerMs: room.now(),
+    anchorPositionSec: position,
+    rate: clock.rate,
+  });
 }

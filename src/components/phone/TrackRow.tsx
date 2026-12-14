@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon } from "@heroicons/react/24/outline";
-import type { Track } from "@karaoke/shared";
+import { hasEstimatedLength, type Track } from "@karaoke/shared";
 import { formatDuration } from "@/party/format";
 
 type TrackRowProps = { track: Track; onAdd(track: Track): void };
@@ -20,7 +20,10 @@ export function TrackRow({ track, onAdd }: TrackRowProps) {
           {track.title}
         </p>
         <p data-testid="song-artist" className="text-sm text-gray-600 truncate">
-          {track.artist} · {formatDuration(track.durationSec)}
+          {track.artist}
+          {hasEstimatedLength(track)
+            ? ""
+            : ` · ${formatDuration(track.durationSec)}`}
           {track.kind === "video" ? " · video" : ""}
         </p>
       </div>

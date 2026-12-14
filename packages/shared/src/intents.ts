@@ -140,6 +140,12 @@ export const PlaybackReportSchema = z.discriminatedUnion("kind", [
     kind: z.literal("progress"),
     queueItemId: QueueItemIdSchema,
     positionSec: z.number().nonnegative(),
+    /** The media's real length, when the catalog only had an estimate (YouTube). */
+    durationSec: z
+      .number()
+      .positive()
+      .max(4 * 60 * 60)
+      .optional(),
   }),
   z.object({ kind: z.literal("ended"), queueItemId: QueueItemIdSchema }),
   z.object({

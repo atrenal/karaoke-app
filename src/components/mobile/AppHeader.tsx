@@ -11,6 +11,8 @@ interface AppHeaderProps {
   error: string | null;
   /** The host screen for this room; it still asks for the PIN. */
   hostHref?: string;
+  /** Shows an "Edit profile" button next to the host link. */
+  onEditProfile?: () => void;
 }
 
 export function AppHeader({
@@ -18,6 +20,7 @@ export function AppHeader({
   userName,
   error,
   hostHref,
+  onEditProfile,
 }: AppHeaderProps) {
   return (
     <>
@@ -27,15 +30,27 @@ export function AppHeader({
             <h1 className="text-lg font-semibold text-gray-900">
               Karaoke Party
             </h1>
-            {hostHref && (
-              <a
-                href={hostHref}
-                data-testid="host-link"
-                className="rounded-lg px-3 py-1 text-sm font-medium text-purple-700 hover:bg-purple-50 focus:ring-2 focus:ring-purple-500"
-              >
-                Host
-              </a>
-            )}
+            <div className="flex items-center gap-1">
+              {onEditProfile && (
+                <button
+                  type="button"
+                  data-testid="edit-profile-button"
+                  onClick={onEditProfile}
+                  className="rounded-lg px-3 py-1 text-sm font-medium text-purple-700 hover:bg-purple-50 focus:ring-2 focus:ring-purple-500"
+                >
+                  Edit profile
+                </button>
+              )}
+              {hostHref && (
+                <a
+                  href={hostHref}
+                  data-testid="host-link"
+                  className="rounded-lg px-3 py-1 text-sm font-medium text-purple-700 hover:bg-purple-50 focus:ring-2 focus:ring-purple-500"
+                >
+                  Host
+                </a>
+              )}
+            </div>
           </div>
           <div className="flex items-center mt-1">
             <div
