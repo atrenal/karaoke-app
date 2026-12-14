@@ -56,6 +56,8 @@ export type RoomStore = {
   saveGuest(guest: GuestRecord): void;
   saveQueue(queue: readonly QueueItem[]): void;
   appendHistory(entry: HistoryEntry): void;
+  /** A finished song by its queue item id, or null. */
+  findHistory(queueItemId: string): HistoryEntry | null;
   saveMeta(key: MetaKey, value: string): void;
   /** Ends every current guest: kept for history, not loaded again. */
   retireGuests(at: number): void;

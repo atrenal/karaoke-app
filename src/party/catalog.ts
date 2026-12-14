@@ -3,6 +3,8 @@
 import {
   CATALOG_SEARCH,
   CatalogSearchResultSchema,
+  HistoryPageSchema,
+  type HistoryPage,
   type Track,
 } from "@karaoke/shared";
 
@@ -81,4 +83,16 @@ export function youtubeSearchEnabled(
 /** For tests. */
 export function forgetYouTubeSearchEnabled(): void {
   searchEnabled = null;
+}
+
+/** The party's finished songs, newest first (GET /api/history). */
+export async function fetchPartyHistory(
+  limit = 30,
+  fetchImpl: typeof fetch = fetch
+): Promise<HistoryPage> {
+  const res = await fetchImpl(`/api/history?limit=${limit}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`History failed (${res.status})`);
+  return HistoryPageSchema.parse(await res.json());
 }
