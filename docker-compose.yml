@@ -19,6 +19,8 @@ services:
       - PER_SINGER_LIMIT=${PER_SINGER_LIMIT:-3}
       - NEXT_SONG_DURATION=${NEXT_SONG_DURATION:-15000}
       - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-15000}
+      # Optional: search YouTube by name. Without it, guests paste YouTube links.
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
     volumes:
       # The party database (KARAOKE_DB=/data/karaoke.db): guests, the queue,
       # history and scores survive restarts. A named volume, so it's writable by

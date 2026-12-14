@@ -103,6 +103,7 @@ All optional; see [`.env.example`](.env.example).
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting                                                                                                                    | `3`               |
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms                                                                                                                              | `15000`           |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms                                                                                                                                  | `15000`           |
+| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_           |
 
 ## Project structure
 

@@ -14,6 +14,7 @@ import {
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
 import { TrackRow } from "./TrackRow";
+import { YouTubeSearch } from "./YouTubeSearch";
 
 const DEBOUNCE_MS = 250;
 
@@ -128,7 +129,7 @@ export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
               setQuery(e.target.value);
               setArtist(null);
             }}
-            placeholder="Search songs or artists"
+            placeholder="Search songs, or paste a YouTube link"
             className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
             maxLength={100}
           />
@@ -151,6 +152,9 @@ export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
             <TrackRow key={t.id} track={t} onAdd={onAdd} />
           ))}
         </ul>
+      )}
+      {tracks && query.trim() && (
+        <YouTubeSearch key={query.trim()} query={query.trim()} onAdd={onAdd} />
       )}
       {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
       {tracks && !query.trim() && !picked && (

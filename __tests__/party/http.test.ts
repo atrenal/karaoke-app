@@ -10,6 +10,8 @@ import {
 } from "@karaoke/shared";
 import { createParty, MOCK_CATALOG } from "../../packages/server/src/app.ts";
 import { readConfig } from "../../packages/server/src/config.ts";
+import { REMOTE_SEARCH_LIMITS } from "../../packages/server/src/catalog/remote-search.ts";
+import { joinGuest } from "../../packages/server/src/room/guests.ts";
 import {
   createHttpServer,
   type WebApp,
@@ -141,5 +143,99 @@ describe("party HTTP routes", () => {
     socket.close();
     await party.close();
     server = null;
+  });
+});
+
+describe("YouTube search over HTTP", () => {
+  const VIDEO = "dQw4w9WgXcQ";
+  const oembed = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({ title: "Adele - Hello", author_name: "KaraFun" })
+      )
+  );
+
+  async function partyServer() {
+    server = createHttpServer({
+      local: (q, limit) => party.catalog.search(q, limit),
+      remote: r => party.catalog.remote!(r),
+    });
+    const party = createParty({
+      config: readConfig({ KARAOKE_DB: ":memory:" }),
+      httpServer: server,
+      fetch: oembed as unknown as typeof fetch,
+    });
+    await new Promise<void>(r => server!.listen(0, r));
+    const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+    const joined = joinGuest(party.room, { name: "Alice" });
+    const token = joined.ok ? joined.data.guestToken! : "";
+    const search = (q: string, headers: Record<string, string> = {}) =>
+      fetch(
+        `${base}/api/catalog/search?${new URLSearchParams({ q, source: "youtube" })}`,
+        { headers }
+      );
+    return { party, search, token };
+  }
+
+  it("needs a guest or host token", async () => {
+    const { party, search } = await partyServer();
+    for (const headers of [
+      {},
+      { [CATALOG_SEARCH.tokenHeader]: "x".repeat(40) },
+    ]) {
+      const res = await search("hello", headers);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toMatchObject({ code: "NOT_JOINED" });
+    }
+    await party.close();
+  });
+
+  it("adds a pasted link, which add-song then resolves", async () => {
+    const { party, search, token } = await partyServer();
+    const res = await search(`https://youtu.be/${VIDEO}`, {
+      [CATALOG_SEARCH.tokenHeader]: token,
+    });
+    const body = CatalogSearchResultSchema.parse(await res.json());
+    expect(body.tracks.map(t => t.id)).toEqual([`youtube:${VIDEO}`]);
+    expect(party.catalog.resolve(`youtube:${VIDEO}`)?.title).toBe("Hello");
+    await party.close();
+  });
+
+  it("falls back to local songs with a notice when search isn't set up", async () => {
+    const { party, search, token } = await partyServer();
+    const res = await search("soundcheck", {
+      [CATALOG_SEARCH.tokenHeader]: token,
+    });
+    const body = CatalogSearchResultSchema.parse(await res.json());
+    expect(body.notice).toMatch(/Paste a YouTube link/);
+    expect(body.tracks.map(t => t.source)).toEqual(["mock", "mock"]);
+    await party.close();
+  });
+
+  it("rate limits each guest", async () => {
+    const { party, search, token } = await partyServer();
+    const headers = { [CATALOG_SEARCH.tokenHeader]: token };
+    for (let i = 0; i < REMOTE_SEARCH_LIMITS.perToken; i++) {
+      expect((await search(`q${i}`, headers)).status).toBe(200);
+    }
+    const res = await search("one more", headers);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ code: "RATE_LIMITED" });
+    await party.close();
+  });
+
+  it("answers 500 if the remote search throws", async () => {
+    server = createHttpServer({
+      local: () => [],
+      remote: () => Promise.reject(new Error("bug")),
+    });
+    await new Promise<void>(r => server!.listen(0, r));
+    const port = (server.address() as AddressInfo).port;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await fetch(
+      `http://localhost:${port}/api/catalog/search?q=a&source=youtube`
+    );
+    expect(res.status).toBe(500);
+    spy.mockRestore();
   });
 });

@@ -47,6 +47,7 @@ describe("config", () => {
       timeScale: 1,
       adminPinHash: null,
       roomCode: null,
+      youtubeApiKey: null,
     });
   });
 

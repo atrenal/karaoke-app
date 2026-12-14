@@ -69,7 +69,14 @@ export const CATALOG_SEARCH = {
   queryMax: 100,
   limitDefault: 50,
   limitMax: 200,
+  /** YouTube results per search; one search costs the same quota at any size. */
+  youtubeMax: 15,
+  /** Header carrying the guest or host token, required for `source=youtube`. */
+  tokenHeader: "x-party-token",
 };
+
+/** Where a search looks: the local sources (open), or YouTube (joined clients only). */
+export const SEARCH_SOURCES = ["local", "youtube"] as const;
 
 export const CatalogSearchQuerySchema = z.object({
   q: z.string().trim().max(CATALOG_SEARCH.queryMax).default(""),
@@ -79,6 +86,7 @@ export const CatalogSearchQuerySchema = z.object({
     .min(1)
     .max(CATALOG_SEARCH.limitMax)
     .default(CATALOG_SEARCH.limitDefault),
+  source: z.enum(SEARCH_SOURCES).default("local"),
 });
 export type CatalogSearchQuery = z.infer<typeof CatalogSearchQuerySchema>;
 
@@ -90,5 +98,10 @@ export type CatalogSearchQuery = z.infer<typeof CatalogSearchQuerySchema>;
 export const CatalogSearchResultSchema = z.object({
   query: z.string(),
   tracks: z.array(TrackSchema),
+  /**
+   * Set when the asked-for source couldn't answer (no API key, quota spent, network)
+   * and the tracks come from a fallback instead. Safe to show as-is.
+   */
+  notice: z.string().max(300).optional(),
 });
 export type CatalogSearchResult = z.infer<typeof CatalogSearchResultSchema>;

@@ -2,6 +2,7 @@
 // check and catalog search. Everything else falls through to Next.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
+  CATALOG_SEARCH,
   CONTRACT_VERSION,
   CatalogSearchQuerySchema,
   ERROR_CODES,
@@ -9,6 +10,7 @@ import {
   type Track,
 } from "@karaoke/shared";
 import { readBuildInfo } from "../build-info.ts";
+import type { RemoteSearch } from "../catalog/remote-search.ts";
 
 const BUILD = readBuildInfo();
 
@@ -22,7 +24,42 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function catalogSearch(url: URL, res: ServerResponse, search: CatalogSearch) {
+/** Catalog routes: local search is open; YouTube goes through the guarded search. */
+export type CatalogRoutes = { local: CatalogSearch; remote?: RemoteSearch };
+
+function header(req: IncomingMessage, name: string): string | null {
+  const value = req.headers[name];
+  return (Array.isArray(value) ? value[0] : value) || null;
+}
+
+function remoteSearch(
+  req: IncomingMessage,
+  res: ServerResponse,
+  remote: RemoteSearch,
+  query: { q: string; limit: number }
+) {
+  remote({
+    query: query.q,
+    limit: query.limit,
+    token: header(req, CATALOG_SEARCH.tokenHeader),
+    address: req.socket.remoteAddress ?? "unknown",
+  })
+    .then(reply => sendJson(res, reply.status, reply.body))
+    .catch(error => {
+      console.error("[party] YouTube search failed:", error);
+      sendJson(res, 500, {
+        code: ERROR_CODES.INTERNAL,
+        message: "Search failed. Try again",
+      });
+    });
+}
+
+function catalogSearch(
+  req: IncomingMessage,
+  url: URL,
+  res: ServerResponse,
+  catalog: CatalogRoutes
+) {
   const parsed = CatalogSearchQuerySchema.safeParse(
     Object.fromEntries(url.searchParams)
   );
@@ -33,8 +70,15 @@ function catalogSearch(url: URL, res: ServerResponse, search: CatalogSearch) {
     });
     return;
   }
-  const { q, limit } = parsed.data;
-  const body: CatalogSearchResult = { query: q, tracks: search(q, limit) };
+  const { q, limit, source } = parsed.data;
+  if (source === "youtube" && catalog.remote) {
+    remoteSearch(req, res, catalog.remote, parsed.data);
+    return;
+  }
+  const body: CatalogSearchResult = {
+    query: q,
+    tracks: catalog.local(q, limit),
+  };
   sendJson(res, 200, body);
 }
 
@@ -42,7 +86,7 @@ function catalogSearch(url: URL, res: ServerResponse, search: CatalogSearch) {
 export function handlePartyRoute(
   req: IncomingMessage,
   res: ServerResponse,
-  search: CatalogSearch,
+  search: CatalogSearch | CatalogRoutes,
   healthy: () => boolean = () => true
 ): boolean {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -59,7 +103,12 @@ export function handlePartyRoute(
       return true;
     }
     case "/api/catalog/search":
-      catalogSearch(url, res, search);
+      catalogSearch(
+        req,
+        url,
+        res,
+        typeof search === "function" ? { local: search } : search
+      );
       return true;
     default:
       return false;

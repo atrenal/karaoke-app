@@ -62,6 +62,17 @@ export const MIGRATIONS: readonly string[] = [
      last_failure_at INTEGER NOT NULL,
      locked_until INTEGER NOT NULL
    );`,
+  // v4: YouTube search cache, so repeated searches don't spend quota.
+  `CREATE TABLE youtube_tracks (
+     id TEXT PRIMARY KEY,
+     track TEXT NOT NULL,
+     fetched_at INTEGER NOT NULL
+   );
+   CREATE TABLE youtube_searches (
+     query TEXT PRIMARY KEY,
+     video_ids TEXT NOT NULL,
+     fetched_at INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;

@@ -18,6 +18,8 @@ export type ServerConfig = {
   adminPinHash: string | null;
   /** ROOM_CODE pins the room code (4 letters, no I or O); otherwise it's random once and kept. */
   roomCode: string | null;
+  /** YOUTUBE_API_KEY (YouTube Data API v3) turns on YouTube search; links work without it. */
+  youtubeApiKey: string | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -66,6 +68,7 @@ export function readConfig(env: Env = process.env): ServerConfig {
     timeScale,
     adminPinHash: env.ADMIN_PIN_HASH?.trim() || null,
     roomCode: roomCode(env.ROOM_CODE),
+    youtubeApiKey: env.YOUTUBE_API_KEY?.trim() || null,
   };
 }
 

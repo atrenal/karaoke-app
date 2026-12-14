@@ -62,3 +62,12 @@ export function openBrowserParty(screen: Screen): BrowserParty {
     },
   };
 }
+
+/** This device's guest token, or its host token: what YouTube search sends. */
+export function storedPartyToken(): string | null {
+  const store = createPartyStore(
+    browserStorage("localStorage"),
+    browserStorage("sessionStorage")
+  );
+  return store.guestToken.get() ?? store.hostToken.get();
+}

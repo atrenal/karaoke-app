@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { RoomSnapshot } from "@karaoke/shared";
+import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
 import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
@@ -18,6 +18,16 @@ import { CrowdLayer } from "./CrowdLayer";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { TvHostPanel } from "./TvHostPanel";
+import { YouTubeLayer } from "./YouTubeLayer";
+
+/** The YouTube player exists from the bumper on, so it has loaded by the song. */
+function showsYouTube(snapshot: RoomSnapshot): boolean {
+  const { phase } = snapshot.phase;
+  return (
+    (phase === "bumper" || phase === "song") &&
+    snapshot.currentItem?.track.source === "youtube"
+  );
+}
 
 function Stage({
   snapshot,
@@ -117,7 +127,17 @@ export function TvApp() {
           {state.notice}
         </p>
       )}
-      <Stage snapshot={snapshot} serverNow={serverNow} />
+      {showsYouTube(snapshot) && (
+        <YouTubeLayer
+          key={snapshot.currentItem!.id}
+          snapshot={snapshot}
+          serverNow={serverNow}
+          report={r => void connection.call(CLIENT_EVENTS.playbackReport, r)}
+        />
+      )}
+      <div className="relative z-10">
+        <Stage snapshot={snapshot} serverNow={serverNow} />
+      </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {hostOpen && (

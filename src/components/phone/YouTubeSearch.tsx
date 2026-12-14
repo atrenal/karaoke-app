@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Track } from "@karaoke/shared";
+import {
+  searchYouTube,
+  youtubeSearchEnabled,
+  type YouTubeResult,
+} from "@/party/catalog";
+import { storedPartyToken } from "@/party/browser";
+import { TrackRow } from "./TrackRow";
+
+type Props = {
+  /** Trimmed search box text. The parent keys this component on it. */
+  query: string;
+  onAdd(track: Track): void;
+  token?: () => string | null;
+};
+
+const LINK = /youtu\.?be/i;
+
+function useSearchEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void youtubeSearchEnabled().then(on => live && setEnabled(on));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return enabled;
+}
+
+/**
+ * YouTube results under the local ones. Each search spends the party's daily
+ * quota, so it runs when the guest taps, never as they type.
+ */
+export function YouTubeSearch({
+  query,
+  onAdd,
+  token = storedPartyToken,
+}: Props) {
+  const [result, setResult] = useState<YouTubeResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const searchable = useSearchEnabled();
+  const isLink = LINK.test(query);
+
+  const run = () => {
+    setBusy(true);
+    setError(null);
+    searchYouTube(query, token())
+      .then(setResult)
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+
+  if (!query) return null;
+  if (!isLink && !searchable) {
+    return (
+      <p data-testid="youtube-hint" className="p-4 text-sm text-gray-500">
+        Not here? Paste a YouTube link in the search box to sing any karaoke
+        video.
+      </p>
+    );
+  }
+  return (
+    <section data-testid="youtube-search" className="pt-2">
+      {!result && (
+        <div className="p-4">
+          <button
+            type="button"
+            data-testid="youtube-search-button"
+            onClick={run}
+            disabled={busy}
+            className="w-full rounded-lg bg-red-600 px-4 py-3 font-semibold text-white hover:bg-red-700 focus:ring-4 focus:ring-red-300 disabled:opacity-60"
+          >
+            {busy
+              ? "Searching YouTube…"
+              : isLink
+                ? "Find this YouTube video"
+                : `Search YouTube for “${query}”`}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p
+          data-testid="youtube-error"
+          role="alert"
+          className="px-4 pb-4 text-red-700"
+        >
+          {error}
+        </p>
+      )}
+      {result?.notice && (
+        <p
+          data-testid="youtube-notice"
+          role="status"
+          className="mx-4 mb-2 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900"
+        >
+          {result.notice}
+        </p>
+      )}
+      {result && (
+        <>
+          <h2 className="px-4 pb-1 pt-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+            {result.notice ? "Songs on this party" : "From YouTube"}
+          </h2>
+          <ul data-testid="youtube-results">
+            {result.tracks.length === 0 && (
+              <li className="p-4 text-gray-500">Nothing found</li>
+            )}
+            {result.tracks.map(t => (
+              <TrackRow key={t.id} track={t} onAdd={onAdd} />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

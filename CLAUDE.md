@@ -1,6 +1,6 @@
 # Karaoke Party
 
-A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's up, the lyrics and the score, and a host runs playback from `/admin` (or the TV's H panel). Songs come from a built-in mock catalog until a real source (YouTube) lands; the Jellyfin layer has been removed.
+A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's up, the lyrics and the score, and a host runs playback from `/admin` (or the TV's H panel). Songs come from a built-in mock catalog and from YouTube (pasted links, or search by name with `YOUTUBE_API_KEY`), played in YouTube's embedded player on the TV; the Jellyfin layer has been removed.
 
 ## Architecture
 
@@ -20,6 +20,8 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 | SQLite store and migrations              | `packages/server/src/store/`                                               |
 | Host PIN and tokens                      | `packages/server/src/auth/`                                                |
 | Mock catalog                             | `packages/server/src/catalog/mock.ts`                                      |
+| YouTube source, cache and guarded search | `packages/server/src/catalog/youtube*.ts`, `remote-search.ts`              |
+| YouTube player on the TV                 | `src/components/tv/YouTubeLayer.tsx`, `src/party/youtube.ts`               |
 | Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx` |
 | Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                       |
 | HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                |
@@ -40,7 +42,7 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 
 ## Environment
 
-Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `ROOM_CODE` (pins the room code; the TV and admin screens join with `?room=` or a host token), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`. `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
+Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `ROOM_CODE` (pins the room code; the TV and admin screens join with `?room=` or a host token), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`, `YOUTUBE_API_KEY` (search YouTube by name; links work without it). `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
 
 ## Commands
 

@@ -32,3 +32,48 @@ export function groupByArtist(tracks: readonly Track[]): ArtistGroup[] {
     .map(([name, list]) => ({ name, tracks: list }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+export type YouTubeResult = { tracks: Track[]; notice: string | null };
+
+/**
+ * YouTube search (or a pasted link) through the party server, which needs this
+ * phone's guest token and spends quota, so it runs on a tap, not as you type.
+ */
+export async function searchYouTube(
+  query: string,
+  token: string | null,
+  fetchImpl: typeof fetch = fetch
+): Promise<YouTubeResult> {
+  const params = new URLSearchParams({ q: query.trim(), source: "youtube" });
+  const res = await fetchImpl(`/api/catalog/search?${params}`, {
+    cache: "no-store",
+    headers: token ? { [CATALOG_SEARCH.tokenHeader]: token } : {},
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (body as { message?: unknown } | null)?.message;
+    throw new Error(
+      typeof message === "string" ? message : `Search failed (${res.status})`
+    );
+  }
+  const result = CatalogSearchResultSchema.parse(body);
+  return { tracks: result.tracks, notice: result.notice ?? null };
+}
+
+let searchEnabled: Promise<boolean> | null = null;
+
+/** Whether this party searches YouTube by name (an API key is set), asked once. */
+export function youtubeSearchEnabled(
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  searchEnabled ??= fetchImpl("/api/config", { cache: "no-store" })
+    .then(res => res.json())
+    .then((body: { youtubeSearch?: unknown }) => body.youtubeSearch === true)
+    .catch(() => false);
+  return searchEnabled;
+}
+
+/** For tests. */
+export function forgetYouTubeSearchEnabled(): void {
+  searchEnabled = null;
+}
