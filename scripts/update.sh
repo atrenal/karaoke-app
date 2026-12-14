@@ -53,10 +53,11 @@ healthz() {
   dk compose exec -T "$SERVICE" wget -q -T 3 -O - http://127.0.0.1:3000/healthz 2>/dev/null
 }
 
-# Up to 90 s for /healthz from a container running image $1. Crash-looping fails early.
+# Up to 90 s (KARAOKE_UPDATE_TIMEOUT) for /healthz from a container running image $1.
+# Crash-looping fails early.
 wait_healthy() {
   local want="$1" start=$SECONDS
-  while [ $((SECONDS - start)) -lt 90 ]; do
+  while [ $((SECONDS - start)) -lt "$UPDATE_TIMEOUT" ]; do
     sleep 2
     if [ "$(running_image)" = "$want" ] && healthz >/dev/null; then return 0; fi
     [ "$(dk inspect -f '{{.RestartCount}}' "$SERVICE" 2>/dev/null || echo 0)" -lt 3 ] || return 1
@@ -258,6 +259,9 @@ main() {
     -*) die "Unknown option $1. See ./scripts/update.sh --help" ;;
     *) [ $# -le 1 ] || die "Too many arguments. See ./scripts/update.sh --help" ;;
   esac
+  UPDATE_TIMEOUT="${KARAOKE_UPDATE_TIMEOUT:-90}"
+  [[ "$UPDATE_TIMEOUT" =~ ^[1-9][0-9]{0,3}$ ]] ||
+    die "KARAOKE_UPDATE_TIMEOUT must be whole seconds from 1 to 9999, not '$UPDATE_TIMEOUT'."
   pick_docker
   keep_port
   # One update or install at a time (install-ubuntu.sh takes the same lock).

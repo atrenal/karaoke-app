@@ -46,7 +46,8 @@ How it works:
   container on the same volume. `rollback` swaps the two tags, so it needs no
   download. Older downloaded versions are untagged after a good switch to save disk.
 - **Health check and automatic rollback.** After the restart the script waits up to
-  90 seconds for `/healthz` from a container running the new image. If the new
+  90 seconds (`KARAOKE_UPDATE_TIMEOUT`, in whole seconds) for `/healthz` from a
+  container running the new image. If the new
   version crashes, never answers or never starts (a compose error, say), it prints
   its log, puts the previous image back and restarts it. `rollback` still goes where
   it went before the failed attempt, and the script exits with an error.
