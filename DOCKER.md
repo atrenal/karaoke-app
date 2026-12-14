@@ -105,7 +105,7 @@ internet, so there's no port forwarding.
 host screen shows them on its **Party** tab:
 
 ```bash
-curl -s localhost:3967/healthz   # {"ok":true,"contractVersion":2,"version":"0.1.0","commit":"abc1234"}
+curl -s localhost:3967/healthz   # {"ok":true,"contractVersion":3,"version":"0.1.0","commit":"abc1234"}
 ```
 
 `scripts/install-ubuntu.sh` and the published GHCR image set the commit for you. When

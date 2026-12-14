@@ -140,7 +140,19 @@ describe("party tab", () => {
 
   it("offers the current gap even when it isn't a usual choice", () => {
     expect(secondChoices(2_000)).toContain(2);
-    expect(secondChoices(60_000)).not.toContain(60);
+    expect(secondChoices(60_000)).toContain(60);
+  });
+
+  it("caps an env length over the maximum when the other one changes", () => {
+    showAdmin({ durations: { bumperMs: 60_000, scoreMs: 8000 } }, "status");
+    expect(screen.getByTestId("bumper-seconds")).toHaveValue("60");
+    fireEvent.change(screen.getByTestId("score-seconds"), {
+      target: { value: "3" },
+    });
+    expect(connection.act).toHaveBeenLastCalledWith("set-durations", {
+      bumperMs: 30_000,
+      scoreMs: 3000,
+    });
   });
 
   it("ends the party only after the confirm step", async () => {

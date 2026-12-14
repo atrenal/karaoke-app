@@ -16,10 +16,11 @@ const CHOICES_SEC = [0, 3, 5, 8, 10, 15, 20, 30] as const;
 export function secondChoices(currentMs: number): number[] {
   const current = Math.round(currentMs / 1000);
   const all = new Set<number>([...CHOICES_SEC, current]);
-  return [...all]
-    .filter(s => s * 1000 <= PHASE_DURATIONS_MS.max)
-    .sort((a, b) => a - b);
+  return [...all].sort((a, b) => a - b);
 }
+
+/** An env length over the host's maximum is sent back capped, so a change isn't refused. */
+const capped = (ms: number) => Math.min(ms, PHASE_DURATIONS_MS.max);
 
 type Durations = { bumperMs: number | null; scoreMs: number | null };
 
@@ -66,13 +67,13 @@ export function SongGap({ connection, snapshot }: Props) {
         id="bumper-seconds"
         label="Up next screen"
         valueMs={bumperMs}
-        onChange={ms => send({ bumperMs: ms, scoreMs })}
+        onChange={ms => send({ bumperMs: ms, scoreMs: capped(scoreMs) })}
       />
       <SecondsSelect
         id="score-seconds"
         label="Score screen"
         valueMs={scoreMs}
-        onChange={ms => send({ bumperMs, scoreMs: ms })}
+        onChange={ms => send({ bumperMs: capped(bumperMs), scoreMs: ms })}
       />
       <button
         type="button"

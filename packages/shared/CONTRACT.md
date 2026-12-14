@@ -247,7 +247,8 @@ any phase → stopped (host stop) → bumper (host play)
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
   `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 10 s
   each). They apply from the next phase on; the one running keeps its `endsAt`. They
-  are stored in SQLite, so they outlast a restart and win over env.
+  are stored in SQLite, so they outlast a restart and win over env. Unlike the env
+  defaults, host-set lengths are not multiplied by `KARAOKE_TIME_SCALE`.
 - **song** has a `clock`. Position at server time `t` is
   `anchorPositionSec + rate × (t − anchorServerMs) / 1000`, clamped to the track.
   `rate` is 1 while playing and 0 while paused. `endsAt` is derived from the clock
@@ -298,10 +299,12 @@ unplayed, or in **lobby** if the queue is empty.
 `end-party` (host only) stops playback, empties the queue, and retires every guest:
 their rows stay for history and scores, but they no longer load, so a phone that comes
 back with an old guest token is a stranger (`UNKNOWN_GUEST`). The room goes to the
-lobby. With `newRoomCode: true` the room code is replaced too (refused with
+lobby and `lastScore` is cleared. Songs on stage or waiting are dropped without a
+history row. With `newRoomCode: true` the room code is replaced too (refused with
 `INVALID_PAYLOAD` while `ROOM_CODE` pins it); the reply carries the code in use.
 
-Each joined phone gets `party-ended` and is unjoined: it receives no more snapshots,
+Each joined phone is unjoined before the end-of-party snapshot goes out, so it never
+sees a new code, then gets `party-ended`: it receives no more snapshots,
 forgets its guest token and shows "party's over". TV and admin sockets stay joined and
 see the empty lobby, with the new code if there is one.
 

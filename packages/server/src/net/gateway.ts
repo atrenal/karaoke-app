@@ -123,8 +123,7 @@ export class Gateway {
       isHost: ctx => auth.isHost(ctx.hostToken, room.now()),
       version: () => this.current,
       roomCodeFailures: new SlidingWindow(PARTY_RULES.roomCodeFailureWindowMs),
-      // After the command commits, like snapshots.
-      partyEnded: () => queueMicrotask(() => this.sendPhonesHome()),
+      partyEnded: () => this.sendPhonesHome(),
     };
     room.onChange(() => this.scheduleBroadcast());
     room.onCheerTick(tick => {
@@ -165,12 +164,13 @@ export class Gateway {
   }
 
   /** The guests are gone: phones stop getting snapshots and show "party's over". */
+  /** Unjoins phones before the queued broadcast (no new code), tells them after commit. */
   private sendPhonesHome(): void {
     for (const { socket, ctx } of this.contexts.values()) {
       if (!ctx.joined || ctx.screen !== "phone") continue;
       ctx.joined = false;
       ctx.guestId = null;
-      socket.emit(SERVER_EVENTS.partyEnded, {});
+      queueMicrotask(() => socket.emit(SERVER_EVENTS.partyEnded, {}));
     }
   }
 

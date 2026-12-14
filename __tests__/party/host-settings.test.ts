@@ -88,6 +88,8 @@ describe("end-party", () => {
     expect(room.state.phase.phase).toBe("lobby");
     expect(room.state.queue).toEqual([]);
     expect(room.state.guests.size).toBe(0);
+    expect(room.state.lastScore).toBeNull();
+    expect(loadRoom(db).meta.lastScore).toBeNull();
     expect(loadRoom(db).guests).toEqual([]);
     const history = db.prepare("SELECT COUNT(*) AS n FROM history").get();
     expect(history).toEqual({ n: 1 });
@@ -163,6 +165,12 @@ describe("over the socket", () => {
     await ended;
     const snap = await admin.waitFor(s => s.roomCode === reply.data.roomCode);
     expect(snap.guests).toEqual([]);
+    // The phones were sent home before the broadcast: they never see the new code.
+    await new Promise(r => setTimeout(r, 20));
+    expect(phone.snapshots.length).toBeGreaterThan(0);
+    expect(phone.snapshots.map(s => s.roomCode)).not.toContain(
+      reply.data.roomCode
+    );
     expect(await phone.call("resync", {})).toMatchObject({
       code: "NOT_JOINED",
     });

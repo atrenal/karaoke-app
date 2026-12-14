@@ -46,6 +46,8 @@ export function endParty(
   }
   const { state, deps } = room;
   room.scoredItem = null;
+  state.lastScore = null;
+  deps.store.saveMeta(META_KEYS.lastScore, "");
   room.saveQueue([]);
   deps.store.retireGuests(room.now());
   state.guests.clear();
