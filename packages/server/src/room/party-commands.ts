@@ -6,6 +6,7 @@ import {
   type Ack,
   type SetDurations,
 } from "@karaoke/shared";
+import { saveRequests } from "./approval.ts";
 import { newRoomCode } from "./boot.ts";
 import type { Room } from "./core.ts";
 import { META_KEYS } from "./types.ts";
@@ -49,6 +50,7 @@ export function endParty(
   state.lastScore = null;
   deps.store.saveMeta(META_KEYS.lastScore, "");
   room.saveQueue([]);
+  saveRequests(room, []);
   deps.store.retireGuests(room.now());
   state.guests.clear();
   room.presence.clear();

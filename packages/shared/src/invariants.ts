@@ -98,12 +98,40 @@ function queueChecks(
   ];
 }
 
+function requestChecks(s: RoomSnapshot): Check[] {
+  const queued = new Set(
+    s.queue.scope === "full"
+      ? s.queue.items.map(i => i.id)
+      : s.queue.upcoming.map(i => i.id)
+  );
+  const { screen, guestId, isHost } = s.you;
+  return [
+    [
+      s.rules.approvalRequired || s.requests.length === 0,
+      "requests only while approval is on",
+    ],
+    [
+      isHost ||
+        (screen === "phone" && s.requests.every(r => r.guestId === guestId)) ||
+        s.requests.length === 0,
+      "a guest sees only their own requests",
+    ],
+    [
+      s.requests.every(
+        r => !queued.has(r.id) && r.id !== s.phase.currentItemId
+      ),
+      "a request is not in the queue",
+    ],
+  ];
+}
+
 /** Returns the broken invariants, empty when the snapshot is consistent. */
 export function snapshotViolations(s: RoomSnapshot): string[] {
   return [
     ...phaseChecks(s),
     ...viewerChecks(s),
     ...queueChecks(s.queue, s.rules.comingSoonCount, s.phase.currentItemId),
+    ...requestChecks(s),
   ]
     .filter(([ok]) => !ok)
     .map(([, message]) => message);

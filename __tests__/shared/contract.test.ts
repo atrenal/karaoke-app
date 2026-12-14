@@ -253,6 +253,7 @@ describe("snapshots", () => {
       },
       currentItem: { ...item, status: "on-stage" },
       queue: { scope: "full", items: [] },
+      requests: [],
       guests: [
         {
           id: "g_abcdefgh",
@@ -272,7 +273,12 @@ describe("snapshots", () => {
       scoresVersion: 0,
       you: { guestId: null, screen: "tv", isHost: false, tvRole: "main" },
       durations: { bumperMs: 15_000, scoreMs: 15_000 },
-      rules: { perSingerLimit: 3, comingSoonCount: 5, pinSet: false },
+      rules: {
+        perSingerLimit: 3,
+        comingSoonCount: 5,
+        pinSet: false,
+        approvalRequired: false,
+      },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);
     expect(

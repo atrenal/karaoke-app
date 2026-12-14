@@ -281,4 +281,38 @@ describe("host helpers", () => {
     expect(isPlaying(onStage(1, { paused: true }))).toBe(false);
     expect(isPlaying(snapshot())).toBe(false);
   });
+
+  it("turns approval on, then approves and rejects requests", () => {
+    const { rerender } = show();
+    fireEvent.click(screen.getByTestId("admin-tab-queue"));
+    expect(screen.queryByTestId("song-request")).toBeNull();
+    fireEvent.click(screen.getByTestId("approval-toggle"));
+    expect(connection.act).toHaveBeenCalledWith("set-approval", {
+      required: true,
+    });
+
+    const waiting = snapshot({
+      ...host,
+      requests: [item(1), item(2, BOB)],
+      rules: {
+        perSingerLimit: 0,
+        comingSoonCount: 3,
+        pinSet: true,
+        approvalRequired: true,
+      },
+    });
+    act(() => setParty({ status: "joined", snapshot: waiting }, connection));
+    rerender(<AdminApp />);
+    expect(screen.getByTestId("approval-toggle")).toBeChecked();
+    const rows = screen.getAllByTestId("song-request");
+    expect(rows[1]).toHaveTextContent("Bob");
+    fireEvent.click(within(rows[0]).getByTestId("approve-song-button"));
+    expect(connection.act).toHaveBeenCalledWith("approve-song", {
+      queueItemId: item(1).id,
+    });
+    fireEvent.click(within(rows[1]).getByTestId("reject-song-button"));
+    expect(connection.act).toHaveBeenCalledWith("remove-song", {
+      queueItemId: item(2).id,
+    });
+  });
 });

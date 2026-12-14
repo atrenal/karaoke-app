@@ -16,6 +16,7 @@ import {
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
 import { formatDuration } from "@/party/format";
+import { SongRequests } from "./SongRequests";
 import { beforeIdForMove, useDragReorder, type Drag } from "./useDragReorder";
 
 type Props = { connection: PartyConnection; snapshot: RoomSnapshot };
@@ -138,6 +139,7 @@ export function AdminQueue({ connection, snapshot }: Props) {
 
   return (
     <section data-testid="queue-management" className="space-y-2">
+      <SongRequests connection={connection} snapshot={snapshot} />
       {error && (
         <p
           role="alert"

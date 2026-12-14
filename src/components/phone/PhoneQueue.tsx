@@ -13,7 +13,8 @@ const STAGE_LABEL: Record<string, string> = {
 
 type RowProps = {
   item: QueueItem;
-  position: number;
+  /** Null for a request waiting for the host. */
+  position: number | null;
   note?: string;
   canRemove: boolean;
   onRemove(id: string): void;
@@ -22,11 +23,11 @@ type RowProps = {
 function QueueRow({ item, position, note, canRemove, onRemove }: RowProps) {
   return (
     <li
-      data-testid="queue-item"
+      data-testid={position === null ? "my-request" : "queue-item"}
       className="flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-100"
     >
       <span className="w-6 text-sm font-semibold text-gray-500">
-        {position}
+        {position ?? <span aria-hidden>⏳</span>}
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium text-gray-900 truncate">{item.track.title}</p>
@@ -90,7 +91,21 @@ export function PhoneQueue({ snapshot, serverNow, onRemove }: PhoneQueueProps) {
   return (
     <div className="pb-8">
       <NowOnStage snapshot={snapshot} />
-      {empty && <EmptyQueue />}
+      {snapshot.requests.length > 0 && (
+        <ul data-testid="my-requests" className="mb-2">
+          {snapshot.requests.map(item => (
+            <QueueRow
+              key={item.id}
+              item={item}
+              position={null}
+              note="Waiting for the host to approve"
+              canRemove
+              onRemove={onRemove}
+            />
+          ))}
+        </ul>
+      )}
+      {empty && snapshot.requests.length === 0 && <EmptyQueue />}
       <ol>
         {upcoming.map((item, i) => (
           <QueueRow

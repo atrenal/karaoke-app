@@ -80,6 +80,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
     },
     currentItem: null,
     queue: { scope: "full", items: [] },
+    requests: [],
     guests: [ALICE, BOB],
     skipVote: null,
     lastScore: null,
@@ -92,7 +93,13 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       ...you,
     },
     durations: { bumperMs: 5000, scoreMs: 8000 },
-    rules: { perSingerLimit: 3, comingSoonCount: 3, pinSet: false, ...rules },
+    rules: {
+      perSingerLimit: 3,
+      comingSoonCount: 3,
+      pinSet: false,
+      approvalRequired: false,
+      ...rules,
+    },
     ...rest,
   });
 }

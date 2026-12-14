@@ -22,6 +22,7 @@ import {
   updateProfile,
 } from "../room/guests.ts";
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
+import { approveSong, setApproval } from "../room/approval.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
@@ -160,8 +161,10 @@ export const HANDLERS: Handlers = {
         deps.auth.pinSet()
       )
     ),
-  [CLIENT_EVENTS.addSong]: (ctx, p, { room }) =>
-    asGuest(ctx, id => addSong(room, id, p.trackId)),
+  [CLIENT_EVENTS.addSong]: (ctx, p, deps) =>
+    asGuest(ctx, guestId =>
+      addSong(deps.room, guestId, p.trackId, deps.isHost(ctx))
+    ),
   [CLIENT_EVENTS.removeSong]: (ctx, p, deps) =>
     removeSong(
       deps.room,
@@ -205,6 +208,10 @@ export const HANDLERS: Handlers = {
     return ok(null);
   },
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
+  [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
+    setApproval(room, p.required),
+  [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
+    approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {
     const reply = endParty(deps.room, p.newRoomCode);
     if (reply.ok) deps.partyEnded();

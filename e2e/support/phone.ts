@@ -11,7 +11,11 @@ export async function joinParty(page: Page, name: string, roomCode: string) {
 }
 
 /** Searches for the title, taps add, and returns the confirmation text. */
-export async function addSong(page: Page, title: string): Promise<string> {
+export async function addSong(
+  page: Page,
+  title: string,
+  expected = "Added to the queue!"
+): Promise<string> {
   await page.getByTestId("search-tab").click();
   await page.getByTestId("search-input").fill(title);
   const row = page
@@ -21,7 +25,7 @@ export async function addSong(page: Page, title: string): Promise<string> {
     .first();
   await row.getByTestId("add-song-button").click();
   const dialog = page.getByTestId("confirmation-dialog");
-  await expect(dialog).toContainText("Added to the queue!");
+  await expect(dialog).toContainText(expected);
   const text = (await dialog.textContent()) ?? "";
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
