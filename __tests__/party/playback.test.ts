@@ -249,6 +249,34 @@ describe("main TV playback reports", () => {
     expect(room.state.phase.phase).toBe("score");
   });
 
+  it("keeps a real length when an ad before the video reports a shorter one", () => {
+    const { room, clock } = singing(VIDEO_YT.id);
+    clock.advance(3_000);
+    report(room, { kind: "progress", positionSec: 3, durationSec: 15 });
+    expect(room.current()?.track.durationSec).toBe(VIDEO_YT.durationSec);
+  });
+
+  it("doesn't end a YouTube song while the TV says its video is still playing", () => {
+    const { room, clock } = singing(VIDEO_YT.id);
+    clock.advance(104_000); // the fallback would end it at 105 s
+    report(room, { kind: "progress", positionSec: 99.5 });
+    clock.advance(9_000);
+    expect(room.state.phase.phase).toBe("song");
+    clock.advance(1_000);
+    expect(room.state.phase.phase).toBe("score");
+  });
+
+  it("doesn't let a report sent before a host seek undo it", () => {
+    const { room, clock } = singing();
+    clock.advance(20_000);
+    send(room, { action: "seek", positionSec: 120 });
+    report(room, { kind: "progress", positionSec: 20 });
+    expect(room.state.phase.clock).toMatchObject({ anchorPositionSec: 120 });
+    clock.advance(3_000);
+    report(room, { kind: "progress", positionSec: 20 });
+    expect(room.state.phase.clock).toMatchObject({ anchorPositionSec: 20 });
+  });
+
   it("ignores a reported length for local songs", () => {
     const { room } = singing();
     report(room, { kind: "progress", positionSec: 0, durationSec: 999 });

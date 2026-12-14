@@ -21,6 +21,8 @@ export type YouTubePlayer = {
   playVideo(): void;
   pauseVideo(): void;
   setVolume(volume: number): void;
+  getVolume(): number;
+  isMuted(): boolean;
   mute(): void;
   unMute(): void;
   destroy(): void;
@@ -86,9 +88,14 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
   return attempt;
 }
 
-/** Hides YouTube's controls, keyboard, annotations and related videos where it can. */
+/**
+ * Hides YouTube's controls, keyboard, annotations and related videos where it can.
+ * The player starts muted: every browser lets a muted video play on its own, so
+ * the TV never waits for a tap. Sound comes on once the page may play it.
+ */
 export const PLAYER_VARS = {
   autoplay: 0,
+  mute: 1,
   controls: 0,
   disablekb: 1,
   fs: 0,
@@ -121,6 +128,11 @@ export type Follow = {
   durationSec: number;
   volume: number;
   muted: boolean;
+  /**
+   * The browser lets this page play sound: someone clicked or pressed a key on it.
+   * Until then the video plays muted, since unmuting would make the browser pause it.
+   */
+  soundAllowed: boolean;
   /** The main TV leads: its reports move the clock, so it seeks only when the clock moves. */
   leader: boolean;
   clockChanged: boolean;
@@ -137,13 +149,24 @@ function shouldSeek(f: Follow, off: number): boolean {
   );
 }
 
+/**
+ * Mute and volume, only where the player differs: every call is a message to
+ * YouTube's iframe, and the TV follows the clock several times a second.
+ */
+function applyOutput(player: YouTubePlayer, f: Follow) {
+  const silent = f.muted || !f.leader || !f.soundAllowed;
+  if (silent) {
+    if (!player.isMuted()) player.mute();
+    return;
+  }
+  if (player.isMuted()) player.unMute();
+  const volume = Math.round(f.volume * 100);
+  if (player.getVolume() !== volume) player.setVolume(volume);
+}
+
 /** Volume, seek, play and pause from the server clock. Returns true if it seeked. */
 export function followClock(player: YouTubePlayer, f: Follow): boolean {
-  if (f.muted || !f.leader) player.mute();
-  else {
-    player.unMute();
-    player.setVolume(Math.round(f.volume * 100));
-  }
+  applyOutput(player, f);
   const target = positionAt(f.clock, f.serverNow, f.durationSec);
   const seek = shouldSeek(f, Math.abs(player.getCurrentTime() - target));
   if (seek) player.seekTo(target, true);
@@ -155,4 +178,19 @@ export function followClock(player: YouTubePlayer, f: Follow): boolean {
     player.playVideo();
   }
   return seek;
+}
+
+type ActivationNavigator = Navigator & {
+  userActivation?: { hasBeenActive: boolean };
+};
+
+/**
+ * Whether the browser will let this page play sound now: it has had a click, tap
+ * or key press. A browser that can't tell is trusted, as before.
+ */
+export function pageHasBeenActive(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (
+    (navigator as ActivationNavigator).userActivation?.hasBeenActive ?? true
+  );
 }

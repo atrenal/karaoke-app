@@ -292,8 +292,8 @@ any phase → stopped (host stop) → bumper (host play)
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
-  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 10 s
-  each). They apply from the next phase on; the one running keeps its `endsAt`. They
+  `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 5 s for
+  the bumper and 6 s for the score). They apply from the next phase on; the one running keeps its `endsAt`. They
   are stored in SQLite, so they outlast a restart and win over env. Unlike the env
   defaults, host-set lengths are not multiplied by `KARAOKE_TIME_SCALE`.
 - **song** has a `clock`. Position at server time `t` is
@@ -445,7 +445,12 @@ have no rating.
   chosen `trackId` to `add-song`. The server looks it up again and refuses unknown ids
   with `TRACK_NOT_FOUND`. Clients never send track metadata.
 - **Local search is open and unmetered:** a search of the local sources (mock, later
-  local files) costs only CPU. That is the default, `source=local`.
+  local files) costs only CPU. That is the default, `source=local`. It also covers
+  the **songbook**: every YouTube video that has joined the queue on this server
+  (usually from a pasted link) is kept in SQLite with no expiry, matched by every
+  word of the query against its title and artist, most queued first, and listed
+  ahead of the mock songs. Its ids resolve for `add-song` after the YouTube cache
+  has forgotten them.
 - **YouTube** (`source=youtube`) spends quota, so it is guarded:
   - It needs a joined guest's or an unlocked host's token in the `x-party-token`
     header (`CATALOG_SEARCH.tokenHeader`); otherwise 401 `NOT_JOINED`.

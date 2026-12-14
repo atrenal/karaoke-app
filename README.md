@@ -35,6 +35,11 @@ Three screens, all served by one process:
   the player. That account's history will list every song guests play.
 - Videos whose owners block playing them outside YouTube are skipped and marked as
   failed.
+- **Sound:** videos start on their own, muted, because browsers only let a page
+  play sound after someone clicks or presses a key on it. The TV shows a hint until
+  then; one click or key press per page load turns the sound on for every song after.
+  For a TV that should never need it, start Chrome with
+  `--autoplay-policy=no-user-gesture-required` (for example in a kiosk shortcut).
 
 ## How it works
 
@@ -143,8 +148,8 @@ All optional; see [`.env.example`](.env.example).
 | `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it             | _unset_           |
 | `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts | random, then kept |
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`               |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `10000`           |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `10000`           |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`            |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`            |
 | `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_           |
 
 ## Project structure

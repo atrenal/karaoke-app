@@ -12,7 +12,13 @@ import {
   type YouTubePlayer,
 } from "@/party/youtube";
 import { MAX_TRACK_SEC } from "@karaoke/shared";
-import { TapToStart, useBlocked, useStall } from "./YouTubeWaiting";
+import {
+  SoundHint,
+  TapToStart,
+  useBlocked,
+  useSoundAllowed,
+  useStall,
+} from "./YouTubeWaiting";
 
 export { STALL_LIMIT_MS } from "./YouTubeWaiting";
 
@@ -75,7 +81,8 @@ function useFollow(
   player: YouTubePlayer | null,
   snapshot: RoomSnapshot,
   serverNow: number,
-  leader: boolean
+  leader: boolean,
+  soundAllowed: boolean
 ) {
   const lastClock = useRef<string | null>(null);
   const lastSeek = useRef(-Infinity);
@@ -90,6 +97,7 @@ function useFollow(
       durationSec,
       volume,
       muted,
+      soundAllowed,
       leader,
       clockChanged: key !== lastClock.current,
       sinceSeekMs: serverNow - lastSeek.current,
@@ -214,7 +222,8 @@ export function YouTubeLayer({
     loadApi,
     setError
   );
-  useFollow(player, snapshot, serverNow, leader);
+  const soundAllowed = useSoundAllowed();
+  useFollow(player, snapshot, serverNow, leader, soundAllowed);
   // Playing again clears an earlier stall or error, so a mirror that recovered
   // doesn't fail the song if it later becomes the main TV.
   useEffect(() => {
@@ -253,6 +262,9 @@ export function YouTubeLayer({
           </div>
         )}
       </div>
+      {playing && leader && !soundAllowed && !snapshot.phase.muted && (
+        <SoundHint />
+      )}
       {playing && blocked && leader && (
         <TapToStart onTap={() => player?.playVideo()} />
       )}
