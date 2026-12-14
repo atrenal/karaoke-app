@@ -11,6 +11,7 @@ import {
   YouTubeSource,
 } from "../../packages/server/src/catalog/youtube.ts";
 import { YouTubeError } from "../../packages/server/src/catalog/youtube-api.ts";
+import { createRemoteSearch } from "../../packages/server/src/catalog/remote-search.ts";
 import {
   createYtDlpSearch,
   parseSearchOutput,
@@ -38,6 +39,7 @@ describe("yt-dlp search", () => {
   it("asks for a karaoke search, with the query after --", () => {
     expect(searchArgs("abba")).toEqual([
       "--ignore-config",
+      "--no-cache-dir",
       "--flat-playlist",
       "--dump-json",
       "--no-warnings",
@@ -78,6 +80,17 @@ describe("yt-dlp search", () => {
     await expect(missing.search("x")).rejects.toMatchObject({ kind: "search" });
   });
 
+  it("keeps at most 15 results", () => {
+    const lines = Array.from({ length: 40 }, (_, i) =>
+      JSON.stringify({
+        id: `v${String(i).padStart(10, "0")}`,
+        title: "A - B",
+        duration: 100,
+      })
+    );
+    expect(parseSearchOutput(lines.join("\n"))).toHaveLength(15);
+  });
+
   it("skips junk lines and repeats, and finds nothing in nothing", () => {
     const line = JSON.stringify({ id: ID, title: "A - B", duration: 100 });
     expect(
@@ -107,6 +120,45 @@ function source(opts: { apiKey?: string; on?: boolean; fail?: boolean }) {
   return { yt, search, fetch, log };
 }
 
+describe("searches running at once", () => {
+  it("caps yt-dlp for the whole party, whoever searches", async () => {
+    let running = 0;
+    let most = 0;
+    const exec = vi.fn(async () => {
+      most = Math.max(most, ++running);
+      await new Promise(r => setTimeout(r, 20));
+      running--;
+      return { error: null, stdout: "" };
+    });
+    const youtube = new YouTubeSource({
+      db: openDb(":memory:"),
+      apiKey: null,
+      now: () => 1_000,
+      keyless: createYtDlpSearch({
+        bin: "yt-dlp",
+        enabled: () => true,
+        exec,
+        limits: { running: 2, waiting: 1 },
+      }),
+    });
+    const remote = createRemoteSearch({
+      youtube,
+      local: () => [],
+      isMember: () => true,
+      now: () => 1_000,
+    });
+    const replies = await Promise.all(
+      ["a", "b", "c", "d"].map(who =>
+        remote({ query: `song ${who}`, limit: 10, token: who, address: who })
+      )
+    );
+    expect(most).toBe(2);
+    expect(exec).toHaveBeenCalledTimes(3);
+    expect(replies.map(r => r.status)).toEqual([200, 200, 200, 200]);
+    expect(replies.at(-1)!.body).toMatchObject({ notice: NOTICES.unavailable });
+  });
+});
+
 describe("the YouTube source without a key", () => {
   it("keeps the no-key notice while the host hasn't switched it on", async () => {
     const { yt, search } = source({ on: false });
@@ -135,6 +187,22 @@ describe("the YouTube source without a key", () => {
     await yt.search("abba", 10);
     expect(fetch).toHaveBeenCalled();
     expect(search).not.toHaveBeenCalled();
+  });
+
+  it("takes over while the API's quota rests", async () => {
+    const { yt, search, fetch } = source({ apiKey: "key" });
+    fetch.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { errors: [{ reason: "quotaExceeded" }] } }),
+          { status: 403 }
+        )
+    );
+    expect(await yt.search("abba", 10)).toMatchObject({
+      notice: NOTICES.quota,
+    });
+    expect((await yt.search("queen", 10)).tracks).toHaveLength(2);
+    expect(search).toHaveBeenCalledTimes(1);
   });
 
   it("tells the guest to paste a link, and logs the failure once", async () => {

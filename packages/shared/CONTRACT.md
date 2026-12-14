@@ -289,7 +289,14 @@ Opt-in, off by default, because reading YouTube's search pages goes against its 
   or `"on"`; `set-keyless-search` (host only, `{ on }`, stored in SQLite) switches it.
 - While it is on and `YOUTUBE_API_KEY` is not set, YouTube search by name runs
   `yt-dlp --flat-playlist --dump-json -- "ytsearch15:<q>"` (see Catalog search below).
-  An API key always wins. Phones offer search by name when either is available.
+  An API key always wins, except while its daily quota rests: keyless search then
+  stands in. Phones offer search by name when either is available.
+- The whole party runs at most 2 yt-dlp searches at once, with 6 more waiting for a
+  turn; beyond that a search answers with the "YouTube didn't answer" notice.
+- Results share the YouTube cache, so a search made with yt-dlp keeps answering for
+  24 h after the switch goes off or a key is added. yt-dlp can't tell which videos
+  block embedding, so such a video fails on the TV (or plays through the video
+  fallback).
 
 ### Song approval
 

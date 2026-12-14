@@ -106,8 +106,7 @@ export class YouTubeSource {
   private async searchApi(query: string): Promise<SourceAnswer> {
     const cached = this.cachedSearch(query);
     if (cached) return { tracks: cached };
-    if (!this.hasKey) return this.searchKeyless(query);
-    if (!this.canCallApi()) return { tracks: [], notice: NOTICES.quota };
+    if (!this.canCallApi()) return this.searchKeyless(query);
     const { apiKey } = this.options as { apiKey: string };
     const q = /karaoke/i.test(query) ? query : `${query} karaoke`;
     const ids = await searchVideoIds(
@@ -121,10 +120,15 @@ export class YouTubeSource {
     return { tracks };
   }
 
-  /** The API's fallback when there's no key: yt-dlp, if the host allows it. */
+  /** Without a key, or while its quota rests: yt-dlp, if the host allows it. */
   private async searchKeyless(query: string): Promise<SourceAnswer> {
     const keyless = this.options.keyless;
-    if (!keyless?.enabled()) return { tracks: [], notice: NOTICES.noKey };
+    if (!keyless?.enabled()) {
+      return {
+        tracks: [],
+        notice: this.hasKey ? NOTICES.quota : NOTICES.noKey,
+      };
+    }
     const tracks = await keyless.search(query);
     this.searchWarned = false;
     this.save(tracks, query);

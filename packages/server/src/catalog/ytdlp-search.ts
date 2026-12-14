@@ -8,6 +8,8 @@ import { CATALOG_SEARCH, MAX_TRACK_SEC, type Track } from "@karaoke/shared";
 import { SEARCH_MIN_SEC, YouTubeError, youtubeTrack } from "./youtube-api.ts";
 
 export const KEYLESS_TIMEOUT_MS = 10_000;
+/** yt-dlp searches running at once for the whole party, and waiting for a turn. */
+export const KEYLESS_LIMITS = { running: 2, waiting: 6 };
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const NOT_A_SONG = new Set(["is_live", "is_upcoming", "post_live"]);
@@ -38,6 +40,12 @@ export const execCommand: Exec = (bin, args, timeoutMs) =>
         killSignal: "SIGKILL",
         maxBuffer: MAX_OUTPUT_BYTES,
         windowsHide: true,
+        // Only what yt-dlp needs: none of the server's secrets.
+        env: {
+          NODE_ENV: process.env.NODE_ENV,
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+        },
       },
       (error, stdout) => resolve({ error, stdout: String(stdout) })
     );
@@ -48,6 +56,7 @@ export function searchArgs(query: string): string[] {
   const q = /karaoke/i.test(query) ? query : `${query} karaoke`;
   return [
     "--ignore-config",
+    "--no-cache-dir",
     "--flat-playlist",
     "--dump-json",
     "--no-warnings",
@@ -89,6 +98,7 @@ export function entryTrack(entry: Entry): Track | null {
 export function parseSearchOutput(stdout: string): Track[] {
   const lines = stdout.split("\n").filter(line => line.trim());
   let parsed = 0;
+  const seen = new Set<string>();
   const tracks: Track[] = [];
   for (const line of lines) {
     let entry: Entry;
@@ -99,12 +109,42 @@ export function parseSearchOutput(stdout: string): Track[] {
     }
     parsed++;
     const track = entry && typeof entry === "object" ? entryTrack(entry) : null;
-    if (track && !tracks.some(t => t.id === track.id)) tracks.push(track);
+    if (track && !seen.has(track.id)) {
+      seen.add(track.id);
+      tracks.push(track);
+    }
   }
   if (lines.length > 0 && parsed === 0) {
     throw new YouTubeError("search", "yt-dlp printed something unexpected");
   }
-  return tracks;
+  return tracks.slice(0, CATALOG_SEARCH.youtubeMax);
+}
+
+/** At most `running` at once; `waiting` more queue for a turn, the rest are refused. */
+export function createGate(limits = KEYLESS_LIMITS) {
+  let running = 0;
+  const queue: (() => void)[] = [];
+  const release = () => {
+    const next = queue.shift();
+    if (next) next();
+    else running--;
+  };
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (running < limits.running) running++;
+    else if (queue.length < limits.waiting) {
+      await new Promise<void>(resolve => queue.push(resolve));
+    } else {
+      throw new YouTubeError(
+        "unavailable",
+        "Too many YouTube searches at once"
+      );
+    }
+    try {
+      return await work();
+    } finally {
+      release();
+    }
+  };
 }
 
 export type YtDlpSearchOptions = {
@@ -112,18 +152,18 @@ export type YtDlpSearchOptions = {
   enabled(): boolean;
   exec?: Exec;
   timeoutMs?: number;
+  limits?: typeof KEYLESS_LIMITS;
 };
 
 export function createYtDlpSearch(options: YtDlpSearchOptions): KeylessSearch {
   const exec = options.exec ?? execCommand;
   const timeoutMs = options.timeoutMs ?? KEYLESS_TIMEOUT_MS;
+  const gate = createGate(options.limits);
   return {
     enabled: options.enabled,
     async search(query) {
-      const { error, stdout } = await exec(
-        options.bin,
-        searchArgs(query),
-        timeoutMs
+      const { error, stdout } = await gate(() =>
+        exec(options.bin, searchArgs(query), timeoutMs)
       );
       if (error) {
         const killed = (error as { killed?: boolean }).killed;

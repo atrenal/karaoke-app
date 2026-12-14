@@ -167,7 +167,7 @@ All optional; see [`.env.example`](.env.example).
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`                           |
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`                        |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`                        |
-| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests add YouTube songs by pasting a link into the song search                      | _unset_                       |
+| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests paste links, or search through yt-dlp if the host switches on keyless search  | _unset_                       |
 | `YTDLP_PATH`                | yt-dlp for the opt-in video fallback and keyless search; empty turns both off                                                                        | `yt-dlp`                      |
 | `KARAOKE_VIDEO_DIR`         | Where the fallback keeps fetched videos                                                                                                              | `videos` next to the database |
 | `VIDEO_CACHE_MB`            | Most space the fetched videos may take                                                                                                               | `2048`                        |
