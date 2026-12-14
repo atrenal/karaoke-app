@@ -8,6 +8,7 @@ import {
   type Ack,
   type QueueItem,
 } from "@karaoke/shared";
+import { autoplayResume, holdForHost } from "./autoplay.ts";
 import type { Room } from "./core.ts";
 import { insertPending } from "./queue-ops.ts";
 import { META_KEYS } from "./types.ts";
@@ -25,14 +26,14 @@ export function enqueue(room: Room, item: QueueItem): void {
 }
 
 /**
- * After songs join the queue: an idle room starts the first one, and so does a
- * stopped one while autoplay is on.
+ * After songs join the queue: an idle room starts the first one. A stopped one
+ * drops the host's hold and, with autoplay on, starts once a main TV is there.
  */
 export function queued(room: Room): void {
   const { phase } = room.state.phase;
-  if (phase === "lobby" || (phase === "stopped" && room.state.autoplay)) {
-    room.startNext();
-  } else room.changed();
+  if (phase === "lobby") return room.startNext();
+  if (phase === "stopped") holdForHost(room, false);
+  if (!autoplayResume(room)) room.changed();
 }
 
 /** Host only. Turning approval off queues every waiting request, oldest first. */

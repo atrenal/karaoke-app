@@ -78,5 +78,6 @@ export const META_KEYS = {
   approvalRequired: "approval_required",
   requests: "song_requests",
   autoplay: "autoplay",
+  heldByHost: "held_by_host",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

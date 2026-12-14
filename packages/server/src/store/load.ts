@@ -29,6 +29,8 @@ export type RoomMeta = {
   approvalRequired: boolean;
   /** On unless the host turned it off. */
   autoplay: boolean;
+  /** The host pressed Stop and nothing has played since. */
+  heldByHost: boolean;
 };
 
 export type LoadedRoom = {
@@ -77,6 +79,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
+    heldByHost: raw.get(META_KEYS.heldByHost) === "true",
   };
 }
 

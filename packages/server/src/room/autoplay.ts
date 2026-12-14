@@ -1,7 +1,8 @@
-// Autoplay: songs never wait for the host. A room that comes back stopped after a
-// restart plays on once a main TV is there to show it, and a song added while
-// stopped starts at once (approval.ts, queued). Only the host's own Stop holds the
-// party, until a song is added or the host presses play. On by default.
+// Autoplay: songs never wait for the host. A stopped room plays on once a main TV
+// is there to show it: after a restart, when a TV joins or is claimed, and when a
+// song is added (approval.ts, queued). Only the host's own Stop holds the party,
+// until a song is added or the host presses play; the hold is stored, so it
+// outlasts a restart. On by default.
 import { ok, type Ack } from "@karaoke/shared";
 import type { Room } from "./core.ts";
 import { pendingItems } from "./queue-ops.ts";
@@ -21,6 +22,13 @@ export function autoplayResume(room: Room): boolean {
   }
   room.startNext();
   return true;
+}
+
+/** Records the host's Stop (or its release) so it outlasts a restart. */
+export function holdForHost(room: Room, held: boolean): void {
+  if (room.heldByHost === held) return;
+  room.heldByHost = held;
+  room.deps.store.saveMeta(META_KEYS.heldByHost, String(held));
 }
 
 /** Host only. Turning it on resumes a room that is waiting only for the host. */

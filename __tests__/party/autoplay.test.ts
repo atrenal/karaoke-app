@@ -6,7 +6,12 @@ import {
   autoplayResume,
   setAutoplay,
 } from "../../packages/server/src/room/autoplay.ts";
+import {
+  approveSong,
+  setApproval,
+} from "../../packages/server/src/room/approval.ts";
 import { playback } from "../../packages/server/src/room/playback.ts";
+import { endParty } from "../../packages/server/src/room/party-commands.ts";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
 import { makeRoom, guest, LONG, SHORT } from "./helpers.ts";
 import { actionId, startHarness, type Harness } from "./socket-harness.ts";
@@ -58,6 +63,56 @@ describe("autoplay", () => {
     expect(autoplayResume(after)).toBe(false);
     setAutoplay(after, true);
     expect(after.state.phase.phase).toBe("bumper");
+  });
+
+  it("keeps the host's stop through a restart", () => {
+    const { room, db } = singing();
+    room.tv.joined("tv-1");
+    stop(room);
+    room.dispose();
+    const after = makeRoom({ db }).room;
+    after.tv.joined("tv-1");
+    expect(autoplayResume(after)).toBe(false);
+    expect(after.state.phase.phase).toBe("stopped");
+    setAutoplay(after, true); // turning it on doesn't lift the host's stop
+    expect(after.state.phase.phase).toBe("stopped");
+  });
+
+  it("holds a song added with no TV until one joins", () => {
+    const { room, alice } = singing();
+    stop(room);
+    addSong(room, alice, SHORT.id);
+    expect(room.state.phase.phase).toBe("stopped");
+    room.tv.joined("tv-1");
+    expect(autoplayResume(room)).toBe(true);
+  });
+
+  it("starts on approval, not on the request", () => {
+    const { room, alice } = singing();
+    room.tv.joined("tv-1");
+    setApproval(room, true);
+    stop(room);
+    addSong(room, alice, SHORT.id);
+    expect(room.state.phase.phase).toBe("stopped");
+    approveSong(room, room.state.requests[0]!.id);
+    expect(room.state.phase.phase).toBe("bumper");
+  });
+
+  it("plays on when a host claims a TV for a room without one", () => {
+    const { room, db } = singing();
+    room.dispose();
+    const after = makeRoom({ db }).room;
+    after.tv.claim("tv-2");
+    expect(autoplayResume(after)).toBe(true);
+  });
+
+  it("forgets the host's stop when the party ends", () => {
+    const { room, db } = singing();
+    stop(room);
+    endParty(room, false);
+    room.dispose();
+    const after = makeRoom({ db }).room;
+    expect(after.heldByHost).toBe(false);
   });
 });
 

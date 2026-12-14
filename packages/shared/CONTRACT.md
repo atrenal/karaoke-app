@@ -235,9 +235,12 @@ rotation applies either way, so one guest queueing many songs can't push others 
 - A room that comes back `stopped` after a restart starts its first song's bumper as
   soon as a main TV joins (or is claimed). Without a TV it stays stopped, so the
   interrupted song isn't played to nobody.
-- A song added (or approved) while `stopped` starts at once, as it does in the lobby.
+- A song added (or approved) while `stopped` starts at once if a main TV is there,
+  or as soon as one joins. A request waiting for approval starts nothing.
 - The host's own Stop holds the party until a song is added or the host presses play.
-- Turning it on resumes a room that is stopped only for want of the host.
+  The hold is stored in SQLite, so it outlasts a restart; ending the party drops it.
+- Turning it on resumes a room that is stopped only for want of the host (not one
+  the host's Stop holds).
 
 With it off, a stopped room waits for the host's play, as before.
 

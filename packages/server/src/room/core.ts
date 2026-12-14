@@ -12,6 +12,7 @@ import {
   type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
+import { holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
@@ -60,8 +61,8 @@ export class Room {
   readonly cheering: Cheering;
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
-  /** The host pressed stop: autoplay leaves the room stopped until a song is added. */
-  heldByHost = false;
+  /** The host pressed stop: autoplay waits until a song is added (stored). */
+  heldByHost: boolean;
   /**
    * Until then the main TV says its video is still inside its length (an ad may
    * have played first), so a YouTube song isn't ended under it. Memory only.
@@ -100,6 +101,7 @@ export class Room {
       bumperMs: deps.bumperMs,
       scoreMs: deps.scoreMs,
     });
+    this.heldByHost = loaded.meta.heldByHost;
   }
 
   now(): number {
@@ -149,7 +151,7 @@ export class Room {
   /** Next pending song gets its bumper, or the room goes back to the lobby. */
   startNext(): void {
     this.scoredItem = null;
-    this.heldByHost = false;
+    holdForHost(this, false);
     const next = pendingItems(this.state.queue)[0];
     if (!next) {
       this.setPhase({ phase: "lobby" });
@@ -211,7 +213,7 @@ export class Room {
   /** Host stop: the song on stage goes back to the front, unplayed. */
   stop(): void {
     this.scoredItem = null;
-    this.heldByHost = true;
+    holdForHost(this, true);
     this.saveQueue(
       this.state.queue.map(i => ({ ...i, status: "pending" as const }))
     );
