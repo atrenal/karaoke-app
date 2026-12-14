@@ -241,6 +241,15 @@ describe("AdminApp", () => {
     expect(screen.getByTestId("queue-count")).toHaveTextContent("0");
   });
 
+  it("links back to the TV screen and the phone page", () => {
+    show(snapshot(host));
+    expect(screen.getByTestId("admin-open-tv")).toHaveAttribute(
+      "href",
+      "/tv?room=KRAZ"
+    );
+    expect(screen.getByTestId("admin-open-phone")).toHaveAttribute("href", "/");
+  });
+
   it("shows the running version and commit from /healthz", async () => {
     vi.stubGlobal(
       "fetch",
