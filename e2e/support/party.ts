@@ -116,6 +116,7 @@ export async function resetRoom(): Promise<string> {
   try {
     // Approval off first: any waiting requests join the queue and are skipped below.
     await host.act("set-approval", { required: false });
+    await host.act("set-soundboard", { enabled: false });
     await host.act("playback", { action: "stop" });
     for (let i = 0; i < 100; i++) {
       const s = await host.snapshot();

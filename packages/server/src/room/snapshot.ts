@@ -113,6 +113,7 @@ export function buildSnapshot(
           ? "on"
           : "off",
       videoCacheBytes: deps.videos?.bytes ?? 0,
+      soundboard: state.soundboard,
     },
   };
 }

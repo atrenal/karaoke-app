@@ -56,6 +56,16 @@ Feature: Host queue controls
     Then "Alice" sees that the party's over
     And the host page shows a new room code
 
+  Scenario: The host turns on the soundboard and a guest plays a sound on the TV
+    Given the TV is open
+    And "Alice" has joined the party
+    Then "Alice" has no soundboard
+    Given the host has unlocked the host page
+    When the host opens the "Party" tab
+    And the host turns on the soundboard
+    And "Alice" plays the "Air horn" sound
+    Then the TV shows "Air horn" played by "Alice"
+
   Scenario: The host approves a guest's song before it's queued
     Given the TV is open
     And "Alice" has joined the party

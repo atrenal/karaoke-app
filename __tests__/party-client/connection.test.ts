@@ -706,3 +706,28 @@ describe("cheering on the connection", () => {
     expect(seqs).toEqual([5, 1]);
   });
 });
+
+describe("soundboard on the connection", () => {
+  it("emits sounds only once joined, and feeds sound events in order", async () => {
+    const { socket, connection } = fake(happy());
+    connection.playSound("airhorn");
+    await until(connection, s => s.status === "joined");
+    connection.playSound("rimshot");
+    expect(socket.emitted).toEqual([
+      { event: "play-sound", payload: { sound: "rimshot" } },
+    ]);
+    const seqs: number[] = [];
+    connection.sounds.subscribe(e => seqs.push(e.seq));
+    const event = (seq: number) => ({
+      seq,
+      sound: "applause",
+      guestId: "g_bob000001",
+    });
+    socket.fire("sound", event(2));
+    socket.fire("sound", event(1));
+    socket.fire("sound", { seq: 3, sound: "kazoo" });
+    socket.fire("disconnect");
+    socket.fire("sound", event(1));
+    expect(seqs).toEqual([2, 1]);
+  });
+});

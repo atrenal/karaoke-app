@@ -11,12 +11,12 @@ import {
   type QueueItem,
   type Track,
 } from "@karaoke/shared";
-import type { VideoFetcher } from "../media/video-cache.ts";
 import type { LoadedRoom } from "../store/load.ts";
 import { bootState } from "./boot.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
+import { Soundboard } from "./soundboard.ts";
 import { TvRoles } from "./tv-roles.ts";
 import {
   VOTE_CHECK_MS,
@@ -24,31 +24,7 @@ import {
   skipVoteView,
   type SkipVotes,
 } from "./vote-skip.ts";
-import {
-  type Clock,
-  type RoomState,
-  type RoomStore,
-  type TrackResolver,
-} from "./types.ts";
-
-export type RoomDeps = {
-  clock: Clock;
-  store: RoomStore;
-  resolveTrack: TrackResolver;
-  /** yt-dlp, for videos YouTube won't play embedded (fallback.ts). */
-  videos?: VideoFetcher;
-  log?: (message: string) => void;
-  /** A song joined the queue (the songbook keeps YouTube ones). */
-  onQueued?: (track: Track) => void;
-  /** 0 means no limit. */
-  perSingerLimit: number;
-  /** Server defaults; the host's setting (state.durations) wins. */
-  bumperMs: number;
-  scoreMs: number;
-  graceMs: number;
-  /** From ROOM_CODE: replaces the stored room code. */
-  roomCode?: string | null;
-};
+import type { RoomDeps, RoomState } from "./types.ts";
 
 export { newRoomCode } from "./boot.ts";
 
@@ -62,6 +38,7 @@ export class Room {
   /** Skip votes for the song on stage. Memory only: a restart stops the song anyway. */
   readonly votes: SkipVotes = { itemId: null, voters: new Set() };
   readonly cheering: Cheering;
+  readonly soundboard: Soundboard;
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
   /**
@@ -97,6 +74,7 @@ export class Room {
         for (const listener of this.tickListeners) listener(tick);
       },
     });
+    this.soundboard = new Soundboard(deps.clock);
     this.state = bootState(deps.store, loaded, deps.clock.now(), {
       roomCode: deps.roomCode ?? null,
       bumperMs: deps.bumperMs,
@@ -290,6 +268,7 @@ export class Room {
     if (this.voteTimer !== null) this.deps.clock.clearTimeout(this.voteTimer);
     this.voteTimer = null;
     this.cheering.dispose();
+    this.soundboard.dispose();
     this.tickListeners.clear();
     this.tv.dispose();
     this.phaseTimer = null;

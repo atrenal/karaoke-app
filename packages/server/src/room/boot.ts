@@ -44,6 +44,7 @@ export function bootState(
     approvalRequired: meta.approvalRequired,
     videoFallback: meta.videoFallback,
     download: null,
+    soundboard: meta.soundboard,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

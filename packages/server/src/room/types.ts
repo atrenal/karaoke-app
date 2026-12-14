@@ -7,6 +7,7 @@ import type {
   QueueItem,
   Track,
 } from "@karaoke/shared";
+import type { VideoFetcher } from "../media/video-cache.ts";
 
 /** A guest as the server stores it. Only the token's hash is kept. */
 export type GuestRecord = {
@@ -32,6 +33,8 @@ export type RoomState = {
   videoFallback: boolean;
   /** The fallback's work on the song on stage. Memory only. */
   download: Download | null;
+  /** Guests may play soundboard sounds on the TV. */
+  soundboard: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -79,7 +82,28 @@ export const META_KEYS = {
   bumperMs: "bumper_ms",
   scoreMs: "score_ms",
   approvalRequired: "approval_required",
+  soundboard: "soundboard",
   requests: "song_requests",
   videoFallback: "video_fallback",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
+
+/** What a room needs from the server around it. */
+export type RoomDeps = {
+  clock: Clock;
+  store: RoomStore;
+  resolveTrack: TrackResolver;
+  /** yt-dlp, for videos YouTube won't play embedded (fallback.ts). */
+  videos?: VideoFetcher;
+  log?: (message: string) => void;
+  /** A song joined the queue (the songbook keeps YouTube ones). */
+  onQueued?: (track: Track) => void;
+  /** 0 means no limit. */
+  perSingerLimit: number;
+  /** Server defaults; the host's setting (state.durations) wins. */
+  bumperMs: number;
+  scoreMs: number;
+  graceMs: number;
+  /** From ROOM_CODE: replaces the stored room code. */
+  roomCode?: string | null;
+};

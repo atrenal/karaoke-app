@@ -22,6 +22,7 @@ import {
   VoteSkipSchema,
 } from "./intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
+import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
 
 /** Socket.IO event names, client -> server. Kebab-case. */
 export const CLIENT_EVENTS = {
@@ -47,6 +48,8 @@ export const CLIENT_EVENTS = {
   setVideoFallback: "set-video-fallback",
   clearVideoCache: "clear-video-cache",
   requeueSong: "requeue-song",
+  playSound: "play-sound",
+  setSoundboard: "set-soundboard",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -54,6 +57,8 @@ export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 export const SERVER_EVENTS = {
   snapshot: "room-snapshot",
   cheerTick: "cheer-tick",
+  /** A soundboard sound to play (main TV only), outside the snapshot. */
+  sound: "sound",
   /** To phones when the host ends the party: they forget their guest and show "party's over". */
   partyEnded: "party-ended",
   /** Unacked failures (e.g. a dropped cheer batch is silent; this is for the rest). */
@@ -85,6 +90,8 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.setVideoFallback]: SetVideoFallbackSchema,
   [CLIENT_EVENTS.clearVideoCache]: ClearVideoCacheSchema,
   [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
+  [CLIENT_EVENTS.playSound]: PlaySoundSchema,
+  [CLIENT_EVENTS.setSoundboard]: SetSoundboardSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -100,6 +107,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.setVideoFallback,
   CLIENT_EVENTS.clearVideoCache,
   CLIENT_EVENTS.requeueSong,
+  CLIENT_EVENTS.setSoundboard,
 ];
 
 /** Events a socket may send before it has joined. */
@@ -111,4 +119,7 @@ export const PRE_JOIN_EVENTS: readonly ClientEvent[] = [
 ];
 
 /** Events with no ack callback. */
-export const UNACKED_EVENTS: readonly ClientEvent[] = [CLIENT_EVENTS.cheer];
+export const UNACKED_EVENTS: readonly ClientEvent[] = [
+  CLIENT_EVENTS.cheer,
+  CLIENT_EVENTS.playSound,
+];

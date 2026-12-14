@@ -99,6 +99,8 @@ export const RoomSnapshotSchema = z.object({
     videoFallback: z.enum(VIDEO_FALLBACK),
     /** Space the fetched videos take on the server. */
     videoCacheBytes: z.number().int().nonnegative(),
+    /** Guests can play soundboard sounds on the TV. Off by default. */
+    soundboard: z.boolean(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;
