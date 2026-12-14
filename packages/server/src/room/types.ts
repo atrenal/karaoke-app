@@ -35,6 +35,10 @@ export type RoomState = {
   keylessSearch: boolean;
   /** The fallback's work on the song on stage. Memory only. */
   download: Download | null;
+  /** Songs never wait for the host (see autoplay.ts). */
+  autoplay: boolean;
+  /** The host pressed Stop: autoplay waits until a song is added. Stored. */
+  heldByHost: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
   lastScore: LastScore | null;
@@ -88,6 +92,8 @@ export const META_KEYS = {
   requests: "song_requests",
   videoFallback: "video_fallback",
   keylessSearch: "keyless_search",
+  autoplay: "autoplay",
+  heldByHost: "held_by_host",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 

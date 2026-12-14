@@ -314,6 +314,7 @@ describe("host helpers", () => {
         videoFallback: "unavailable",
         videoCacheBytes: 0,
         keylessSearch: "unavailable",
+        autoplay: true,
       },
     });
     act(() => setParty({ status: "joined", snapshot: waiting }, connection));

@@ -289,6 +289,7 @@ describe("PhoneApp", () => {
         videoFallback: "unavailable",
         videoCacheBytes: 0,
         keylessSearch: "unavailable",
+        autoplay: true,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);
