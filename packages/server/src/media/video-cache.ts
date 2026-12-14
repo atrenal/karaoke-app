@@ -1,33 +1,48 @@
 // Opt-in fallback for YouTube videos whose owners block embedding: yt-dlp fetches
 // the video to the server, and the TV plays the file in its own <video> element.
-// Downloading goes against YouTube's terms, so the host has to switch it on. Files
-// are kept in one folder, pruned to a size cap, and cleared when the party ends.
+// Downloading goes against YouTube's terms, so the host has to switch it on. One
+// download runs at a time, in its own folder under .partial/, and only a finished
+// file is moved into the cache: a failed or cancelled one leaves nothing behind.
+// The folder is pruned to a size cap and cleared when the party ends.
 import { spawn } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-/** What the folder may hold: finished downloads only, never yt-dlp's .part files. */
+/** What the cache may serve: finished downloads only. */
 const VIDEO_FILE = /^([A-Za-z0-9_-]{11})\.(mp4|webm)$/;
+const PARTIAL = ".partial";
 export const FETCH_TIMEOUT_MS = 5 * 60_000;
+/** yt-dlp's own limit on one copy (bytes), lowered to fit a smaller cap. */
+const MAX_FILE_BYTES = 1024 ** 3;
 
 export type RunResult = { code: number; stderr: string };
 export type Run = (
   bin: string,
   args: string[],
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ) => Promise<RunResult>;
 
 /** What the room and the HTTP route need from the cache. */
 export type VideoFetcher = {
   readonly available: boolean;
-  /** Bytes on disk, kept up to date by fetch and clear. */
+  /** Bytes on disk, downloads in progress included. */
   readonly bytes: number;
-  /** Downloads (or finds) the video; resolves to its file name. */
+  /** Downloads (or finds) the video; resolves to its file name. Cancels any other. */
   fetch(videoId: string): Promise<string>;
+  /** Stops the download in progress, if any; its fetch rejects. */
+  cancel(): void;
   /** The full path of a cached file, or null. */
   path(file: string): string | null;
-  /** Deletes every file but `keep` (the one playing now). */
+  /** Cancels any download and deletes every file but `keep` (the one playing now). */
   clear(keep?: string): void;
 };
 
@@ -39,24 +54,41 @@ export type YtDlpOptions = {
   log?: (message: string) => void;
 };
 
+/** Kills the child and anything it started (yt-dlp runs ffmpeg to merge). */
+function killTree(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // Already gone.
+  }
+}
+
 /** Runs a command, keeping the end of its stderr; a missing binary is code -1. */
-export const runCommand: Run = (bin, args, timeoutMs) =>
+export const runCommand: Run = (bin, args, timeoutMs, signal) =>
   new Promise(resolve => {
     let stderr = "";
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    const child = spawn(bin, args, {
+      stdio: ["ignore", "ignore", "pipe"],
+      detached: true,
+    });
+    const kill = () => killTree(child.pid);
+    const timer = setTimeout(kill, timeoutMs);
+    signal?.addEventListener("abort", kill, { once: true });
+    const done = (result: RunResult) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", kill);
+      resolve(result);
+    };
     child.stderr.on("data", (d: Buffer) => {
       stderr = (stderr + d.toString()).slice(-2000);
     });
-    child.on("error", error => {
-      clearTimeout(timer);
-      resolve({ code: -1, stderr: error.message });
-    });
-    child.on("close", code => {
-      clearTimeout(timer);
-      resolve({ code: code ?? -1, stderr });
-    });
+    child.on("error", error => done({ code: -1, stderr: error.message }));
+    child.on("close", code => done({ code: code ?? -1, stderr }));
   });
+
+type Active = { videoId: string; abort: AbortController; job: Promise<string> };
+type CachedFile = { name: string; id: string; size: number; mtimeMs: number };
 
 export class YtDlpCache implements VideoFetcher {
   available = false;
@@ -64,23 +96,20 @@ export class YtDlpCache implements VideoFetcher {
   private ffmpeg = false;
   private readonly options: YtDlpOptions;
   private readonly run: Run;
-  private readonly inFlight = new Map<string, Promise<string>>();
+  private active: Active | null = null;
 
   constructor(options: YtDlpOptions) {
     this.options = options;
     this.run = options.run ?? runCommand;
   }
 
-  /** Finds yt-dlp and ffmpeg, and keeps a standalone yt-dlp up to date. */
+  /** Finds yt-dlp and ffmpeg, and drops downloads a restart cut short. */
   async probe(): Promise<void> {
-    const { bin, log } = this.options;
+    const { bin } = this.options;
     this.available = (await this.run(bin, ["--version"], 10_000)).code === 0;
     if (!this.available) return;
     this.ffmpeg = (await this.run("ffmpeg", ["-version"], 10_000)).code === 0;
-    // YouTube changes often and old yt-dlp versions stop working. -U updates a
-    // standalone binary (the Docker image's) and fails harmlessly for pip or apt.
-    const update = await this.run(bin, ["-U"], 120_000);
-    if (update.code !== 0) log?.("[videos] yt-dlp didn't update itself");
+    this.removePartials();
     this.bytes = this.measure();
   }
 
@@ -88,14 +117,23 @@ export class YtDlpCache implements VideoFetcher {
     if (!VIDEO_ID.test(videoId))
       return Promise.reject(new Error("Not a video id"));
     const cached = this.files().find(f => f.id === videoId);
-    if (cached) return Promise.resolve(cached.name);
-    const running = this.inFlight.get(videoId);
-    if (running) return running;
-    const job = this.download(videoId).finally(() =>
-      this.inFlight.delete(videoId)
-    );
-    this.inFlight.set(videoId, job);
+    if (cached) {
+      this.bytes = this.measure();
+      return Promise.resolve(cached.name);
+    }
+    if (this.active?.videoId === videoId) return this.active.job;
+    this.cancel();
+    const abort = new AbortController();
+    const job = this.download(videoId, abort.signal).finally(() => {
+      if (this.active?.abort === abort) this.active = null;
+    });
+    this.active = { videoId, abort, job };
     return job;
+  }
+
+  cancel(): void {
+    this.active?.abort.abort();
+    this.active = null;
   }
 
   path(file: string): string | null {
@@ -106,74 +144,128 @@ export class YtDlpCache implements VideoFetcher {
   }
 
   clear(keep?: string): void {
+    this.cancel();
     for (const f of this.files()) {
-      if (f.name !== keep) rmSync(join(this.options.dir, f.name));
+      if (f.name !== keep) this.remove(f.name);
     }
+    this.removePartials();
     this.bytes = this.measure();
   }
 
-  private async download(videoId: string): Promise<string> {
-    const { dir, bin } = this.options;
-    mkdirSync(dir, { recursive: true });
+  private fileLimit(): number {
+    return Math.max(1, Math.min(MAX_FILE_BYTES, this.options.maxBytes));
+  }
+
+  private async download(videoId: string, signal: AbortSignal) {
+    const { dir, bin, maxBytes } = this.options;
+    mkdirSync(join(dir, PARTIAL), { recursive: true });
+    // Room for the new copy first, so the folder stays under the cap.
+    this.prune(maxBytes - this.fileLimit());
+    const work = mkdtempSync(join(dir, PARTIAL, `${videoId}-`));
+    try {
+      const result = await this.run(
+        bin,
+        this.args(videoId, work),
+        FETCH_TIMEOUT_MS,
+        signal
+      );
+      if (signal.aborted) throw new Error("Download cancelled");
+      const name = readdirSync(work).find(n => VIDEO_FILE.test(n));
+      if (result.code !== 0 || !name) {
+        const why = result.stderr.trim().split("\n").at(-1) ?? "";
+        throw new Error(`yt-dlp couldn't fetch the video ${why}`.trim());
+      }
+      renameSync(join(work, name), join(dir, name));
+      this.prune(maxBytes, name);
+      return name;
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+      this.bytes = this.measure();
+    }
+  }
+
+  private args(videoId: string, work: string): string[] {
     // Without ffmpeg, only a single file with sound and picture will do.
     const format = this.ffmpeg
       ? ["-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"]
       : ["-f", "b[ext=mp4]/b"];
     const merge = this.ffmpeg ? ["--merge-output-format", "mp4"] : [];
-    const result = await this.run(
-      bin,
-      [
-        "--no-playlist",
-        "--no-progress",
-        ...format,
-        ...merge,
-        "--max-filesize",
-        "1G",
-        "-o",
-        join(dir, `${videoId}.%(ext)s`),
-        "--",
-        `https://www.youtube.com/watch?v=${videoId}`,
-      ],
-      FETCH_TIMEOUT_MS
-    );
-    const file = this.files().find(f => f.id === videoId);
-    if (result.code !== 0 || !file) {
-      const why = result.stderr.trim().split("\n").at(-1) ?? "";
-      throw new Error(`yt-dlp couldn't fetch the video ${why}`.trim());
-    }
-    this.prune(file.name);
-    return file.name;
+    return [
+      "--ignore-config",
+      "--no-cache-dir",
+      "--no-playlist",
+      "--no-progress",
+      ...format,
+      ...merge,
+      "--max-filesize",
+      String(this.fileLimit()),
+      "-o",
+      join(work, `${videoId}.%(ext)s`),
+      "--",
+      `https://www.youtube.com/watch?v=${videoId}`,
+    ];
   }
 
-  /** Oldest files go until the folder fits the cap; the newest one always stays. */
-  private prune(keep: string): void {
+  /** Oldest files go until the folder takes at most `limit` bytes; `keep` stays. */
+  private prune(limit: number, keep?: string): void {
     const files = this.files().sort((a, b) => a.mtimeMs - b.mtimeMs);
     let total = files.reduce((sum, f) => sum + f.size, 0);
     for (const f of files) {
-      if (total <= this.options.maxBytes) break;
+      if (total <= limit) break;
       if (f.name === keep) continue;
-      rmSync(join(this.options.dir, f.name));
+      this.remove(f.name);
       total -= f.size;
     }
-    this.bytes = total;
+  }
+
+  private remove(name: string): void {
+    rmSync(join(this.options.dir, name), { force: true });
+  }
+
+  /** Download folders, except the one in progress. */
+  private removePartials(): void {
+    rmSync(join(this.options.dir, PARTIAL), { recursive: true, force: true });
   }
 
   private measure(): number {
-    return this.files().reduce((sum, f) => sum + f.size, 0);
+    const cached = this.files().reduce((sum, f) => sum + f.size, 0);
+    return cached + folderBytes(join(this.options.dir, PARTIAL), 2);
   }
 
-  private files() {
-    let names: string[];
-    try {
-      names = readdirSync(this.options.dir);
-    } catch {
-      return [];
-    }
-    return names.flatMap(name => {
+  private files(): CachedFile[] {
+    return listDir(this.options.dir).flatMap(name => {
       const match = VIDEO_FILE.exec(name);
-      if (!match) return [];
-      const stat = statSync(join(this.options.dir, name));
+      const stat = match ? statOrNull(join(this.options.dir, name)) : null;
+      if (!match || !stat) return [];
       return [{ name, id: match[1], size: stat.size, mtimeMs: stat.mtimeMs }];
     });
   }
+}
+
+function listDir(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+/** A file can vanish between listing and stat (a clear, a prune). */
+function statOrNull(path: string) {
+  try {
+    return statSync(path);
+  } catch {
+    return null;
+  }
+}
+
+function folderBytes(dir: string, depth: number): number {
+  let total = 0;
+  for (const name of listDir(dir)) {
+    const stat = statOrNull(join(dir, name));
+    if (stat?.isDirectory() && depth > 1)
+      total += folderBytes(join(dir, name), depth - 1);
+    else if (stat?.isFile()) total += stat.size;
+  }
+  return total;
 }

@@ -44,11 +44,10 @@ describe("VideoFallback", () => {
 describe("LocalVideoLayer", () => {
   const withDownload = (url: string | null) => {
     const snap = onStage(1, { positionSec: 0 });
-    snap.download = {
-      queueItemId: snap.currentItem!.id,
-      status: url ? "ready" : "fetching",
-      url,
-    };
+    const queueItemId = snap.currentItem!.id;
+    snap.download = url
+      ? { queueItemId, status: "ready", url }
+      : { queueItemId, status: "fetching", url: null };
     return snap;
   };
 

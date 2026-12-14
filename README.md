@@ -39,9 +39,10 @@ Three screens, all served by one process:
   plays the copy. It is off by default because downloading goes against YouTube's
   terms of service. The Docker image includes yt-dlp; on other installs, install it
   yourself (plus ffmpeg for 720p copies; without it copies are single files, often
-  360p). yt-dlp updates itself when the server starts, since old versions stop
-  working as YouTube changes. Copies are deleted when the party ends, or with
-  **Clear downloaded videos**, and never take more than `VIDEO_CACHE_MB`.
+  360p). The image pins a yt-dlp version and checks its signature; YouTube changes
+  often, so update the image (or your own yt-dlp) when copies stop working. Copies
+  are deleted when the party ends, or with **Clear downloaded videos**, and never
+  take more than `VIDEO_CACHE_MB`.
 - **Sound:** videos start on their own, muted, because browsers only let a page
   play sound after someone clicks or presses a key on it. The TV shows a hint until
   then; one click or key press per page load turns the sound on for every song after.

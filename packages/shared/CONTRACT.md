@@ -239,12 +239,20 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   the clock at 0 and fetches the video with yt-dlp. When the copy is ready, `download`
   becomes `{ status: "ready", url: "/media/video/<id>.<mp4|webm>" }` and the clock
   plays from 0. The TV plays the URL in its own video element (with byte ranges) and
-  reports progress, `ended` and `error` as usual. A second `error`, or a failed
-  fetch, fails the song.
-- `download` is only ever about the song on stage, and null otherwise.
+  reports progress (with the file's real `durationSec`), `ended` and `error` as
+  usual. A second `error`, or a failed fetch, fails the song.
+- While fetching, the host's `play`, `restart` and `seek` answer `INVALID_PHASE`.
+- One download runs at a time. It is cancelled when its song leaves the stage
+  (skip, stop, end of party), and cancelled with its song failed when the host
+  switches the fallback off or clears the copies. A failed or cancelled download
+  leaves no file behind.
+- `download` is only ever about the song on stage, and null otherwise: `url` is null
+  while `fetching` and set once `ready`.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
-  `end-party` deletes them all. The oldest copies go once they exceed
-  `VIDEO_CACHE_MB`.
+  `end-party` deletes them all. The oldest copies go before a download so the folder
+  stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
+- `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
+  anyone on the network who knows a video id that was fetched can download the copy.
 
 ### Re-queueing from history
 

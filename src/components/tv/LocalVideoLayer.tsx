@@ -71,6 +71,10 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
         kind: "progress",
         queueItemId: itemId,
         positionSec: video.currentTime,
+        // The real length, for a song that only had an estimate.
+        ...(Number.isFinite(video.duration) && video.duration > 0
+          ? { durationSec: video.duration }
+          : {}),
       });
     }, REPORT_EVERY_MS);
     return () => clearInterval(every);

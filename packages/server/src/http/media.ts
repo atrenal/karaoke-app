@@ -28,17 +28,27 @@ export function parseRange(
   return start > end || start >= size ? "bad" : { start, end };
 }
 
+function notFound(res: ServerResponse): void {
+  res.writeHead(404, { "content-type": "text/plain" });
+  res.end("Not found");
+}
+
+/** The file's size, or null once it's gone (a clear or prune can race a request). */
+function sizeOf(path: string): number | null {
+  try {
+    return statSync(path).size;
+  } catch {
+    return null;
+  }
+}
+
 export function serveVideo(
   req: IncomingMessage,
   res: ServerResponse,
   path: string | null
 ): void {
-  if (!path) {
-    res.writeHead(404, { "content-type": "text/plain" });
-    res.end("Not found");
-    return;
-  }
-  const size = statSync(path).size;
+  const size = path ? sizeOf(path) : null;
+  if (!path || size === null) return notFound(res);
   const type =
     TYPES[path.split(".").at(-1) ?? ""] ?? "application/octet-stream";
   const range = parseRange(req.headers.range, size);
@@ -55,9 +65,13 @@ export function serveVideo(
     "cache-control": "no-store",
     ...(range ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
   });
-  if (req.method === "HEAD") {
+  if (req.method === "HEAD" || size === 0) {
     res.end();
     return;
   }
-  createReadStream(path, { start, end }).pipe(res);
+  const stream = createReadStream(path, { start, end });
+  // A file deleted mid-stream, or a TV that went away, ends the response quietly.
+  stream.on("error", () => res.destroy());
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
 }
