@@ -431,7 +431,12 @@ have no rating.
   chosen `trackId` to `add-song`. The server looks it up again and refuses unknown ids
   with `TRACK_NOT_FOUND`. Clients never send track metadata.
 - **Local search is open and unmetered:** a search of the local sources (mock, later
-  local files) costs only CPU. That is the default, `source=local`.
+  local files) costs only CPU. That is the default, `source=local`. It also covers
+  the **songbook**: every YouTube video that has joined the queue on this server
+  (usually from a pasted link) is kept in SQLite with no expiry, matched by every
+  word of the query against its title and artist, most queued first, and listed
+  ahead of the mock songs. Its ids resolve for `add-song` after the YouTube cache
+  has forgotten them.
 - **YouTube** (`source=youtube`) spends quota, so it is guarded:
   - It needs a joined guest's or an unlocked host's token in the `x-party-token`
     header (`CATALOG_SEARCH.tokenHeader`); otherwise 401 `NOT_JOINED`.

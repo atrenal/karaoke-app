@@ -9,6 +9,7 @@ import {
   createRemoteSearch,
   type RemoteSearch,
 } from "./catalog/remote-search.ts";
+import { Songbook } from "./catalog/songbook.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
 import { scaledGraceMs, type ServerConfig } from "./config.ts";
 import type { CatalogSearch } from "./http/routes.ts";
@@ -16,6 +17,7 @@ import { attachGateway, type Gateway } from "./net/gateway.ts";
 import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
 import { findByToken } from "./room/guests.ts";
+import type { Track } from "@karaoke/shared";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
 import { createRoomStore, loadRoom } from "./store/repo.ts";
@@ -28,6 +30,8 @@ export type Catalog = {
   resolve: TrackResolver;
   search: CatalogSearch;
   remote?: RemoteSearch;
+  /** A song joined the queue. */
+  queued?: (track: Track) => void;
 };
 
 export const MOCK_CATALOG: Catalog = {
@@ -35,22 +39,29 @@ export const MOCK_CATALOG: Catalog = {
   search: searchMockTracks,
 };
 
-/** Mock plus YouTube: each track id names its source, which resolves it. */
+/**
+ * Mock plus YouTube: each track id names its source, which resolves it. YouTube
+ * songs queued before are in the songbook, found by name first in local search.
+ */
 function defaultCatalog(
   youtube: YouTubeSource,
+  songbook: Songbook,
   isMember: (token: string) => boolean,
   now: () => number
 ): Catalog {
+  const search: CatalogSearch = (query, limit) =>
+    [...songbook.search(query, limit), ...searchMockTracks(query, limit)].slice(
+      0,
+      limit
+    );
   return {
     resolve: id =>
-      id.startsWith("youtube:") ? youtube.resolve(id) : resolveMockTrack(id),
-    search: searchMockTracks,
-    remote: createRemoteSearch({
-      youtube,
-      local: searchMockTracks,
-      isMember,
-      now,
-    }),
+      id.startsWith("youtube:")
+        ? (youtube.resolve(id) ?? songbook.resolve(id))
+        : resolveMockTrack(id),
+    search,
+    remote: createRemoteSearch({ youtube, local: search, isMember, now }),
+    queued: track => songbook.remember(track),
   };
 }
 
@@ -87,13 +98,16 @@ export function createParty(options: PartyOptions): Party {
     fetch: options.fetch,
     log: message => console.warn(message),
   });
+  const songbook = new Songbook(db, () => clock.now());
   const catalog =
-    options.catalog ?? defaultCatalog(youtube, isMember, () => clock.now());
+    options.catalog ??
+    defaultCatalog(youtube, songbook, isMember, () => clock.now());
   const room: Room = new Room(
     {
       clock,
       store: createRoomStore(db),
       resolveTrack: catalog.resolve,
+      onQueued: catalog.queued,
       perSingerLimit: config.perSingerLimit,
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,
