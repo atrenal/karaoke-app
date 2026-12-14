@@ -1,5 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  YOUTUBE_ACCOUNT_URL,
+  YOUTUBE_SIGN_IN_URL,
+  YouTubeAccount,
+} from "@/components/tv/YouTubeAccount";
 import { TvApp } from "@/components/tv/TvApp";
 import { lineIndexAt, mockLyricLines } from "@/components/tv/mockLyrics";
 import { BOB, NOW, item, onStage, snapshot, track } from "./fixtures";
@@ -168,6 +173,42 @@ describe("TvApp", () => {
     expect(connection.act).toHaveBeenCalledWith("tv-claim");
     fireEvent.click(screen.getByTestId("skip-button"));
     expect(connection.act).toHaveBeenCalledWith("skip");
+  });
+
+  it("opens the host panel from a remote: the menu key or the hidden gear", () => {
+    show(snapshot({ you: { isHost: true, tvRole: "main" } }));
+    fireEvent.keyDown(window, { key: "ContextMenu" });
+    expect(screen.getByTestId("youtube-account")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tv-settings-button"));
+    expect(screen.queryByTestId("host-controls")).toBeNull();
+    fireEvent.click(screen.getByTestId("tv-settings-button"));
+    expect(screen.getByTestId("host-controls")).toBeInTheDocument();
+  });
+
+  it("keeps YouTube sign-in behind the host PIN", () => {
+    show(snapshot({ rules: { pinSet: true } }));
+    fireEvent.keyDown(window, { key: "h" });
+    expect(screen.queryByTestId("youtube-account")).toBeNull();
+  });
+});
+
+describe("YouTube account on the TV", () => {
+  it("opens Google's sign-in and the Premium page in a new tab", () => {
+    const open = vi.fn();
+    render(<YouTubeAccount open={open} />);
+    fireEvent.click(screen.getByTestId("youtube-sign-in"));
+    expect(open).toHaveBeenCalledWith(YOUTUBE_SIGN_IN_URL, "_blank");
+    expect(YOUTUBE_SIGN_IN_URL).toMatch(/^https:\/\/accounts\.google\.com\//);
+    fireEvent.click(screen.getByTestId("youtube-check-account"));
+    expect(open).toHaveBeenLastCalledWith(YOUTUBE_ACCOUNT_URL, "_blank");
+  });
+
+  it("uses window.open by default", () => {
+    const spy = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<YouTubeAccount />);
+    fireEvent.click(screen.getByTestId("youtube-sign-in"));
+    expect(spy).toHaveBeenCalledWith(YOUTUBE_SIGN_IN_URL, "_blank");
+    spy.mockRestore();
   });
 });
 

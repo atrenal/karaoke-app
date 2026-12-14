@@ -50,13 +50,18 @@ function Stage({
   }
 }
 
-/** H toggles the host panel, unless the user is typing (the PIN field). */
+/** Keys that open the host panel: H on a keyboard, the menu key on TV remotes. */
+const PANEL_KEYS = new Set(["h", "contextmenu", "menu"]);
+
+/** These keys toggle the host panel, unless the user is typing (the PIN field). */
 function useHostToggle() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.tagName === "INPUT";
-      if (!typing && e.key.toLowerCase() === "h") setOpen(o => !o);
+      if (typing || !PANEL_KEYS.has(e.key.toLowerCase())) return;
+      e.preventDefault();
+      setOpen(o => !o);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -140,6 +145,16 @@ export function TvApp() {
       </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
+      {/* Hidden until focused: a remote's arrow keys reach it, then OK opens the panel. */}
+      <button
+        type="button"
+        data-testid="tv-settings-button"
+        aria-label="Host controls and TV settings"
+        onClick={() => setHostOpen(o => !o)}
+        className="absolute bottom-4 left-4 z-40 rounded-full p-2 text-2xl opacity-0 focus:opacity-100 focus:ring-2 focus:ring-purple-400 hover:opacity-60"
+      >
+        ⚙
+      </button>
       {hostOpen && (
         <TvHostPanel
           connection={connection}

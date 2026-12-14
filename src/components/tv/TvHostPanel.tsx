@@ -5,6 +5,7 @@ import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import type { PartyConnection } from "@/party/connection";
+import { YouTubeAccount } from "./YouTubeAccount";
 
 type Props = {
   connection: PartyConnection;
@@ -12,7 +13,10 @@ type Props = {
   onClose(): void;
 };
 
-/** Press H on the TV: host playback controls, behind the host PIN. */
+/**
+ * Press H (or a remote's menu key, or the hidden gear in the corner) on the TV:
+ * host playback controls and TV settings, behind the host PIN.
+ */
 export function TvHostPanel({ connection, snapshot, onClose }: Props) {
   const mirror = snapshot.you.tvRole === "mirror";
   return (
@@ -46,6 +50,7 @@ export function TvHostPanel({ connection, snapshot, onClose }: Props) {
               Take over as main TV
             </button>
           )}
+          <YouTubeAccount />
         </>
       ) : (
         <HostUnlock
