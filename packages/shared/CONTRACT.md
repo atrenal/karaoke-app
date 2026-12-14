@@ -269,7 +269,8 @@ returns their median offset. Clients resample every 30 s and on reconnect.
   than 1.5 s from the clock (`needsReanchor`).
 - A progress report may carry `durationSec`, the media's real length. For a `youtube`
   track it replaces the catalog's length when they differ by more than 1 s (a video
-  added by link without the API starts with a 600 s estimate), is saved with the
+  added by link without the API starts with a 600 s estimate, `YOUTUBE_ESTIMATED_SEC`,
+  which phones don't show as a length), is saved with the
   queue, and re-anchors the clock so the song's end moves with it. Other sources
   ignore it.
 - **End:** a mock track ends when its duration elapses. Real media ends when the main TV
@@ -381,21 +382,34 @@ have no rating.
     video: through the Data API (1 unit) when `YOUTUBE_API_KEY` is set and the quota
     allows, else through oEmbed (no key, no quota, length estimated until the TV
     reports it). Any other `q` searches by name, which needs `YOUTUBE_API_KEY`
-    (100 units of the free 10,000 a day; " karaoke" is added unless present).
-  - Results are cached in SQLite: a search for 24 h per normalized query, a track for
-    7 days. Identical searches in flight share one call. `add-song` resolves a
-    `youtube:` id from that cache, so a video must be found before it is queued.
-  - Only embeddable, finished (not live) videos up to 4 h are returned. They are
+    (101 units, search plus details, so about 99 searches on the free 10,000 a day;
+    " karaoke" is added unless present).
+  - Results are cached in SQLite: a search for 24 h per normalized query, always
+    fetched at full size so a small `limit` can't shrink it for others, and never
+    when empty; a track for 7 days. Identical searches in flight share one call.
+    `add-song` resolves a `youtube:` id from that cache, so a video must be found
+    before it is queued. A link's oEmbed estimate is looked up again once the API
+    can give the real length.
+  - Through the Data API, only embeddable, finished (not live) videos of 1 minute to
+    4 h are returned, in YouTube's order. A link added through oEmbed can't be
+    screened that way: a video that blocks embedding fails on the TV, and a live
+    stream or a video over 4 h keeps the 600 s estimate (the TV doesn't report a
+    length the schema refuses), so it ends at the estimate. All YouTube tracks are
     `kind: "video"` with `hasLyrics: false`: the lyrics are in the video.
   - When YouTube can't answer (no key for a name search, quota spent, which pauses
     API calls for an hour, a refused key, the network), the result carries a
     `notice` to show as-is, and the tracks are local matches instead.
   - `/api/config` reports `youtubeSearch: true` when a key is set, so phones offer
     search by name; without it they offer pasting a link.
-- **Playback** uses YouTube's embedded player (IFrame API, youtube.com, so a TV browser
-  signed in to YouTube Premium plays without ads) on
-  the TV. Nothing is downloaded or stored. A video the player refuses (blocked
-  embedding, removed) or that doesn't load within 15 s is reported as `error`.
+- **Playback** uses YouTube's embedded player (IFrame API) on the TV, from
+  youtube.com rather than youtube-nocookie.com, so a TV browser signed in to YouTube
+  Premium can play without ads (if the browser lets the embed see the sign-in). The
+  tradeoff: that account's watch history records every song guests queue. Nothing is
+  downloaded or stored. The main TV reports `error` for a video the player refuses
+  (blocked embedding, removed), a player that isn't ready within 15 s of the song
+  starting, and a video that should be playing but hasn't played for 45 s (stuck
+  buffering, or blocked autoplay that nobody tapped). Mirrors seek to catch up at
+  most every 5 s.
 
 ## Versions
 
@@ -425,7 +439,9 @@ fails its schema, and `INTERNAL` only for bugs.
 
 `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION` (bumper), `RATING_ANIMATION_DURATION` (score),
 `ADMIN_PIN_HASH`, `ROOM_CODE` (4 letters, no I or O; pins the room code, else it is
-random once and kept), `KARAOKE_DB` (SQLite file path) and `KARAOKE_TIME_SCALE`. The time
+random once and kept), `KARAOKE_DB` (SQLite file path), `YOUTUBE_API_KEY` (search
+YouTube by name; never sent to clients, which only learn whether it is set) and
+`KARAOKE_TIME_SCALE`. The time
 scale multiplies the bumper, score and grace timers, for tests: `0.1` makes them ten
 times shorter. It is read from env only
 and cannot be set over the wire.

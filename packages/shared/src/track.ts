@@ -66,7 +66,8 @@ export function trackId(source: TrackSource, sourceId: string): TrackId {
 
 /** Query string of GET /api/catalog/search. An empty `q` lists the catalog. */
 export const CATALOG_SEARCH = {
-  queryMax: 100,
+  /** Long enough for a pasted YouTube link with its tracking parameters. */
+  queryMax: 300,
   limitDefault: 50,
   limitMax: 200,
   /** YouTube results per search; one search costs the same quota at any size. */
@@ -74,6 +75,22 @@ export const CATALOG_SEARCH = {
   /** Header carrying the guest or host token, required for `source=youtube`. */
   tokenHeader: "x-party-token",
 };
+
+/**
+ * A YouTube video added by link without the Data API has no known length until
+ * the TV's player reports it, so it carries this estimate (in seconds) meanwhile.
+ */
+export const YOUTUBE_ESTIMATED_SEC = 600;
+
+/** True while a track's length is only that estimate: don't show it as real. */
+export function hasEstimatedLength(track: Track): boolean {
+  return (
+    track.source === "youtube" && track.durationSec === YOUTUBE_ESTIMATED_SEC
+  );
+}
+
+/** Longest media the party plays (also the cap on reported lengths). */
+export const MAX_TRACK_SEC = 4 * 60 * 60;
 
 /** Where a search looks: the local sources (open), or YouTube (joined clients only). */
 export const SEARCH_SOURCES = ["local", "youtube"] as const;

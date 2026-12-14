@@ -7,17 +7,18 @@ import {
   youtubeSearchEnabled,
   type YouTubeResult,
 } from "@/party/catalog";
-import { storedPartyToken } from "@/party/browser";
+import { storedPartyTokens } from "@/party/browser";
 import { TrackRow } from "./TrackRow";
 
 type Props = {
   /** Trimmed search box text. The parent keys this component on it. */
   query: string;
   onAdd(track: Track): void;
-  token?: () => string | null;
+  tokens?: () => string[];
 };
 
-const LINK = /youtu\.?be/i;
+/** Looks like a pasted YouTube link (the server checks it properly). */
+const LINK = /(^|[/.])(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S/i;
 
 function useSearchEnabled(): boolean {
   const [enabled, setEnabled] = useState(false);
@@ -38,7 +39,7 @@ function useSearchEnabled(): boolean {
 export function YouTubeSearch({
   query,
   onAdd,
-  token = storedPartyToken,
+  tokens = storedPartyTokens,
 }: Props) {
   const [result, setResult] = useState<YouTubeResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function YouTubeSearch({
   const run = () => {
     setBusy(true);
     setError(null);
-    searchYouTube(query, token())
+    searchYouTube(query, tokens())
       .then(setResult)
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -98,7 +99,16 @@ export function YouTubeSearch({
           role="status"
           className="mx-4 mb-2 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900"
         >
-          {result.notice}
+          {result.notice}{" "}
+          <button
+            type="button"
+            data-testid="youtube-retry"
+            onClick={run}
+            disabled={busy}
+            className="font-semibold underline"
+          >
+            Try again
+          </button>
         </p>
       )}
       {result && (

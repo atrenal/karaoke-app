@@ -84,7 +84,7 @@ describe("party HTTP routes", () => {
 
   it("refuses a bad query string with 400", async () => {
     const base = await listen();
-    for (const qs of ["limit=0", "limit=abc", `q=${"x".repeat(101)}`]) {
+    for (const qs of ["limit=0", "limit=abc", `q=${"x".repeat(301)}`]) {
       const res = await fetch(`${base}/api/catalog/search?${qs}`);
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ code: "INVALID_PAYLOAD" });

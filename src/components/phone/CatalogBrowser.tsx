@@ -6,7 +6,7 @@ import {
   MagnifyingGlassIcon,
   PlayCircleIcon,
 } from "@heroicons/react/24/outline";
-import type { Track } from "@karaoke/shared";
+import { CATALOG_SEARCH, type Track } from "@karaoke/shared";
 import {
   groupByArtist,
   searchCatalog,
@@ -131,7 +131,7 @@ export function CatalogBrowser({ onAdd }: CatalogBrowserProps) {
             }}
             placeholder="Search songs, or paste a YouTube link"
             className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
-            maxLength={100}
+            maxLength={CATALOG_SEARCH.queryMax}
           />
         </label>
       </div>

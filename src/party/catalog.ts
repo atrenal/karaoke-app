@@ -37,23 +37,28 @@ export type YouTubeResult = { tracks: Track[]; notice: string | null };
 
 /**
  * YouTube search (or a pasted link) through the party server, which needs this
- * phone's guest token and spends quota, so it runs on a tap, not as you type.
+ * device's guest or host token and spends quota, so it runs on a tap, not as you
+ * type. Each stored token is tried in turn, so a stale one doesn't block a valid one.
  */
 export async function searchYouTube(
   query: string,
-  token: string | null,
+  tokens: readonly string[],
   fetchImpl: typeof fetch = fetch
 ): Promise<YouTubeResult> {
   const params = new URLSearchParams({ q: query.trim(), source: "youtube" });
-  const res = await fetchImpl(`/api/catalog/search?${params}`, {
-    cache: "no-store",
-    headers: token ? { [CATALOG_SEARCH.tokenHeader]: token } : {},
-  });
-  const body: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
+  let res: Response | null = null;
+  for (const token of tokens.length ? tokens : [null]) {
+    res = await fetchImpl(`/api/catalog/search?${params}`, {
+      cache: "no-store",
+      headers: token ? { [CATALOG_SEARCH.tokenHeader]: token } : {},
+    });
+    if (res.status !== 401) break;
+  }
+  const body: unknown = await res!.json().catch(() => null);
+  if (!res!.ok) {
     const message = (body as { message?: unknown } | null)?.message;
     throw new Error(
-      typeof message === "string" ? message : `Search failed (${res.status})`
+      typeof message === "string" ? message : `Search failed (${res!.status})`
     );
   }
   const result = CatalogSearchResultSchema.parse(body);

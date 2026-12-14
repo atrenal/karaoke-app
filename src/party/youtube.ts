@@ -48,7 +48,10 @@ type YouTubeWindow = Window & {
 
 let loading: Promise<YouTubeApi> | null = null;
 
-/** Loads https://www.youtube.com/iframe_api once per page. */
+/** Gives up on the API script after this, so the next song tries again. */
+export const API_LOAD_TIMEOUT_MS = 15_000;
+
+/** Loads https://www.youtube.com/iframe_api once per page; a failed load is retried. */
 export function loadYouTubeApi(): Promise<YouTubeApi> {
   const w = window as YouTubeWindow;
   if (w.YT?.Player) return Promise.resolve(w.YT as YouTubeApi);
@@ -61,10 +64,15 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;
-    script.onerror = () => {
+    const fail = () => {
       loading = null;
+      script.remove();
       reject(new Error("The YouTube player didn't load"));
     };
+    script.onerror = fail;
+    setTimeout(() => {
+      if (!w.YT?.Player) fail();
+    }, API_LOAD_TIMEOUT_MS);
     document.head.append(script);
   });
   return loading;
@@ -92,8 +100,10 @@ export function playerErrorMessage(code: number): string {
 
 /** A clock change this big moves the video (host seek, restart). */
 export const SEEK_ON_CHANGE_SEC = 2;
-/** Mirrors don't report, so they also catch up when they drift this far. */
+/** Mirrors don't report, so they also catch up when they drift this far... */
 export const SEEK_ON_DRIFT_SEC = 5;
+/** ...but no more often than this, so a slow mirror gets to buffer. */
+export const DRIFT_SEEK_COOLDOWN_MS = 5_000;
 
 type Clock = NonNullable<PhaseState["clock"]>;
 
@@ -106,28 +116,35 @@ export type Follow = {
   /** The main TV leads: its reports move the clock, so it seeks only when the clock moves. */
   leader: boolean;
   clockChanged: boolean;
+  /** How long ago this player last seeked, in ms. */
+  sinceSeekMs: number;
 };
 
-/** Volume, seek, play and pause from the server clock. */
-export function followClock(player: YouTubePlayer, f: Follow): void {
+function shouldSeek(f: Follow, off: number): boolean {
+  if (f.clockChanged && off > SEEK_ON_CHANGE_SEC) return true;
+  return (
+    !f.leader &&
+    off > SEEK_ON_DRIFT_SEC &&
+    f.sinceSeekMs > DRIFT_SEEK_COOLDOWN_MS
+  );
+}
+
+/** Volume, seek, play and pause from the server clock. Returns true if it seeked. */
+export function followClock(player: YouTubePlayer, f: Follow): boolean {
   if (f.muted || !f.leader) player.mute();
   else {
     player.unMute();
     player.setVolume(Math.round(f.volume * 100));
   }
   const target = positionAt(f.clock, f.serverNow, f.durationSec);
-  const off = Math.abs(player.getCurrentTime() - target);
-  if (
-    (f.clockChanged && off > SEEK_ON_CHANGE_SEC) ||
-    (!f.leader && off > SEEK_ON_DRIFT_SEC)
-  ) {
-    player.seekTo(target, true);
-  }
+  const seek = shouldSeek(f, Math.abs(player.getCurrentTime() - target));
+  if (seek) player.seekTo(target, true);
   const state = player.getPlayerState();
   const moving = state === YT_STATE.playing || state === YT_STATE.buffering;
   if (f.clock.rate === 0) {
     if (moving) player.pauseVideo();
-  } else if (!moving && state !== YT_STATE.ended) {
+  } else if (!moving && (state !== YT_STATE.ended || seek)) {
     player.playVideo();
   }
+  return seek;
 }

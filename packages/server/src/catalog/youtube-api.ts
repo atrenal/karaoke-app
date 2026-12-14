@@ -2,7 +2,12 @@
 // Data API v3 (search.list, 100 quota units; videos.list, 1 unit) with a key, or
 // oEmbed (no key, no quota, no duration) for a pasted link. Nothing is downloaded:
 // the TV plays the video in YouTube's own embedded player.
-import { trackId, type Track } from "@karaoke/shared";
+import {
+  MAX_TRACK_SEC,
+  YOUTUBE_ESTIMATED_SEC,
+  trackId,
+  type Track,
+} from "@karaoke/shared";
 
 export type Fetch = typeof fetch;
 
@@ -10,8 +15,9 @@ const API = "https://www.googleapis.com/youtube/v3";
 const OEMBED = "https://www.youtube.com/oembed";
 const TIMEOUT_MS = 8_000;
 /** Used until the TV reports the real length of a video found without the API. */
-export const UNKNOWN_DURATION_SEC = 600;
-const MAX_DURATION_SEC = 4 * 60 * 60;
+export const UNKNOWN_DURATION_SEC = YOUTUBE_ESTIMATED_SEC;
+/** Shorter than this is a Short or a clip, not a song. */
+const MIN_DURATION_SEC = 60;
 
 /** Why a call failed, which decides what the source does next. */
 export type YouTubeErrorKind = "quota" | "key" | "unplayable" | "unavailable";
@@ -98,6 +104,10 @@ async function apiFailure(res: Response): Promise<YouTubeError> {
   if (/quotaExceeded|dailyLimitExceeded/.test(reason)) {
     return new YouTubeError("quota", "YouTube's daily quota is used up");
   }
+  // Too many calls a second: not the key's fault, so try again later.
+  if (/rateLimitExceeded/i.test(reason)) {
+    return new YouTubeError("unavailable", "YouTube asked to slow down");
+  }
   if (res.status === 400 || res.status === 403) {
     return new YouTubeError("key", `YouTube refused the API key (${reason})`);
   }
@@ -126,7 +136,7 @@ type VideoItem = {
   status?: { embeddable?: boolean };
 };
 
-/** Embeddable, finished (not live) videos of a sane length, as tracks, in order. */
+/** Embeddable, finished (not live) videos of a song's length, as tracks, in `ids` order. */
 export async function fetchVideos(
   fetchImpl: Fetch,
   key: string,
@@ -141,14 +151,20 @@ export async function fetchVideos(
   const body = (await getJson(fetchImpl, `${API}/videos?${params}`)) as {
     items?: VideoItem[];
   };
-  return (body.items ?? []).flatMap(v => {
-    const duration = parseDuration(v.contentDetails?.duration ?? "");
-    const live = (v.snippet?.liveBroadcastContent ?? "none") !== "none";
-    if (!v.status?.embeddable || live || !VIDEO_ID.test(v.id)) return [];
-    if (duration <= 0 || duration > MAX_DURATION_SEC) return [];
-    const { title = "", channelTitle = "" } = v.snippet ?? {};
-    return title ? [youtubeTrack(v.id, title, channelTitle, duration)] : [];
+  const found = new Map((body.items ?? []).map(v => [v.id, v]));
+  return ids.flatMap(id => {
+    const v = found.get(id);
+    return v ? playable(v) : [];
   });
+}
+
+function playable(v: VideoItem): Track[] {
+  const duration = parseDuration(v.contentDetails?.duration ?? "");
+  const live = (v.snippet?.liveBroadcastContent ?? "none") !== "none";
+  if (!v.status?.embeddable || live || !VIDEO_ID.test(v.id)) return [];
+  if (duration < MIN_DURATION_SEC || duration > MAX_TRACK_SEC) return [];
+  const { title = "", channelTitle = "" } = v.snippet ?? {};
+  return title ? [youtubeTrack(v.id, title, channelTitle, duration)] : [];
 }
 
 /** Video ids for a search, embeddable only. Costs 100 quota units whatever the size. */

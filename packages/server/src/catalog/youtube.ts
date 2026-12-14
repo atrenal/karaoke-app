@@ -2,7 +2,11 @@
 // day), so results are cached in SQLite per normalized query, identical searches in
 // flight share one call, and a spent quota pauses searching for an hour instead of
 // failing every request. A pasted link costs 1 unit, or nothing through oEmbed.
-import type { Track } from "@karaoke/shared";
+import {
+  CATALOG_SEARCH,
+  hasEstimatedLength,
+  type Track,
+} from "@karaoke/shared";
 import type { Db } from "../store/db.ts";
 import {
   YouTubeError,
@@ -77,25 +81,31 @@ export class YouTubeSource {
     if (!key) return Promise.resolve({ tracks: [] });
     const running = this.inFlight.get(key);
     if (running) return running;
-    const answer = (videoId ? this.lookup(videoId) : this.searchApi(key, max))
+    const answer = (videoId ? this.lookup(videoId) : this.searchApi(key))
       .catch(error => this.failed(error))
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, answer);
-    return answer;
+    return answer.then(a => ({ ...a, tracks: a.tracks.slice(0, max) }));
   }
 
   private canCallApi(): boolean {
     return this.hasKey && this.options.now() >= this.pausedUntil;
   }
 
-  private async searchApi(query: string, max: number): Promise<SourceAnswer> {
+  /** Always the full size, so a small `limit` can't shrink the cached answer. */
+  private async searchApi(query: string): Promise<SourceAnswer> {
     const cached = this.cachedSearch(query);
-    if (cached) return { tracks: cached.slice(0, max) };
+    if (cached) return { tracks: cached };
     if (!this.hasKey) return { tracks: [], notice: NOTICES.noKey };
     if (!this.canCallApi()) return { tracks: [], notice: NOTICES.quota };
     const { apiKey } = this.options as { apiKey: string };
     const q = /karaoke/i.test(query) ? query : `${query} karaoke`;
-    const ids = await searchVideoIds(this.fetch, apiKey, q, max);
+    const ids = await searchVideoIds(
+      this.fetch,
+      apiKey,
+      q,
+      CATALOG_SEARCH.youtubeMax
+    );
     const tracks = await fetchVideos(this.fetch, apiKey, ids);
     this.save(tracks, query);
     return { tracks };
@@ -103,7 +113,10 @@ export class YouTubeSource {
 
   private async lookup(videoId: string): Promise<SourceAnswer> {
     const cached = this.resolve(`youtube:${videoId}`);
-    if (cached) return { tracks: [cached] };
+    // An oEmbed estimate is worth replacing once the API can give the real length.
+    if (cached && !(hasEstimatedLength(cached) && this.canCallApi())) {
+      return { tracks: [cached] };
+    }
     let tracks: Track[] | null = null;
     if (this.canCallApi()) {
       try {
@@ -166,7 +179,7 @@ export class YouTubeSource {
       "INSERT OR REPLACE INTO youtube_tracks (id, track, fetched_at) VALUES (?, ?, ?)"
     );
     for (const t of tracks) put.run(t.id, JSON.stringify(t), at);
-    if (query !== undefined) {
+    if (query !== undefined && tracks.length > 0) {
       db.prepare(
         "INSERT OR REPLACE INTO youtube_searches (query, video_ids, fetched_at) VALUES (?, ?, ?)"
       ).run(query, JSON.stringify(tracks.map(t => t.sourceId)), at);

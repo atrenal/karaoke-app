@@ -195,6 +195,70 @@ describe("YouTube source with an API key", () => {
     expect(calls).toHaveLength(4);
   });
 
+  it("caches the full answer whatever the limit, and never an empty one", async () => {
+    const { yt, calls } = source("key");
+    expect((await yt.search("queen", 1)).tracks).toHaveLength(1);
+    expect(calls[0].searchParams.get("maxResults")).toBe("15");
+    expect((await yt.search("queen", 15)).tracks).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+
+    const empty = source("key", url =>
+      url.pathname.endsWith("/search")
+        ? { body: { items: [] } }
+        : youtubeApi(url)
+    );
+    await empty.yt.search("nothing", 15);
+    await empty.yt.search("nothing", 15);
+    expect(
+      empty.calls.filter(u => u.pathname.endsWith("/search"))
+    ).toHaveLength(2);
+  });
+
+  it("keeps YouTube's order and drops Shorts", async () => {
+    const { yt } = source("key", url =>
+      url.pathname.endsWith("/videos")
+        ? {
+            body: {
+              items: [
+                video(ID2),
+                video(ID),
+                video("Short1234ab", { contentDetails: { duration: "PT45S" } }),
+              ],
+            },
+          }
+        : {
+            body: {
+              items: [ID, ID2, "Short1234ab"].map(videoId => ({
+                id: { videoId },
+              })),
+            },
+          }
+    );
+    expect((await yt.search("x", 15)).tracks.map(t => t.sourceId)).toEqual([
+      ID,
+      ID2,
+    ]);
+  });
+
+  it("treats YouTube's 'slow down' as a hiccup, not a bad key", async () => {
+    const { yt, log } = source("key", () => ({
+      status: 403,
+      body: { error: { errors: [{ reason: "rateLimitExceeded" }] } },
+    }));
+    expect((await yt.search("a", 15)).notice).toBe(NOTICES.unavailable);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("replaces a link's estimated length once the API can give the real one", async () => {
+    const db = openDb(":memory:");
+    const fake = fakeFetch(youtubeApi);
+    const make = (apiKey: string | null) =>
+      new YouTubeSource({ db, apiKey, now: () => 1, fetch: fake.fetch });
+    await make(null).search(`youtu.be/${ID}`, 15);
+    const real = await make("key").search(`youtu.be/${ID}`, 15);
+    expect(real.tracks[0].durationSec).toBe(355);
+  });
+
   it("shares one call between identical searches in flight", async () => {
     const { yt, calls } = source("key");
     await Promise.all([yt.search("abba", 15), yt.search("ABBA ", 15)]);

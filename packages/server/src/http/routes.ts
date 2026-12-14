@@ -66,7 +66,7 @@ function catalogSearch(
   if (!parsed.success) {
     sendJson(res, 400, {
       code: ERROR_CODES.INVALID_PAYLOAD,
-      message: "Search needs q (up to 100 characters) and limit (1–200)",
+      message: `Search needs q (up to ${CATALOG_SEARCH.queryMax} characters) and limit (1–${CATALOG_SEARCH.limitMax})`,
     });
     return;
   }

@@ -63,11 +63,13 @@ export function openBrowserParty(screen: Screen): BrowserParty {
   };
 }
 
-/** This device's guest token, or its host token: what YouTube search sends. */
-export function storedPartyToken(): string | null {
+/** This device's guest and host tokens, either of which lets it search YouTube. */
+export function storedPartyTokens(): string[] {
   const store = createPartyStore(
     browserStorage("localStorage"),
     browserStorage("sessionStorage")
   );
-  return store.guestToken.get() ?? store.hostToken.get();
+  return [store.guestToken.get(), store.hostToken.get()].filter(
+    (t): t is string => Boolean(t)
+  );
 }

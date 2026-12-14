@@ -6,17 +6,22 @@ import { TvApp } from "@/components/tv/TvApp";
 import {
   LOAD_TIMEOUT_MS,
   REPORT_EVERY_MS,
+  STALL_LIMIT_MS,
   YouTubeLayer,
 } from "@/components/tv/YouTubeLayer";
+import { TrackRow } from "@/components/phone/TrackRow";
 import { forgetYouTubeSearchEnabled, searchYouTube } from "@/party/catalog";
 import {
+  API_LOAD_TIMEOUT_MS,
   YT_STATE,
   followClock,
+  loadYouTubeApi,
   playerErrorMessage,
   type PlayerOptions,
   type YouTubeApi,
   type YouTubePlayer,
 } from "@/party/youtube";
+import { YOUTUBE_ESTIMATED_SEC } from "@karaoke/shared";
 import { NOW, onStage, track } from "./fixtures";
 import { fakeConnection, resetParty, setParty } from "./mockParty";
 
@@ -28,7 +33,7 @@ const YT: Track = track(7, {
   sourceId: "dQw4w9WgXcQ",
   kind: "video",
   hasLyrics: false,
-  durationSec: 600,
+  durationSec: 610,
 });
 
 function fakePlayer(state: number = YT_STATE.cued, at = 0) {
@@ -55,6 +60,31 @@ const clock = (anchorPositionSec: number, rate: 0 | 1 = 1) => ({
   rate,
 });
 
+describe("loadYouTubeApi", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("gives up on a script that never brings the API, so the next song retries", async () => {
+    vi.useFakeTimers();
+    const first = loadYouTubeApi();
+    const failed = expect(first).rejects.toThrow("didn't load");
+    vi.advanceTimersByTime(API_LOAD_TIMEOUT_MS);
+    await failed;
+    expect(document.querySelectorAll('script[src*="iframe_api"]')).toHaveLength(
+      0
+    );
+    const second = loadYouTubeApi();
+    expect(second).not.toBe(first);
+    const api = { Player: vi.fn(() => fakePlayer()) };
+    (window as unknown as { YT: unknown }).YT = api;
+    (
+      window as unknown as { onYouTubeIframeAPIReady(): void }
+    ).onYouTubeIframeAPIReady();
+    await expect(second).resolves.toBe(api);
+    expect(await loadYouTubeApi()).toBe(api);
+    delete (window as unknown as { YT?: unknown }).YT;
+  });
+});
+
 describe("followClock", () => {
   const base = {
     serverNow: NOW,
@@ -63,6 +93,7 @@ describe("followClock", () => {
     muted: false,
     leader: true,
     clockChanged: false,
+    sinceSeekMs: Infinity,
   };
 
   it("plays at the host's volume, seeking only when the clock moves", () => {
@@ -90,6 +121,24 @@ describe("followClock", () => {
     expect(p.mute).toHaveBeenCalled();
     expect(p.unMute).not.toHaveBeenCalled();
     expect(p.seekTo).toHaveBeenCalledWith(20, true);
+    // Not again straight away: a slow mirror gets time to buffer.
+    p.seekTo.mockClear();
+    followClock(p, {
+      ...base,
+      leader: false,
+      clock: clock(20),
+      sinceSeekMs: 250,
+    });
+    expect(p.seekTo).not.toHaveBeenCalled();
+  });
+
+  it("plays an ended video again when the host restarts it", () => {
+    const p = fakePlayer(YT_STATE.ended, 300);
+    expect(
+      followClock(p, { ...base, clock: clock(0), clockChanged: true })
+    ).toBe(true);
+    expect(p.seekTo).toHaveBeenCalledWith(0, true);
+    expect(p.playVideo).toHaveBeenCalled();
   });
 
   it("names YouTube's refusals", () => {
@@ -197,6 +246,42 @@ describe("YouTubeLayer", () => {
     expect(screen.getByTestId("youtube-buffering")).toHaveTextContent(/blocks/);
   });
 
+  it("reports again after the host restarts an ended video", async () => {
+    const yt = await mount(ytSnapshot("song"));
+    act(() => yt.events().onStateChange!({ data: YT_STATE.ended }));
+    const restarted = ytSnapshot("song");
+    restarted.phase.clock = {
+      ...restarted.phase.clock!,
+      anchorServerMs: NOW + 1,
+    };
+    yt.rerender(restarted);
+    act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
+    act(() => yt.events().onStateChange!({ data: YT_STATE.ended }));
+    expect(reports.filter(r => r.kind === "ended")).toHaveLength(2);
+  });
+
+  it("leaves out a length the server can't take (live, over 4 h)", async () => {
+    const yt = await mount(ytSnapshot("song"));
+    yt.player.getDuration.mockReturnValue(5 * 60 * 60);
+    act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
+    expect(reports[0]).not.toHaveProperty("durationSec");
+  });
+
+  it("shows the paused frame, not the loading screen, while the host pauses", async () => {
+    const paused = onStage(1, { positionSec: 5, paused: true });
+    paused.currentItem!.track = YT;
+    await mount(paused);
+    expect(screen.queryByTestId("youtube-buffering")).toBeNull();
+  });
+
+  it("shows an error only on the main TV", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onError!({ data: 150 }));
+    expect(screen.getByTestId("youtube-buffering")).toHaveTextContent(
+      "Getting the video ready"
+    );
+  });
+
   it("leaves reporting to the main TV", async () => {
     const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
     act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
@@ -217,6 +302,16 @@ describe("YouTubeLayer", () => {
       expect(yt.player.playVideo).toHaveBeenCalled();
       act(() => yt.events().onStateChange!({ data: YT_STATE.playing }));
       expect(screen.queryByTestId("youtube-unblock")).toBeNull();
+    });
+
+    it("fails a song whose video stalls, even after the tap offer", async () => {
+      const yt = await mount(ytSnapshot("song"));
+      act(() => yt.events().onStateChange!({ data: YT_STATE.buffering }));
+      act(() => vi.advanceTimersByTime(STALL_LIMIT_MS));
+      expect(reports.at(-1)).toMatchObject({
+        kind: "error",
+        message: "The video stopped loading",
+      });
     });
 
     it("fails the song when the player never loads", async () => {
@@ -292,14 +387,60 @@ describe("YouTube search on the phone", () => {
   });
 
   it("sends this phone's token with the query", async () => {
-    await searchYouTube(" abba ", "tok", fetchMock as unknown as typeof fetch);
+    await searchYouTube(
+      " abba ",
+      ["tok"],
+      fetchMock as unknown as typeof fetch
+    );
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/catalog/search?q=abba&source=youtube");
     expect(init.headers).toEqual({ "x-party-token": "tok" });
   });
 
+  it("tries the host token when the guest token is stale", async () => {
+    fetchMock.mockImplementationOnce(() =>
+      respond({ code: "NOT_JOINED", message: "Join" }, 401)
+    );
+    const result = await searchYouTube(
+      "abba",
+      ["stale", "host"],
+      fetchMock as unknown as typeof fetch
+    );
+    expect(result.tracks).toEqual([YT]);
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({
+      "x-party-token": "host",
+    });
+  });
+
+  it("hides a length that is only an estimate", () => {
+    render(
+      <ul>
+        <TrackRow
+          track={{ ...YT, durationSec: YOUTUBE_ESTIMATED_SEC }}
+          onAdd={vi.fn()}
+        />
+        <TrackRow track={YT} onAdd={vi.fn()} />
+      </ul>
+    );
+    const [estimated, real] = screen.getAllByTestId("song-artist");
+    expect(estimated.textContent).not.toMatch(/10:00/);
+    expect(real).toHaveTextContent("10:10");
+  });
+
+  it("doesn't take a song name with 'youtube' in it for a link", async () => {
+    render(
+      <YouTubeSearch
+        query="youtube rewind"
+        onAdd={vi.fn()}
+        tokens={() => ["t"]}
+      />
+    );
+    await act(async () => {});
+    expect(screen.getByTestId("youtube-hint")).toBeInTheDocument();
+  });
+
   it("asks for a link when the party has no API key", async () => {
-    render(<YouTubeSearch query="abba" onAdd={vi.fn()} token={() => "t"} />);
+    render(<YouTubeSearch query="abba" onAdd={vi.fn()} tokens={() => ["t"]} />);
     await act(async () => {});
     expect(screen.getByTestId("youtube-hint")).toHaveTextContent(
       /Paste a YouTube link/
@@ -313,7 +454,7 @@ describe("YouTube search on the phone", () => {
       <YouTubeSearch
         query="https://youtu.be/dQw4w9WgXcQ"
         onAdd={onAdd}
-        token={() => "t"}
+        tokens={() => ["t"]}
       />
     );
     const button = screen.getByTestId("youtube-search-button");
@@ -330,13 +471,17 @@ describe("YouTube search on the phone", () => {
         : respond({ query: "q", tracks: [], notice: "Resting" })
     );
     const view = render(
-      <YouTubeSearch query="abba" onAdd={vi.fn()} token={() => "t"} />
+      <YouTubeSearch query="abba" onAdd={vi.fn()} tokens={() => ["t"]} />
     );
     await act(async () => {});
     const button = screen.getByTestId("youtube-search-button");
     expect(button).toHaveTextContent("Search YouTube for “abba”");
     await act(async () => fireEvent.click(button));
     expect(screen.getByTestId("youtube-notice")).toHaveTextContent("Resting");
+    await act(async () => fireEvent.click(screen.getByTestId("youtube-retry")));
+    expect(
+      fetchMock.mock.calls.filter(([u]) => String(u).includes("source=youtube"))
+    ).toHaveLength(2);
 
     fetchMock.mockImplementation((url: string) =>
       url === "/api/config"
@@ -344,7 +489,12 @@ describe("YouTube search on the phone", () => {
         : respond({ code: "RATE_LIMITED", message: "Lots of searches" }, 429)
     );
     view.rerender(
-      <YouTubeSearch key="b" query="queen" onAdd={vi.fn()} token={() => "t"} />
+      <YouTubeSearch
+        key="b"
+        query="queen"
+        onAdd={vi.fn()}
+        tokens={() => ["t"]}
+      />
     );
     await act(async () => {});
     await act(async () =>
