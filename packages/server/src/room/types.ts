@@ -24,6 +24,9 @@ export type RoomState = {
   /** Ordered. The on-stage item, if any, is always first. */
   queue: QueueItem[];
   guests: Map<string, GuestRecord>;
+  /** Guests' songs waiting for the host's approval, oldest first. */
+  requests: QueueItem[];
+  approvalRequired: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -68,5 +71,7 @@ export const META_KEYS = {
   snapshotVersion: "snapshot_version",
   bumperMs: "bumper_ms",
   scoreMs: "score_ms",
+  approvalRequired: "approval_required",
+  requests: "song_requests",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];

@@ -26,12 +26,15 @@ export type RoomMeta = {
   /** Host-set phase lengths; null means the server default. */
   bumperMs: number | null;
   scoreMs: number | null;
+  approvalRequired: boolean;
 };
 
 export type LoadedRoom = {
   meta: RoomMeta;
   guests: GuestRecord[];
   queue: QueueItem[];
+  /** Songs waiting for approval (stored as JSON in meta). */
+  requests: QueueItem[];
 };
 
 export type Warn = (message: string) => void;
@@ -70,6 +73,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     lastScore: lastScore.success ? lastScore.data : null,
     bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
+    approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
   };
 }
 
@@ -150,5 +154,20 @@ export function loadRoom(db: Db, warn: Warn = defaultWarn): LoadedRoom {
   if (queue.length < queueRows.length) {
     warn(`dropped ${queueRows.length - queue.length} damaged queue row(s)`);
   }
-  return { meta: readMeta(raw), guests, queue };
+  const requests = storedRequests(raw.get(META_KEYS.requests)).filter(r => {
+    if (!known.has(r.guestId) || seen.has(r.id)) return false;
+    seen.add(r.id);
+    return true;
+  });
+  return { meta: readMeta(raw), guests, queue, requests };
+}
+
+/** Requests that parse; anything else is dropped (the room saves them back). */
+function storedRequests(text: string | undefined): QueueItem[] {
+  const list = parseJson(text);
+  if (!Array.isArray(list)) return [];
+  return list.flatMap(r => {
+    const parsed = QueueItemSchema.safeParse(r);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

@@ -80,6 +80,19 @@ When("{string} cheers {string}", async ({ people }, name, emoji) => {
   await page.getByRole("button", { name: `Cheer ${emoji}` }).click();
 });
 
+When(
+  "{string} cheers {string} from the full-screen cheer page",
+  async ({ people }, name, emoji) => {
+    const page = await people.get(name);
+    await page.getByTestId("cheer-page-open").click();
+    const cheerPage = page.getByTestId("cheer-page");
+    await cheerPage.getByRole("button", { name: `Cheer ${emoji}` }).click();
+    await cheerPage.getByRole("button", { name: `Cheer ${emoji}` }).click();
+    await cheerPage.getByTestId("cheer-page-close").click();
+    await expect(cheerPage).toBeHidden();
+  }
+);
+
 When("{string} votes to skip", async ({ people }, name) => {
   const page = await people.get(name);
   await page.getByTestId("vote-skip-button").click();

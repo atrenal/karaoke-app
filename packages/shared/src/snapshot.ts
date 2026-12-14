@@ -45,6 +45,11 @@ export const RoomSnapshotSchema = z.object({
   /** The song on stage (bumper, song), or the song being scored (score). */
   currentItem: QueueItemSchema.nullable(),
   queue: QueueViewSchema,
+  /**
+   * Songs waiting for the host's approval, oldest first. Hosts see every one, a
+   * phone only its own, and a TV none. Always empty while approval is off.
+   */
+  requests: z.array(QueueItemSchema),
   guests: z.array(PublicGuestSchema),
   skipVote: SkipVoteSchema.nullable(),
   lastScore: LastScoreSchema.nullable(),
@@ -64,6 +69,8 @@ export const RoomSnapshotSchema = z.object({
     perSingerLimit: z.number().int().nonnegative(),
     comingSoonCount: z.number().int().positive(),
     pinSet: z.boolean(),
+    /** Guests' songs wait for the host to approve them before they join the queue. */
+    approvalRequired: z.boolean(),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

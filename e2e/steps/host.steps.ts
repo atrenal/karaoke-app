@@ -1,6 +1,7 @@
 // Host queue controls and party settings: the phone's host link, play next, drag
 // to reorder, the guest list, the gap between songs and ending the party.
 import { expect, type Page } from "@playwright/test";
+import { addSong } from "../support/phone";
 import { Then, When, type People } from "./fixtures";
 
 const hostPage = (people: People) => people.get("Host");
@@ -107,4 +108,33 @@ Then("the host page shows a new room code", async ({ people, room }) => {
   await expect(page.getByTestId("end-party-result")).toContainText("room code");
   await expect(page.getByTestId("room-code")).not.toHaveText(room.code);
   await expect(page.getByTestId("guest-list-empty")).toBeVisible();
+});
+
+When("the host turns on song approval", async ({ people }) => {
+  const toggle = (await hostPage(people)).getByTestId("approval-toggle");
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+});
+
+When("{string} asks for {string}", async ({ people }, name, title) => {
+  await addSong(await people.get(name), title, "Sent to the host");
+});
+
+Then(
+  "{string} sees {string} waiting for approval",
+  async ({ people }, name, title) => {
+    const page = await people.get(name);
+    await page.getByTestId("queue-tab").click();
+    await expect(
+      page.getByTestId("my-request").filter({ hasText: title })
+    ).toContainText("Waiting for the host to approve");
+  }
+);
+
+When("the host approves {string}", async ({ people }, title) => {
+  await (await hostPage(people))
+    .getByTestId("song-request")
+    .filter({ hasText: title })
+    .getByTestId("approve-song-button")
+    .click();
 });

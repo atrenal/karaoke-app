@@ -2,7 +2,6 @@
 import {
   ERROR_CODES,
   fail,
-  fairInsertionIndex,
   ok,
   positionAt,
   randomId,
@@ -13,7 +12,8 @@ import {
   type QueueItem,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
-import { insertPending, movePending, pendingItems } from "./queue-ops.ts";
+import { enqueue, queued, removeRequest, saveRequests } from "./approval.ts";
+import { movePending, pendingItems } from "./queue-ops.ts";
 
 /** Seconds left before the next pending song's bumper can start. */
 function stageRemaining(room: Room): { sec: number; songOnStage: boolean } {
@@ -68,10 +68,21 @@ function placement(room: Room, itemId: string) {
   return { position: 1, etaAt: room.state.phase.endsAt ?? room.now() };
 }
 
+/** Songs a guest holds: queued, on stage, or waiting for approval. */
+function load(room: Room, guestId: string): number {
+  const waiting = room.state.requests.filter(r => r.guestId === guestId);
+  return singerLoad(room.state.queue, guestId) + waiting.length;
+}
+
+/**
+ * A guest's song joins the queue, or waits for approval while the host requires it.
+ * A guest who is also the host skips approval.
+ */
 export function addSong(
   room: Room,
   guestId: string,
-  trackId: string
+  trackId: string,
+  asHost = false
 ): Ack<AddSongResult> {
   const guest = room.state.guests.get(guestId);
   if (!guest) return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
@@ -79,7 +90,7 @@ export function addSong(
   if (!track)
     return fail(ERROR_CODES.TRACK_NOT_FOUND, "We couldn't find that song");
   const limit = room.deps.perSingerLimit;
-  if (limit > 0 && singerLoad(room.state.queue, guestId) >= limit) {
+  if (limit > 0 && load(room, guestId) >= limit) {
     return fail(
       ERROR_CODES.SONG_LIMIT_REACHED,
       `You already have ${limit} songs lined up. Add more after one plays!`
@@ -97,11 +108,23 @@ export function addSong(
     addedAt: room.now(),
     status: "pending",
   };
-  const index = fairInsertionIndex(room.state.queue, guestId);
-  room.saveQueue(insertPending(room.state.queue, item, index));
-  if (room.state.phase.phase === "lobby") room.startNext();
-  else room.changed();
-  return ok({ queueItemId: item.id, ...placement(room, item.id) });
+  if (room.state.approvalRequired && !asHost) {
+    saveRequests(room, [...room.state.requests, item]);
+    room.changed();
+    return ok({
+      queueItemId: item.id,
+      awaitingApproval: true,
+      position: null,
+      etaAt: null,
+    });
+  }
+  enqueue(room, item);
+  queued(room);
+  return ok({
+    queueItemId: item.id,
+    awaitingApproval: false,
+    ...placement(room, item.id),
+  });
 }
 
 export function removeSong(
@@ -109,6 +132,8 @@ export function removeSong(
   actor: { guestId: string | null; isHost: boolean },
   queueItemId: string
 ): Ack<null> {
+  const request = removeRequest(room, actor, queueItemId);
+  if (request) return request;
   const item = room.state.queue.find(i => i.id === queueItemId);
   if (!item)
     return fail(

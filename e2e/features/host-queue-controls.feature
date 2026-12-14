@@ -55,3 +55,14 @@ Feature: Host queue controls
     And the host ends the party with a new room code
     Then "Alice" sees that the party's over
     And the host page shows a new room code
+
+  Scenario: The host approves a guest's song before it's queued
+    Given the TV is open
+    And "Alice" has joined the party
+    And the host has unlocked the host page
+    When the host opens the "Queue" tab
+    And the host turns on song approval
+    And "Alice" asks for "Neon Nights"
+    Then "Alice" sees "Neon Nights" waiting for approval
+    When the host approves "Neon Nights"
+    Then the TV shows "Neon Nights" coming up

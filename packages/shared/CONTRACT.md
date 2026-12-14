@@ -211,6 +211,9 @@ and the server's tests assert it finds nothing in every snapshot they see:
 - `you.tvRole` is set exactly on TV screens, and `you.guestId` exactly on phone screens.
   Only TV screens and hosts get the full queue.
 - Full queue: every item is `pending`, and none is the current item.
+- `requests` is empty while approval is off, holds only the viewer's own on a phone
+  without host rights and nothing on a TV without them, and never repeats a song in the
+  queue or on stage.
 - Guest queue: `upcoming` has at most `comingSoonCount` items; `mine` never repeats
   `upcoming`, and its positions are past the window; `upcoming + mine + Σ later.songs`
   equals `total`; `later` is sorted by name.
@@ -223,6 +226,26 @@ There is no limit by default (`perSingerLimit` 0). `PER_SINGER_LIMIT` in env set
 a guest may then hold at most that many songs. A song counts while it is `pending` or
 `on-stage` (`singerLoad`). Over the limit, the server replies `SONG_LIMIT_REACHED`. Fair
 rotation applies either way, so one guest queueing many songs can't push others back.
+
+### Song approval
+
+The host can require approval (`set-approval`, host only, `{ required }`, stored in
+SQLite; off by default, shown as `rules.approvalRequired`). While it is on:
+
+- A guest's `add-song` doesn't touch the queue. The song waits as a **request** and the
+  reply has `awaitingApproval: true` with `position` and `etaAt` null. A guest who is
+  also the host (its socket has host rights) skips approval.
+- Requests count toward the per-singer limit.
+- `snapshot.requests` lists waiting requests, oldest first: every one for hosts, only
+  their own for phones, none for TV screens without host rights.
+- `approve-song` (host only, `{ queueItemId }`) moves a request into the queue by fair
+  rotation, as if it had just been added, and starts it if the room is in the lobby.
+  An id that is no longer a request replies `ITEM_NOT_FOUND`.
+- **Rejecting** is `remove-song` with the request's id, allowed to the host and the
+  request's owner, like any other song.
+- Turning approval off queues every waiting request, oldest first, so
+  `requests` is always empty while it is off.
+- Requests are stored in SQLite, survive a restart, and are dropped by `end-party`.
 
 ### Fair rotation
 

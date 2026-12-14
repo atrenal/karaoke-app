@@ -76,6 +76,11 @@ export function buildSnapshot(
     queue: seesAll
       ? { scope: "full", items: pendingItems(state.queue) }
       : guestQueueView(room, viewer.guestId),
+    requests: viewer.isHost
+      ? state.requests
+      : state.requests.filter(
+          r => viewer.guestId !== null && r.guestId === viewer.guestId
+        ),
     guests: [...state.guests.values()].map(g => ({
       id: g.id,
       name: g.name,
@@ -97,6 +102,7 @@ export function buildSnapshot(
       perSingerLimit: deps.perSingerLimit,
       comingSoonCount: PARTY_RULES.comingSoonCount,
       pinSet,
+      approvalRequired: state.approvalRequired,
     },
   };
 }

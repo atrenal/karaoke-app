@@ -41,13 +41,19 @@ function base(): RoomSnapshot {
     },
     currentItem: item("q_current0", "on-stage"),
     queue: { scope: "full", items: [item("q_next0000")] },
+    requests: [],
     guests: [],
     skipVote: null,
     lastScore: null,
     scoresVersion: 0,
     you: { guestId: null, screen: "tv", isHost: false, tvRole: "main" },
     durations: { bumperMs: 15_000, scoreMs: 15_000 },
-    rules: { perSingerLimit: 3, comingSoonCount: 5, pinSet: false },
+    rules: {
+      perSingerLimit: 3,
+      comingSoonCount: 5,
+      pinSet: false,
+      approvalRequired: false,
+    },
   };
 }
 
@@ -163,5 +169,42 @@ describe("snapshotViolations", () => {
         "later is sorted by name",
       ])
     );
+  });
+
+  it("catches song requests that break the approval rules", () => {
+    const off = base();
+    off.you = { ...off.you, isHost: true };
+    off.requests = [item("q_request0")];
+    expect(snapshotViolations(off)).toEqual([
+      "requests only while approval is on",
+    ]);
+
+    const tv = base();
+    tv.rules.approvalRequired = true;
+    tv.requests = [item("q_next0000")];
+    expect(snapshotViolations(tv)).toEqual([
+      "a guest sees only their own requests",
+      "a request is not in the queue",
+    ]);
+
+    const phone = base();
+    phone.rules.approvalRequired = true;
+    phone.you = {
+      guestId: "g_someone1",
+      screen: "phone",
+      isHost: false,
+      tvRole: null,
+    };
+    phone.queue = {
+      scope: "guest",
+      upcoming: [],
+      mine: [],
+      later: [],
+      total: 0,
+    };
+    phone.requests = [item("q_request0")];
+    expect(snapshotViolations(phone)).toEqual([
+      "a guest sees only their own requests",
+    ]);
   });
 });
