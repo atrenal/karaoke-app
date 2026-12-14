@@ -11,6 +11,7 @@ import {
   ResyncSchema,
   SetApprovalSchema,
   SetAutoplaySchema,
+  RequeueSongSchema,
   SetDurationsSchema,
   SetPinSchema,
   SkipSchema,
@@ -43,6 +44,7 @@ export const CLIENT_EVENTS = {
   setApproval: "set-approval",
   approveSong: "approve-song",
   setAutoplay: "set-autoplay",
+  requeueSong: "requeue-song",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -79,6 +81,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.setApproval]: SetApprovalSchema,
   [CLIENT_EVENTS.approveSong]: ApproveSongSchema,
   [CLIENT_EVENTS.setAutoplay]: SetAutoplaySchema,
+  [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -92,6 +95,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.setApproval,
   CLIENT_EVENTS.approveSong,
   CLIENT_EVENTS.setAutoplay,
+  CLIENT_EVENTS.requeueSong,
 ];
 
 /** Events a socket may send before it has joined. */

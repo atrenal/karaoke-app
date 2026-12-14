@@ -3,6 +3,7 @@
 import type { HistoryEntry } from "@karaoke/shared";
 import { transaction, type Db } from "./db.ts";
 import type { MetaKey, RoomStore } from "../room/types.ts";
+import { findHistory } from "./history.ts";
 
 export { loadRoom, type LoadedRoom } from "./load.ts";
 
@@ -71,6 +72,9 @@ export function createRoomStore(db: Db): RoomStore {
         e.rating ? JSON.stringify(e.rating) : null,
         e.cheers
       );
+    },
+    findHistory(queueItemId: string) {
+      return findHistory(db, queueItemId);
     },
     saveMeta(key: MetaKey, value: string) {
       upsertMeta.run(key, value);

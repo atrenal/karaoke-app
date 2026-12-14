@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **6** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **7** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -240,6 +240,16 @@ rotation applies either way, so one guest queueing many songs can't push others 
 - Turning it on resumes a room that is stopped only for want of the host.
 
 With it off, a stopped room waits for the host's play, as before.
+
+### Re-queueing from history
+
+`requeue-song` (host only, `{ queueItemId, next }`) puts a song from the party's
+history (its `queueItemId` there, from `GET /api/history`) back in the queue for the
+same singer, with the stored track, so a YouTube song works after the search cache
+has forgotten it. It follows `add-song`'s rules (per-singer limit, fair rotation) but
+skips approval; with `next: true` it then moves before the first pending song. The
+reply is an `AddSongResult`. An id not in the history replies `ITEM_NOT_FOUND`, and a
+singer no longer at the party (after `end-party`) replies `NOT_JOINED`.
 
 ### Song approval
 

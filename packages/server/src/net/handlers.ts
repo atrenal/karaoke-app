@@ -24,6 +24,7 @@ import {
 import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
 import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
+import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
@@ -223,6 +224,8 @@ export const HANDLERS: Handlers = {
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
+  [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
+    requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {
