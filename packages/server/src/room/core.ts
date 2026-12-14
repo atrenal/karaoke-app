@@ -9,6 +9,7 @@ import {
   type HistoryStatus,
   type PhaseState,
   type QueueItem,
+  type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
 import { bootState } from "./boot.ts";
@@ -33,6 +34,8 @@ export type RoomDeps = {
   clock: Clock;
   store: RoomStore;
   resolveTrack: TrackResolver;
+  /** A song joined the queue (the songbook keeps YouTube ones). */
+  onQueued?: (track: Track) => void;
   /** 0 means no limit. */
   perSingerLimit: number;
   /** Server defaults; the host's setting (state.durations) wins. */

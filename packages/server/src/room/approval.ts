@@ -21,6 +21,7 @@ export function saveRequests(room: Room, requests: QueueItem[]): void {
 export function enqueue(room: Room, item: QueueItem): void {
   const index = fairInsertionIndex(room.state.queue, item.guestId);
   room.saveQueue(insertPending(room.state.queue, item, index));
+  room.deps.onQueued?.(item.track);
 }
 
 /** After songs join the queue: an idle room starts the first one. */
