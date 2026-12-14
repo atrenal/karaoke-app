@@ -53,6 +53,7 @@ function base(): RoomSnapshot {
       comingSoonCount: 5,
       pinSet: false,
       approvalRequired: false,
+      soundboard: false,
     },
   };
 }

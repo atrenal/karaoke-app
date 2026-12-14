@@ -126,16 +126,20 @@ export class Gateway {
       partyEnded: () => this.sendPhonesHome(),
     };
     room.onChange(() => this.scheduleBroadcast());
-    room.onCheerTick(tick => {
-      for (const { socket, ctx } of this.contexts.values()) {
-        if (ctx.joined) socket.emit(SERVER_EVENTS.cheerTick, tick);
-      }
-    });
+    room.onCheerTick(tick => this.toJoined(SERVER_EVENTS.cheerTick, tick));
+    room.soundboard.onSound(s => this.toJoined(SERVER_EVENTS.sound, s));
     io.on("connection", socket => this.bind(socket));
   }
 
   version(): number {
     return this.current;
+  }
+
+  /** Streams outside the snapshot (cheer ticks, sounds) go to every joined socket. */
+  private toJoined(event: string, payload: object): void {
+    for (const { socket, ctx } of this.contexts.values()) {
+      if (ctx.joined) socket.emit(event, payload);
+    }
   }
 
   /** Coalesces every change made in one tick into a single broadcast. */
@@ -163,7 +167,6 @@ export class Gateway {
     }
   }
 
-  /** The guests are gone: phones stop getting snapshots and show "party's over". */
   /** Unjoins phones before the queued broadcast (no new code), tells them after commit. */
   private sendPhonesHome(): void {
     for (const { socket, ctx } of this.contexts.values()) {

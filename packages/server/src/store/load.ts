@@ -27,6 +27,7 @@ export type RoomMeta = {
   bumperMs: number | null;
   scoreMs: number | null;
   approvalRequired: boolean;
+  soundboard: boolean;
 };
 
 export type LoadedRoom = {
@@ -74,6 +75,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
+    soundboard: raw.get(META_KEYS.soundboard) === "true",
   };
 }
 

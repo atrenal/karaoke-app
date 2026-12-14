@@ -20,6 +20,7 @@ import { useTrackHistory } from "@/party/useTrackHistory";
 import { useCheering } from "@/party/useCheering";
 import { CatalogBrowser } from "./CatalogBrowser";
 import { CheerPad } from "./CheerPad";
+import { SoundboardPad } from "./SoundboardPad";
 import { JoinForm } from "./JoinForm";
 import { MySongs } from "./MySongs";
 import { PhoneQueue } from "./PhoneQueue";
@@ -120,6 +121,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         />
       )}
       <CheerPad connection={connection} snapshot={snapshot} onCheer={cheer} />
+      <SoundboardPad connection={connection} snapshot={snapshot} />
       <NavigationTabs
         activeTab={tab}
         onTabChange={setTab}
