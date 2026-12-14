@@ -57,8 +57,35 @@ code and the links:
   40 seconds of music with lyrics. If the TV asks, tap **Tap to turn on the music**.
 - **Host:** open the printed `/admin?room=CODE` link and choose the host PIN.
 
-Run it again to update; the party stays on its volume. `KARAOKE_PORT=8080
-./scripts/install-ubuntu.sh` uses another port.
+`KARAOKE_PORT=8080 ./scripts/install-ubuntu.sh` uses another port.
+
+### Updating and rolling back
+
+Once it's installed, `scripts/update.sh` switches versions in about a minute. It
+downloads the ready-made image GitHub publishes for each push to `main` (only the
+layers that changed), restarts the server, and keeps the party: room code, PIN,
+guests, queue and scores.
+
+```bash
+./scripts/update.sh              # newest version
+./scripts/update.sh list         # recent versions, newest first (* = running)
+./scripts/update.sh abc1234      # the version built from that commit
+./scripts/update.sh rollback     # back to the version before (run again to undo)
+./scripts/update.sh status       # what's running, and what rollback goes back to
+./scripts/update.sh --build      # build main here instead of downloading it
+```
+
+Before each switch it backs up the database to `/data/backups` in the volume (last 10
+kept), and stops if the backup fails. After it, it waits for `/healthz` from the new
+version; if that version crashes or doesn't answer within 90 seconds, it puts the old
+one back by itself. Phones and the TV reconnect on their own.
+
+No setup is needed beyond a Compose install (`install-ubuntu.sh` or `docker compose
+up`). The image is public at `ghcr.io/atrenal/karaoke-party`; a push to `main` gets
+its image a few minutes after it lands (shown with `d` in `update.sh list`). Commits
+from before the update script, or without an image, can be built on the server with
+`--build <commit>`. Backups, restoring one and the fine print are in
+[DOCKER.md](DOCKER.md#updating-and-rolling-back).
 
 To check an install at any time without touching the party:
 
