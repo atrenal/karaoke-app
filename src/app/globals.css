@@ -92,5 +92,6 @@ input[type="password"]:focus {
   .animate-float-up,
   .animate-cheer-pop {
     animation-duration: 0.01s;
+    animation-delay: 0s !important;
   }
 }

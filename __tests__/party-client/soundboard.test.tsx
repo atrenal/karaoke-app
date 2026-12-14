@@ -23,7 +23,7 @@ import {
 vi.mock("@/party/PartyProvider", () => import("./mockParty"));
 
 /** Just enough of AudioContext to count what the synth builds and starts. */
-function fakeAudio() {
+function fakeAudio(state: AudioContextState = "running") {
   const param = () => ({
     value: 0,
     setValueAtTime: vi.fn(),
@@ -37,6 +37,7 @@ function fakeAudio() {
     stop: vi.fn(),
   });
   const ac = {
+    state,
     currentTime: 0,
     sampleRate: 8_000,
     destination: node(),
@@ -123,15 +124,15 @@ describe("host soundboard switch", () => {
 });
 
 describe("TV soundboard", () => {
-  function tv(snap: RoomSnapshot) {
-    const { ac, counts } = fakeAudio();
+  function tv(snap: RoomSnapshot, state: AudioContextState = "running") {
+    const { ac, counts } = fakeAudio(state);
     const AudioContext = vi.fn(function () {
       return ac;
     });
     vi.stubGlobal("AudioContext", AudioContext);
     setParty({ status: "joined", snapshot: snap }, connection);
     render(<TvApp />);
-    return { AudioContext, counts };
+    return { AudioContext, counts, ac };
   }
 
   it("plays on the main TV and says who played what", () => {
@@ -145,6 +146,18 @@ describe("TV soundboard", () => {
     expect(counts.started).toBe(9);
     act(() => vi.advanceTimersByTime(SOUND_CHIP_MS));
     expect(screen.queryByTestId("tv-sound-chip")).toBeNull();
+  });
+
+  it("drops sounds until someone has woken the TV's audio", () => {
+    const { ac, counts } = tv(on(), "suspended");
+    act(() => connection.sounds.receive(sound(1)));
+    expect(screen.getByTestId("tv-sound-chip")).toBeInTheDocument();
+    expect(ac.resume).toHaveBeenCalled();
+    expect(counts.started).toBe(0);
+    ac.state = "running";
+    fireEvent.keyDown(window, { key: "a" });
+    act(() => connection.sounds.receive(sound(2, "rimshot")));
+    expect(counts.started).toBe(3);
   });
 
   it("stays silent while muted or on a mirror TV, and ignores it when off", () => {

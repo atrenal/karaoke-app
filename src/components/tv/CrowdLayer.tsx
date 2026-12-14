@@ -159,7 +159,7 @@ export function CrowdLayer({
         <p
           data-testid="applause"
           role="status"
-          className="absolute inset-x-0 top-44 mx-auto w-fit animate-pulse rounded-full bg-black/60 px-8 py-2 text-5xl font-extrabold text-yellow-300"
+          className="absolute inset-x-0 top-44 mx-auto w-fit motion-safe:animate-pulse rounded-full bg-black/60 px-8 py-2 text-5xl font-extrabold text-yellow-300"
         >
           👏 Applause! 👏
         </p>

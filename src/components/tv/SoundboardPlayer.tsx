@@ -11,13 +11,20 @@ export const SOUND_CHIP_MS = 2_500;
 type Chip = { key: number; sound: Sound; name: string };
 
 /**
- * One AudioContext for the page, made on first use. Browsers start it suspended
- * until someone interacts with the page, so any key or tap on the TV resumes it.
+ * One AudioContext for the page. Browsers keep it suspended until someone has
+ * interacted with the page, so any key or tap on the TV makes and resumes it. Until
+ * then a sound is dropped, not queued: a suspended context's clock is frozen, so
+ * queued sounds would all blast at once on the first tap.
  */
 function useAudio(): () => Audio | null {
   const context = useRef<AudioContext | null>(null);
+  const ensure = useCallback(() => {
+    if (typeof window.AudioContext !== "function") return null;
+    context.current ??= new window.AudioContext();
+    return context.current;
+  }, []);
   useEffect(() => {
-    const resume = () => void context.current?.resume();
+    const resume = () => void ensure()?.resume();
     window.addEventListener("pointerdown", resume);
     window.addEventListener("keydown", resume);
     return () => {
@@ -25,13 +32,13 @@ function useAudio(): () => Audio | null {
       window.removeEventListener("keydown", resume);
       void context.current?.close();
     };
-  }, []);
+  }, [ensure]);
   return useCallback(() => {
-    if (typeof window.AudioContext !== "function") return null;
-    context.current ??= new window.AudioContext();
-    void context.current.resume();
-    return context.current;
-  }, []);
+    const ac = ensure();
+    if (!ac || ac.state === "running") return ac;
+    void ac.resume();
+    return null;
+  }, [ensure]);
 }
 
 /**

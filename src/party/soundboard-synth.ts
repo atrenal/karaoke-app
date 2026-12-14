@@ -6,6 +6,7 @@ import type { Sound } from "@karaoke/shared";
 export type Audio = Pick<
   AudioContext,
   | "currentTime"
+  | "state"
   | "sampleRate"
   | "destination"
   | "createBuffer"
