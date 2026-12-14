@@ -108,6 +108,16 @@ export const SetVideoFallbackSchema = z.object({
 /** Host only. Deletes every video the fallback fetched. */
 export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
 
+/**
+ * Host only. A song from the party's history (its queue item id there) joins the
+ * queue again for the same singer: at its fair place, or next.
+ */
+export const RequeueSongSchema = z.object({
+  actionId: ActionIdSchema,
+  queueItemId: QueueItemIdSchema,
+  next: z.boolean().default(false),
+});
+
 /** Host only. Queues a waiting request. Rejecting one is remove-song. */
 export const ApproveSongSchema = z.object({
   actionId: ActionIdSchema,
@@ -224,6 +234,7 @@ export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
+export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;
 export type VoteSkip = z.infer<typeof VoteSkipSchema>;

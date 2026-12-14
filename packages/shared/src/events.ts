@@ -12,6 +12,7 @@ import {
   SetApprovalSchema,
   SetVideoFallbackSchema,
   ClearVideoCacheSchema,
+  RequeueSongSchema,
   SetDurationsSchema,
   SetPinSchema,
   SkipSchema,
@@ -45,6 +46,7 @@ export const CLIENT_EVENTS = {
   approveSong: "approve-song",
   setVideoFallback: "set-video-fallback",
   clearVideoCache: "clear-video-cache",
+  requeueSong: "requeue-song",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -82,6 +84,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.approveSong]: ApproveSongSchema,
   [CLIENT_EVENTS.setVideoFallback]: SetVideoFallbackSchema,
   [CLIENT_EVENTS.clearVideoCache]: ClearVideoCacheSchema,
+  [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -96,6 +99,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.approveSong,
   CLIENT_EVENTS.setVideoFallback,
   CLIENT_EVENTS.clearVideoCache,
+  CLIENT_EVENTS.requeueSong,
 ];
 
 /** Events a socket may send before it has joined. */
