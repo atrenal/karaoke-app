@@ -167,7 +167,10 @@ export function setVideoFallback(room: Room, on: boolean): Ack<null> {
   return ok(null);
 }
 
-/** Host only. Every YouTube song plays from a yt-dlp copy, not the embed. */
+/**
+ * Host only. yt-dlp first: every YouTube song is fetched from its bumper on, with
+ * YouTube's embedded player as the backup when yt-dlp or the copy fails.
+ */
 export function setForceYtdlp(room: Room, on: boolean): Ack<null> {
   room.state.forceYtdlp = on;
   room.deps.store.saveMeta(META_KEYS.forceYtdlp, String(on));
@@ -190,7 +193,7 @@ export function setKeylessSearch(room: Room, on: boolean): Ack<null> {
 
 /**
  * Host only. The file of a song playing from it now stays; a download in progress
- * is cancelled, and its song fails.
+ * is cancelled: its song fails, or plays embedded if force yt-dlp started it.
  */
 export function clearVideoCache(room: Room): Ack<null> {
   const { download, phase } = room.state;

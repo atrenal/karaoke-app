@@ -50,8 +50,8 @@ export function realLength(video: { duration: number }): {
 }
 
 /**
- * A YouTube song that YouTube refused to play embedded, played from the copy the
- * server fetched with yt-dlp (opt-in by the host). While it downloads, a waiting
+ * A YouTube song played from the copy the server fetched with yt-dlp: one YouTube
+ * refused to play embedded, or any song with yt-dlp first on (both opt-in). While it downloads, a waiting
  * screen; then the file follows the server clock like any other song, and the
  * main TV reports progress, the end and any failure.
  */
