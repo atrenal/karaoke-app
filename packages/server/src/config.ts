@@ -22,6 +22,8 @@ export type ServerConfig = {
   roomCode: string | null;
   /** YOUTUBE_API_KEY (YouTube Data API v3) turns on YouTube search; links work without it. */
   youtubeApiKey: string | null;
+  /** PUBLIC_URL: the address phones open (http://192.168.1.50:3967), for the TV's QR code. */
+  publicUrl: string | null;
   /** YTDLP_PATH: the yt-dlp binary for the video fallback ("yt-dlp" on PATH; empty turns it off). */
   ytdlpPath: string | null;
   /** KARAOKE_VIDEO_DIR: where fetched videos go (default: a videos folder by the database). */
@@ -85,6 +87,28 @@ function songCatalog(value: string | undefined, dbPath: string) {
   return candidates.find(path => existsSync(path)) ?? null;
 }
 
+/** An http(s) origin, plus any path, without a trailing slash; "http://" is assumed. */
+export function publicUrl(value: string | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      throw new Error();
+    if (url.username || url.password || url.search || url.hash) {
+      console.warn(
+        "[party] PUBLIC_URL: dropping its user name, password, query or #fragment"
+      );
+    }
+    return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+  } catch {
+    console.warn(
+      "[party] PUBLIC_URL must be an address like http://192.168.1.50:3967; ignoring it"
+    );
+    return null;
+  }
+}
+
 export function readConfig(env: Env = process.env): ServerConfig {
   const timeScale = positiveNumber(env.KARAOKE_TIME_SCALE, 1);
   const scaled = (ms: number) => Math.round(ms * timeScale);
@@ -106,6 +130,7 @@ export function readConfig(env: Env = process.env): ServerConfig {
     adminPinHash: env.ADMIN_PIN_HASH?.trim() || null,
     roomCode: roomCode(env.ROOM_CODE),
     youtubeApiKey: env.YOUTUBE_API_KEY?.trim() || null,
+    publicUrl: publicUrl(env.PUBLIC_URL),
     ytdlpPath:
       env.YTDLP_PATH === undefined ? "yt-dlp" : env.YTDLP_PATH.trim() || null,
     videoDir: env.KARAOKE_VIDEO_DIR?.trim() || join(dirname(dbPath), "videos"),

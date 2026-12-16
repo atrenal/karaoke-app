@@ -27,8 +27,9 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && rm -rf .next/cache
 
-# yt-dlp for the opt-in video fallback: off until a host switches it on, and only
-# used for videos whose owners block embedding. The standalone binary needs no
+# yt-dlp for the opt-in video fallback and "yt-dlp first": off until a host
+# switches one on. The fallback only fetches videos whose owners block embedding;
+# yt-dlp first fetches every YouTube song. The standalone binary needs no
 # Python. The version is pinned, and the download must match the release's
 # SHA2-256SUMS, whose signature is checked against yt-dlp's signing key
 # (docker/yt-dlp-public.key, from the yt-dlp repository). YouTube changes often:

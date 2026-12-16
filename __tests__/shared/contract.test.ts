@@ -282,6 +282,7 @@ describe("snapshots", () => {
         videoFallback: "unavailable",
         videoCacheBytes: 0,
         keylessSearch: "unavailable",
+        forceYtdlp: "unavailable",
         autoplay: true,
         soundboard: false,
         songCatalog: "unavailable",

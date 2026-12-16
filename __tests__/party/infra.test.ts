@@ -48,6 +48,7 @@ describe("config", () => {
       adminPinHash: null,
       roomCode: null,
       youtubeApiKey: null,
+      publicUrl: null,
       ytdlpPath: "yt-dlp",
       videoDir: "data/videos",
       videoCacheBytes: 2048 * 1024 * 1024,

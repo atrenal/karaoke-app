@@ -25,6 +25,7 @@ import { playback, hostSkip, playbackReport } from "../room/playback.ts";
 import { approveSong, setApproval } from "../room/approval.ts";
 import {
   clearVideoCache,
+  setForceYtdlp,
   setKeylessSearch,
   setVideoFallback,
 } from "../room/fallback.ts";
@@ -243,6 +244,8 @@ export const HANDLERS: Handlers = {
     clearVideoCache(room),
   [CLIENT_EVENTS.setKeylessSearch]: (_ctx, p, { room }) =>
     setKeylessSearch(room, p.on),
+  [CLIENT_EVENTS.setForceYtdlp]: (_ctx, p, { room }) =>
+    setForceYtdlp(room, p.on),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),

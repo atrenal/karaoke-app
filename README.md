@@ -169,21 +169,22 @@ npm run dev          # http://localhost:3000, /tv and /admin
 
 All optional; see [`.env.example`](.env.example).
 
-| Variable                    | What it does                                                                                                                                         | Default                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `PORT`                      | Port to listen on                                                                                                                                    | `3000`                                        |
-| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                                | `data/karaoke.db`                             |
-| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it             | _unset_                                       |
-| `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts | random, then kept                             |
-| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                      | `0`                                           |
-| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                      | `5000`                                        |
-| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                          | `6000`                                        |
-| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests paste links, or search through yt-dlp if the host switches on keyless search  | _unset_                                       |
-| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback and keyless search; empty turns both off                                                                        | `yt-dlp`                                      |
-| `KARAOKE_VIDEO_DIR`         | Where the fallback keeps fetched videos                                                                                                              | `videos` next to the database                 |
-| `VIDEO_CACHE_MB`            | Most space the fetched videos may take                                                                                                               | `2048`                                        |
-| `SONG_CATALOG`              | Song catalog file (`.tsv` or `.tsv.gz`, see [docs/SONG-CATALOG.md](docs/SONG-CATALOG.md)); empty turns it off                                        | `songs.tsv` by the database, else the starter |
-| `SONG_CATALOG_INDEX`        | Where the catalog's search index goes                                                                                                                | `song-catalog.db` by the database             |
+| Variable                    | What it does                                                                                                                                                   | Default                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `PORT`                      | Port to listen on                                                                                                                                              | `3000`                                        |
+| `KARAOKE_DB`                | SQLite file for guests, the queue, history and scores                                                                                                          | `data/karaoke.db`                             |
+| `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner (`npm run hash-pin` asks for it and prints the hash). Unset: the first host to open `/admin` picks it                       | _unset_                                       |
+| `ROOM_CODE`                 | Fixed room code (4 letters, no I or O). Unset: a random code, kept in the database. The server prints it, with the TV and host links, when it starts           | random, then kept                             |
+| `PUBLIC_URL`                | Address phones open, shown in the TV's QR code (like `http://192.168.1.50:3967`). Needed under Docker; outside it, a TV on `localhost` shows the Wi-Fi address | _unset_                                       |
+| `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                                                                                                                | `0`                                           |
+| `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                                                                                                                | `5000`                                        |
+| `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                                                                                                    | `6000`                                        |
+| `YOUTUBE_API_KEY`           | YouTube Data API v3 key, to search YouTube by song name. Unset: guests paste links, or search through yt-dlp if the host switches on keyless search            | _unset_                                       |
+| `YTDLP_PATH`                | yt-dlp for the opt-in video fallback and keyless search; empty turns both off                                                                                  | `yt-dlp`                                      |
+| `KARAOKE_VIDEO_DIR`         | Where the fallback keeps fetched videos                                                                                                                        | `videos` next to the database                 |
+| `VIDEO_CACHE_MB`            | Most space the fetched videos may take                                                                                                                         | `2048`                                        |
+| `SONG_CATALOG`              | Song catalog file (`.tsv` or `.tsv.gz`, see [docs/SONG-CATALOG.md](docs/SONG-CATALOG.md)); empty turns it off                                                  | `songs.tsv` by the database, else the starter |
+| `SONG_CATALOG_INDEX`        | Where the catalog's search index goes                                                                                                                          | `song-catalog.db` by the database             |
 
 ## Project structure
 

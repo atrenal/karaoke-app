@@ -101,6 +101,8 @@ export const RoomSnapshotSchema = z.object({
     videoCacheBytes: z.number().int().nonnegative(),
     /** YouTube search by name with yt-dlp when there's no API key; "unavailable" without yt-dlp. */
     keylessSearch: z.enum(VIDEO_FALLBACK),
+    /** yt-dlp first: YouTube songs play from a copy, the embed as backup; "unavailable" without yt-dlp. */
+    forceYtdlp: z.enum(VIDEO_FALLBACK),
     /** Songs never wait for the host: a restart or a song added while stopped plays on. */
     autoplay: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */

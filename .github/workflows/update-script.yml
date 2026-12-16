@@ -9,6 +9,7 @@ on:
       - scripts/update.sh
       - scripts/test-update.sh
       - scripts/install-ubuntu.sh
+      - scripts/lib/**
       - docker-compose.yml
       - .github/workflows/update-script.yml
   pull_request:
@@ -16,6 +17,7 @@ on:
       - scripts/update.sh
       - scripts/test-update.sh
       - scripts/install-ubuntu.sh
+      - scripts/lib/**
       - docker-compose.yml
       - .github/workflows/update-script.yml
 
@@ -36,6 +38,6 @@ jobs:
           fetch-depth: 20 # `update.sh list` reads recent commits on main
       - run: git fetch --depth=20 origin main
       - name: Shellcheck
-        run: shellcheck scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh
+        run: shellcheck -x scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh scripts/lib/public-url.sh
       - name: Update and rollback scenarios
         run: ./scripts/test-update.sh

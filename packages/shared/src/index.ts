@@ -11,6 +11,7 @@ export * from "./guest.ts";
 export * from "./queue.ts";
 export * from "./phase.ts";
 export * from "./scoring.ts";
+export * from "./join.ts";
 export * from "./cheer.ts";
 export * from "./sound.ts";
 export * from "./snapshot.ts";
