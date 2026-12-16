@@ -246,18 +246,21 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   (skip, stop, end of party), and cancelled with its song failed when the host
   switches the fallback off or clears the copies. A failed or cancelled download
   leaves no file behind.
-- `download` is only ever about the song on stage, and null otherwise: `url` is null
+- `download` is only ever about the song on stage (from its bumper with force yt-dlp), and null otherwise: `url` is null
   while `fetching` and set once `ready`.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
-- **Force yt-dlp.** `set-force-ytdlp` (host only, `{ on }`, stored in SQLite; off by
-  default) is shown as `rules.forceYtdlp`, `"unavailable"` without yt-dlp like
-  `videoFallback`. While it is on, every YouTube song is fetched as it starts (the
-  same `download` flow as above, without waiting for an `error` report), and the TV
-  doesn't load YouTube's player for it, not even during the bumper. It works whether
-  or not `videoFallback` is on; a download is cancelled (its song failed) only once
-  both are off. A copy that fails, or a failed fetch, fails the song.
+- **Force yt-dlp ("yt-dlp first").** `set-force-ytdlp` (host only, `{ on }`, stored
+  in SQLite; off by default) is shown as `rules.forceYtdlp`, `"unavailable"` without
+  yt-dlp like `videoFallback`. While it is on, every YouTube song is fetched as its
+  bumper starts (as the song starts when there is no bumper): `download` is set from
+  the bumper on, and the TV doesn't load YouTube's player while it is set. A song
+  whose copy isn't ready yet waits at 0 as above. If the fetch fails, or the TV
+  reports `error` for the copy, `download` goes back to null and the song plays in
+  YouTube's embedded player from 0; an `error` from that player fails it. It works
+  whether or not `videoFallback` is on; a download is cancelled only once both are
+  off.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 

@@ -269,4 +269,52 @@ describe("force yt-dlp", () => {
         .forceYtdlp
     ).toBe("unavailable");
   });
+
+  it("starts the download in the bumper, so a quick one is ready by the song", async () => {
+    const videos = fakeVideos(Promise.resolve(`${ID}.mp4`));
+    const ctx = makeRoom();
+    (ctx.room.deps as { videos?: VideoFetcher }).videos = videos;
+    setForceYtdlp(ctx.room, true);
+    addSong(ctx.room, guest(ctx.room, "Alice"), VIDEO_YT.id);
+    expect(ctx.room.state.phase.phase).toBe("bumper");
+    expect(videos.fetch).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(ctx.room.state.download?.status).toBe("ready");
+    ctx.clock.advance(15_000);
+    expect(ctx.room.state.phase.phase).toBe("song");
+    expect(ctx.room.state.phase.clock?.rate).toBe(1);
+    expect(videos.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays the song embedded when yt-dlp can't fetch it, and fails only if that fails too", async () => {
+    const { room } = forced(fakeVideos(Promise.reject(new Error("nope"))));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(room.state.phase.phase).toBe("song");
+    expect(room.state.download).toBeNull();
+    expect(room.state.phase.clock).toMatchObject({
+      anchorPositionSec: 0,
+      rate: 1,
+    });
+    const itemId = room.state.phase.currentItemId!;
+    playbackReport(room, {
+      kind: "error",
+      queueItemId: itemId,
+      message: "The video's owner blocks playing it here",
+    });
+    expect(room.state.phase.phase).toBe("lobby");
+  });
+
+  it("plays the song embedded when the TV can't play the copy", async () => {
+    const { room } = forced(fakeVideos(Promise.resolve(`${ID}.mp4`)));
+    await Promise.resolve();
+    expect(room.state.download?.status).toBe("ready");
+    playbackReport(room, {
+      kind: "error",
+      queueItemId: room.state.phase.currentItemId!,
+      message: "Can't decode",
+    });
+    expect(room.state.phase.phase).toBe("song");
+    expect(room.state.download).toBeNull();
+  });
 });

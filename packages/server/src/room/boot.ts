@@ -47,6 +47,7 @@ export function bootState(
     keylessSearch: meta.keylessSearch,
     forceYtdlp: meta.forceYtdlp,
     download: null,
+    embedBackupItemId: null,
     autoplay: meta.autoplay,
     heldByHost: meta.heldByHost,
     soundboard: meta.soundboard,

@@ -63,7 +63,7 @@ export function VideoFallback({ connection, snapshot }: Props) {
             you switch it on. Copies are deleted when the party ends.
           </p>
           <label className="flex items-center justify-between gap-3">
-            <span>Always play songs through yt-dlp</span>
+            <span>Play songs through yt-dlp first</span>
             <input
               type="checkbox"
               data-testid="force-ytdlp-toggle"
@@ -75,8 +75,9 @@ export function VideoFallback({ connection, snapshot }: Props) {
             />
           </label>
           <p className="text-sm text-gray-600">
-            Skips YouTube&rsquo;s player for every song: each one waits on the
-            TV while the server downloads it, then plays the copy.
+            Every YouTube song downloads during its intro and the TV plays the
+            copy. If yt-dlp can&rsquo;t get one, YouTube&rsquo;s player plays it
+            instead.
           </p>
           <div className="flex items-center justify-between gap-3">
             <span

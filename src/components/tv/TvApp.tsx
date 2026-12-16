@@ -28,15 +28,14 @@ import { YouTubeLayer } from "./YouTubeLayer";
 
 /**
  * The YouTube player exists from the bumper on, so it has loaded by the song.
- * With force yt-dlp on, the server's copy plays instead and the player never loads.
+ * While the server fetches or plays a copy (download), it doesn't load.
  */
 function showsYouTube(snapshot: RoomSnapshot): boolean {
   const { phase } = snapshot.phase;
   return (
     (phase === "bumper" || phase === "song") &&
     snapshot.currentItem?.track.source === "youtube" &&
-    snapshot.download === null &&
-    snapshot.rules.forceYtdlp !== "on"
+    snapshot.download === null
   );
 }
 

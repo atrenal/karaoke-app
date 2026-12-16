@@ -149,6 +149,7 @@ export class Room {
       currentItemId: next.id,
       endsAt: this.now() + this.state.durations.bumperMs,
     });
+    fetchIfForced(this, onStage);
   }
 
   startSong(): void {
