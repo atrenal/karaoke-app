@@ -45,6 +45,7 @@ export function bootState(
     approvalRequired: meta.approvalRequired,
     videoFallback: meta.videoFallback,
     keylessSearch: meta.keylessSearch,
+    forceYtdlp: meta.forceYtdlp,
     download: null,
     autoplay: meta.autoplay,
     heldByHost: meta.heldByHost,

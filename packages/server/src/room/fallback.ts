@@ -1,5 +1,6 @@
 // The yt-dlp fallback (opt-in, off by default): when the main TV reports that
-// YouTube refused a video, the server fetches it and the TV plays the file. The
+// YouTube refused a video, the server fetches it and the TV plays the file. With
+// "force yt-dlp" on, every YouTube song is fetched as it starts instead. The
 // clock waits at 0 while it downloads, and the host can't start it. The download
 // is cancelled once the song leaves the stage (skip, stop, end of party) or the
 // host switches the fallback off. A file that fails too fails the song.
@@ -21,6 +22,11 @@ export function fetchingVideo(room: Room): boolean {
   return download?.status === "fetching" && onStage(room, download.queueItemId);
 }
 
+/** The host allowed fetching with yt-dlp: the fallback, or force yt-dlp. */
+function fetchingAllowed(room: Room): boolean {
+  return room.state.videoFallback || room.state.forceYtdlp;
+}
+
 function failed(room: Room, itemId: string, error: Error): void {
   room.deps.log?.(`[videos] ${error.message}`);
   if (!onStage(room, itemId)) return;
@@ -28,8 +34,8 @@ function failed(room: Room, itemId: string, error: Error): void {
 }
 
 function ready(room: Room, itemId: string, file: string): void {
-  if (!room.state.videoFallback) {
-    return failed(room, itemId, new Error("The video fallback is off"));
+  if (!fetchingAllowed(room)) {
+    return failed(room, itemId, new Error("Fetching with yt-dlp is off"));
   }
   if (!onStage(room, itemId)) return;
   room.state.download = {
@@ -46,7 +52,7 @@ function ready(room: Room, itemId: string, file: string): void {
  */
 export function tryFallback(room: Room, item: QueueItem): boolean {
   const videos = room.deps.videos;
-  if (!room.state.videoFallback || !videos?.available) return false;
+  if (!fetchingAllowed(room) || !videos?.available) return false;
   if (item.track.source !== "youtube") return false;
   // The fetched file failed too: give up.
   if (room.state.download?.queueItemId === item.id) return false;
@@ -71,12 +77,33 @@ export function tryFallback(room: Room, item: QueueItem): boolean {
   return true;
 }
 
+/**
+ * Called as a song starts. With force yt-dlp on, a YouTube song is fetched right
+ * away and never goes through YouTube's embedded player.
+ */
+export function fetchIfForced(room: Room, item: QueueItem): void {
+  if (room.state.forceYtdlp) tryFallback(room, item);
+}
+
+/** Once neither setting allows fetching, a download in progress stops and its song fails. */
+function cancelIfDisallowed(room: Room): void {
+  if (!fetchingAllowed(room)) room.deps.videos?.cancel();
+}
+
 /** Host only. */
 export function setVideoFallback(room: Room, on: boolean): Ack<null> {
   room.state.videoFallback = on;
   room.deps.store.saveMeta(META_KEYS.videoFallback, String(on));
-  // A download in progress stops, and its song fails (failed, above).
-  if (!on) room.deps.videos?.cancel();
+  cancelIfDisallowed(room);
+  room.changed();
+  return ok(null);
+}
+
+/** Host only. Every YouTube song plays from a yt-dlp copy, not the embed. */
+export function setForceYtdlp(room: Room, on: boolean): Ack<null> {
+  room.state.forceYtdlp = on;
+  room.deps.store.saveMeta(META_KEYS.forceYtdlp, String(on));
+  cancelIfDisallowed(room);
   room.changed();
   return ok(null);
 }

@@ -23,7 +23,7 @@ export function formatBytes(bytes: number): string {
  */
 export function VideoFallback({ connection, snapshot }: Props) {
   const [error, setError] = useState<string | null>(null);
-  const { videoFallback, videoCacheBytes } = snapshot.rules;
+  const { videoFallback, videoCacheBytes, forceYtdlp } = snapshot.rules;
   const run = async (event: ClientEvent, payload: object) => {
     const reply = await connection.act(event, payload);
     setError(reply.ok ? null : reply.message);
@@ -61,6 +61,22 @@ export function VideoFallback({ connection, snapshot }: Props) {
             The server downloads the video and the TV plays the copy. This goes
             against YouTube&rsquo;s terms of service, so it&rsquo;s off unless
             you switch it on. Copies are deleted when the party ends.
+          </p>
+          <label className="flex items-center justify-between gap-3">
+            <span>Always play songs through yt-dlp</span>
+            <input
+              type="checkbox"
+              data-testid="force-ytdlp-toggle"
+              checked={forceYtdlp === "on"}
+              onChange={e =>
+                run(CLIENT_EVENTS.setForceYtdlp, { on: e.target.checked })
+              }
+              className="h-5 w-5 accent-purple-600"
+            />
+          </label>
+          <p className="text-sm text-gray-600">
+            Skips YouTube&rsquo;s player for every song: each one waits on the
+            TV while the server downloads it, then plays the copy.
           </p>
           <div className="flex items-center justify-between gap-3">
             <span

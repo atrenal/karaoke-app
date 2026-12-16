@@ -11,6 +11,7 @@ import { parseRange } from "../../packages/server/src/http/media.ts";
 import { createHttpServer } from "../../packages/server/src/http/server.ts";
 import {
   clearVideoCache,
+  setForceYtdlp,
   setVideoFallback,
 } from "../../packages/server/src/room/fallback.ts";
 import {
@@ -21,7 +22,7 @@ import {
 import { endParty } from "../../packages/server/src/room/party-commands.ts";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
 import { buildSnapshot } from "../../packages/server/src/room/snapshot.ts";
-import { makeRoom, guest, VIDEO_YT } from "./helpers.ts";
+import { makeRoom, guest, LONG, VIDEO_YT } from "./helpers.ts";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -201,5 +202,71 @@ describe("GET /media/video", () => {
     } finally {
       await new Promise(r => server.close(r));
     }
+  });
+});
+
+describe("force yt-dlp", () => {
+  function forced(videos: VideoFetcher) {
+    const ctx = makeRoom();
+    (ctx.room.deps as { videos?: VideoFetcher }).videos = videos;
+    setForceYtdlp(ctx.room, true);
+    addSong(ctx.room, guest(ctx.room, "Alice"), VIDEO_YT.id);
+    ctx.clock.advance(15_000);
+    return ctx;
+  }
+
+  it("fetches every YouTube song as it starts, without a refusal", async () => {
+    const videos = fakeVideos(Promise.resolve(`${ID}.mp4`));
+    const { room, db } = forced(videos);
+    expect(room.state.phase.phase).toBe("song");
+    expect(videos.fetch).toHaveBeenCalledWith(VIDEO_YT.sourceId);
+    expect(room.state.download?.status).toBe("fetching");
+    expect(room.state.phase.clock?.rate).toBe(0);
+    await Promise.resolve();
+    expect(room.state.download?.status).toBe("ready");
+    expect(room.state.phase.clock?.rate).toBe(1);
+    const snap = RoomSnapshotSchema.parse(
+      buildSnapshot(room, viewer, 1, false)
+    );
+    expect(snap.rules.forceYtdlp).toBe("on");
+    expect(snap.rules.videoFallback).toBe("off");
+    // Stored: a restart keeps it.
+    expect(
+      db.prepare("SELECT value FROM meta WHERE key = 'force_ytdlp'").get()
+    ).toEqual({ value: "true" });
+  });
+
+  it("leaves songs from other sources alone", () => {
+    const videos = fakeVideos(new Promise(() => {}));
+    const ctx = makeRoom();
+    (ctx.room.deps as { videos?: VideoFetcher }).videos = videos;
+    setForceYtdlp(ctx.room, true);
+    addSong(ctx.room, guest(ctx.room, "Alice"), LONG.id);
+    ctx.clock.advance(15_000);
+    expect(ctx.room.state.phase.phase).toBe("song");
+    expect(videos.fetch).not.toHaveBeenCalled();
+    expect(ctx.room.state.download).toBeNull();
+  });
+
+  it("cancels the download when switched off, unless the fallback is on", () => {
+    const videos = fakeVideos(new Promise(() => {}));
+    const { room } = forced(videos);
+    setVideoFallback(room, true);
+    setForceYtdlp(room, false);
+    expect(videos.cancelled).toBe(0);
+    setVideoFallback(room, false);
+    expect(videos.cancelled).toBe(1);
+  });
+
+  it("is unavailable without yt-dlp, and the embed plays as before", () => {
+    const ctx = makeRoom();
+    setForceYtdlp(ctx.room, true);
+    addSong(ctx.room, guest(ctx.room, "Alice"), VIDEO_YT.id);
+    ctx.clock.advance(15_000);
+    expect(ctx.room.state.download).toBeNull();
+    expect(
+      RoomSnapshotSchema.parse(buildSnapshot(ctx.room, viewer, 1, false)).rules
+        .forceYtdlp
+    ).toBe("unavailable");
   });
 });

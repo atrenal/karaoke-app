@@ -26,13 +26,17 @@ import { TvHostPanel } from "./TvHostPanel";
 import { LocalVideoLayer } from "./LocalVideoLayer";
 import { YouTubeLayer } from "./YouTubeLayer";
 
-/** The YouTube player exists from the bumper on, so it has loaded by the song. */
+/**
+ * The YouTube player exists from the bumper on, so it has loaded by the song.
+ * With force yt-dlp on, the server's copy plays instead and the player never loads.
+ */
 function showsYouTube(snapshot: RoomSnapshot): boolean {
   const { phase } = snapshot.phase;
   return (
     (phase === "bumper" || phase === "song") &&
     snapshot.currentItem?.track.source === "youtube" &&
-    snapshot.download === null
+    snapshot.download === null &&
+    snapshot.rules.forceYtdlp !== "on"
   );
 }
 

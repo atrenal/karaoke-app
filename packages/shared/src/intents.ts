@@ -127,6 +127,15 @@ export const SetKeylessSearchSchema = z.object({
 });
 
 /**
+ * Host only. On: every YouTube song is fetched with yt-dlp as it starts and plays
+ * from the server's copy, never in YouTube's embedded player. Off by default.
+ */
+export const SetForceYtdlpSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
+/**
  * Host only. A song from the party's history (its queue item id there) joins the
  * queue again for the same singer: at its fair place, or next.
  */
@@ -252,6 +261,7 @@ export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
+export type SetForceYtdlp = z.infer<typeof SetForceYtdlpSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;

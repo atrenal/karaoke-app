@@ -251,6 +251,13 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
+- **Force yt-dlp.** `set-force-ytdlp` (host only, `{ on }`, stored in SQLite; off by
+  default) is shown as `rules.forceYtdlp`, `"unavailable"` without yt-dlp like
+  `videoFallback`. While it is on, every YouTube song is fetched as it starts (the
+  same `download` flow as above, without waiting for an `error` report), and the TV
+  doesn't load YouTube's player for it, not even during the bumper. It works whether
+  or not `videoFallback` is on; a download is cancelled (its song failed) only once
+  both are off. A copy that fails, or a failed fetch, fails the song.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 

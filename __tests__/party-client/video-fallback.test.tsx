@@ -24,7 +24,11 @@ describe("VideoFallback", () => {
       <VideoFallback
         connection={connection as never}
         snapshot={snapshot({
-          rules: { videoFallback: "off", videoCacheBytes: 300 * 1024 * 1024 },
+          rules: {
+            videoFallback: "off",
+            forceYtdlp: "off",
+            videoCacheBytes: 300 * 1024 * 1024,
+          },
         })}
       />
     );
@@ -35,6 +39,10 @@ describe("VideoFallback", () => {
     expect(screen.getByTestId("video-cache-size")).toHaveTextContent("300 MB");
     fireEvent.click(screen.getByTestId("video-cache-clear"));
     expect(connection.act).toHaveBeenLastCalledWith("clear-video-cache", {});
+    fireEvent.click(screen.getByTestId("force-ytdlp-toggle"));
+    expect(connection.act).toHaveBeenLastCalledWith("set-force-ytdlp", {
+      on: true,
+    });
     expect(formatBytes(0)).toBe("0 B");
     expect(formatBytes(1000)).toBe("under 1 MB");
     expect(formatBytes(3 * 1024 ** 3)).toBe("3.0 GB");

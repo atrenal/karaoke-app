@@ -13,7 +13,17 @@ import type { Room } from "./core.ts";
 import { isOnline } from "./guests.ts";
 import { etaAt } from "./queue-commands.ts";
 import { pendingItems } from "./queue-ops.ts";
+import type { RoomDeps } from "./types.ts";
 import { skipVoteView } from "./vote-skip.ts";
+
+/** A host setting that needs yt-dlp: "unavailable" while the server has none. */
+function ytdlpSetting(
+  deps: RoomDeps,
+  on: boolean
+): "unavailable" | "on" | "off" {
+  if (!deps.videos?.available) return "unavailable";
+  return on ? "on" : "off";
+}
 
 export type Viewer = {
   clientId: string;
@@ -107,17 +117,10 @@ export function buildSnapshot(
       comingSoonCount: PARTY_RULES.comingSoonCount,
       pinSet,
       approvalRequired: state.approvalRequired,
-      videoFallback: !deps.videos?.available
-        ? "unavailable"
-        : state.videoFallback
-          ? "on"
-          : "off",
+      videoFallback: ytdlpSetting(deps, state.videoFallback),
       videoCacheBytes: deps.videos?.bytes ?? 0,
-      keylessSearch: !deps.videos?.available
-        ? "unavailable"
-        : state.keylessSearch
-          ? "on"
-          : "off",
+      keylessSearch: ytdlpSetting(deps, state.keylessSearch),
+      forceYtdlp: ytdlpSetting(deps, state.forceYtdlp),
       autoplay: state.autoplay,
       soundboard: state.soundboard,
     },
