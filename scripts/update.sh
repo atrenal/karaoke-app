@@ -57,15 +57,14 @@ keep_port() {
   if [ -n "$port" ]; then export KARAOKE_PORT="$port"; fi
 }
 
-# Keep the phone address (PUBLIC_URL) the container has now, unless the shell or .env sets one.
-keep_public_url() {
-  [ -z "${PUBLIC_URL:-}" ] || return 0
-  grep -qs '^PUBLIC_URL=.' .env && return 0
-  local url
-  url="$(dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVICE" 2>/dev/null |
-    sed -n 's/^PUBLIC_URL=//p')" || true
-  if [ -n "$url" ]; then export PUBLIC_URL="$url"; fi
+# keep_public_url: the phone address for the TV's QR code survives updates.
+# shellcheck source=lib/public-url.sh
+. scripts/lib/public-url.sh
+running_public_url() {
+  dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVICE" 2>/dev/null |
+    sed -n 's/^PUBLIC_URL=//p' || true
 }
+
 
 healthz() {
   dk compose exec -T "$SERVICE" wget -q -T 3 -O - http://127.0.0.1:3000/healthz 2>/dev/null
@@ -286,7 +285,7 @@ main() {
     die "KARAOKE_UPDATE_TIMEOUT must be whole seconds from 1 to 9999, not '$UPDATE_TIMEOUT'."
   pick_docker
   keep_port
-  keep_public_url
+  keep_public_url "$(running_public_url)"
   # One update or install at a time (install-ubuntu.sh takes the same lock).
   exec 9>.update.lock
   flock -n 9 || die "Another update or install is running."

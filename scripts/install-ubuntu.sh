@@ -54,23 +54,9 @@ wait_healthy() {
   die "The server didn't come up in 3 minutes. The log is above."
 }
 
-# The address phones reach this computer on: the one its default route leaves from,
-# else the first that isn't a Docker bridge (hostname -I can list docker0 first).
-lan_address() {
-  local ip
-  ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
-  [ -n "$ip" ] || ip="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -v -e '^172\.1[7-9]\.' -e '^$' | head -1)"
-  echo "${ip:-localhost}"
-}
-
-# The TV's QR code shows PUBLIC_URL: the container only knows its own Docker address.
-# Set in the shell or .env, it wins; otherwise it's this computer's Wi-Fi address.
-pick_public_url() {
-  [ -z "${PUBLIC_URL:-}" ] || return 0
-  grep -qs '^PUBLIC_URL=.' .env && return 0
-  [ "$IP" = localhost ] && return 0
-  export PUBLIC_URL="http://$IP:$PORT"
-}
+# lan_address, pick_public_url (PUBLIC_URL for the TV's QR code).
+# shellcheck source=lib/public-url.sh
+. scripts/lib/public-url.sh
 
 room_code() {
   "${DOCKER[@]}" compose logs "$SERVICE" 2>/dev/null |
@@ -97,7 +83,7 @@ exec 9>.update.lock
 flock -n 9 || die "Another install or update is running."
 
 IP="$(lan_address)"
-pick_public_url
+pick_public_url "$IP" "$PORT"
 
 say "Building and starting the party server on port $PORT…"
 OLD_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest 2>/dev/null || true)"
@@ -118,9 +104,10 @@ say "Running the self-test (a throwaway copy; your party isn't touched)…"
   die "The self-test failed. Its output is above."
 
 CODE="$(room_code)"
-PHONE_URL="http://$IP:$PORT/${CODE:+?room=$CODE}"
-TV_URL="http://$IP:$PORT/tv${CODE:+?room=$CODE}"
-ADMIN_URL="http://$IP:$PORT/admin${CODE:+?room=$CODE}"
+BASE_URL="${PUBLIC_URL:-http://$IP:$PORT}"
+PHONE_URL="$BASE_URL/${CODE:+?room=$CODE}"
+TV_URL="$BASE_URL/tv${CODE:+?room=$CODE}"
+ADMIN_URL="$BASE_URL/admin${CODE:+?room=$CODE}"
 
 say "Ready! Scan this with your phone to join (same Wi-Fi):"
 print_qr "$PHONE_URL"

@@ -80,8 +80,9 @@ How it works:
   `docker-compose.yml` and scripts. Otherwise it says so and goes on with the
   compose file you have. Pinning a commit or rolling back leaves the clone alone.
 - **Settings** come from `.env`. The port stays the one the container runs on now
-  unless `KARAOKE_PORT` is set, and so does `PUBLIC_URL` unless the shell or `.env`
-  sets it. Other settings given only on the install's command
+  unless `KARAOKE_PORT` is set. `PUBLIC_URL` comes from the shell or `.env`; an
+  install from before it was saved in `.env` keeps the running container's value,
+  and the update prints it. Other settings given only on the install's command
   line are not remembered: put them in `.env`.
 - **One at a time.** The update and install scripts share a lock (`.update.lock`),
   so two can't run at once.
@@ -112,11 +113,14 @@ docker run -d --name karaoke-party -p 3000:3000 -v karaoke-data:/data \
 Docker gives the container its own internal address (usually 172.17.x.x), which
 only the computer running Docker can reach. Phones use the computer's Wi-Fi address
 with the published port instead, so tell the server that address with `PUBLIC_URL`
-and the TV's QR code shows it. `install-ubuntu.sh` fills it in for you. Find the
-address with `hostname -I` (Linux), `ipconfig getifaddr en0` (macOS) or `ipconfig`
-(Windows, "IPv4 Address"). Without `PUBLIC_URL`, a TV opened on `localhost` or the
-container's address shows a warning under the QR code instead of a link phones
-can't open.
+and the TV's QR code shows it. `install-ubuntu.sh` works it out (skipping Docker
+bridges and VPNs) and saves it in `.env`, unless the shell or `.env` already sets
+it. Find the address with `hostname -I` (Linux), `ipconfig getifaddr en0` (macOS) or
+`ipconfig` (Windows, "IPv4 Address"). Without `PUBLIC_URL`, a TV opened on
+`localhost` or the container's address still shows its QR code, with a warning that
+phones can't open it. A `PUBLIC_URL` that is itself `localhost` or the container's
+address is ignored, with a warning in the log. With `--network host` the server sees
+the computer's own addresses and finds the Wi-Fi address itself.
 
 Open `/tv?room=CODE` (the installer prints it) on the TV and scan its QR code from a phone. The first phone to
 join becomes the host (its Host link opens the controls without a PIN), unless a PIN is set or `ADMIN_PIN_HASH` is
@@ -192,7 +196,8 @@ internet, so there's no port forwarding.
    IP address (often under DHCP reservation or static lease). Without it, the
    address can change after a reboot and the TV link and bookmarks stop working.
    The TV's QR code shows `PUBLIC_URL` when it's set, and otherwise the address
-   the TV page was opened with. Update `PUBLIC_URL` if the address changes.
+   the TV page was opened with. If the address changes, edit `PUBLIC_URL` in
+   `.env` and run `./scripts/update.sh` (or `docker compose up -d`).
 3. **Firewall.** Ubuntu's firewall is off by default. If `sudo ufw status` says
    active, allow the port: `sudo ufw allow 3967/tcp`.
 4. **Phones on a VPN** can't reach local addresses. Turn the VPN off to join.

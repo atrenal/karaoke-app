@@ -10,6 +10,7 @@ import {
   createJoinAddress,
   isLoopback,
   lanAddress,
+  publicUrlProblem,
   runningInContainer,
   splitHost,
 } from "../../packages/server/src/http/join-address.ts";
@@ -51,6 +52,15 @@ describe("PUBLIC_URL", () => {
     );
   });
 
+  it("warns when it drops credentials, a query or a fragment", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(publicUrl("http://me:pw@192.168.1.50:3967/?x=1#y")).toBe(
+      "http://192.168.1.50:3967"
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("dropping"));
+    warn.mockRestore();
+  });
+
   it("ignores anything else, with a warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(publicUrl("ftp://party.home")).toBeNull();
@@ -82,7 +92,12 @@ describe("join address", () => {
     ]) {
       expect(isLoopback(name)).toBe(true);
     }
+    for (const name of ["0:0:0:0:0:0:0:1", "::ffff:127.0.0.1"]) {
+      expect(isLoopback(name)).toBe(true);
+    }
+    expect(splitHost("localhost.:3000").name).toBe("localhost");
     expect(isLoopback("192.168.1.50")).toBe(false);
+    expect(isLoopback("fe80::1")).toBe(false);
   });
 
   it("picks the Wi-Fi address over bridges and VPNs", () => {
@@ -92,6 +107,15 @@ describe("join address", () => {
       lanAddress({ en0: [nic("100.64.0.9")], en1: [nic("10.0.0.4")] })
     ).toBe("10.0.0.4");
     expect(lanAddress({ en0: [nic("100.64.0.9")] })).toBe("100.64.0.9");
+    expect(lanAddress({ eth0: [nic("169.254.10.2")] })).toBeNull();
+    expect(
+      lanAddress({
+        "vEthernet (WSL)": [nic("172.20.0.1")],
+        VMnet1: [nic("192.168.56.1")],
+        Tailscale: [nic("100.100.1.2")],
+        "Wi-Fi": [nic("192.168.1.50")],
+      })
+    ).toBe("192.168.1.50");
   });
 
   it("uses PUBLIC_URL whatever the page's address", () => {
@@ -141,8 +165,48 @@ describe("join address", () => {
     });
   });
 
+  it("treats host networking like no container", () => {
+    const join = createJoinAddress({
+      publicUrl: null,
+      port: 3000,
+      interfaces: () => LAPTOP,
+      inContainer: true,
+    });
+    expect(join("192.168.1.50:3967")).toEqual({
+      baseUrl: null,
+      pageReachable: true,
+    });
+    expect(join("localhost:3967").baseUrl).toBe("http://192.168.1.50:3967");
+  });
+
+  it("ignores a PUBLIC_URL phones can't open", () => {
+    const join = createJoinAddress({
+      publicUrl: "http://localhost:3967",
+      port: 3000,
+      interfaces: () => CONTAINER,
+      inContainer: true,
+    });
+    expect(join("localhost:3967")).toEqual({
+      baseUrl: null,
+      pageReachable: false,
+    });
+    expect(publicUrlProblem("http://localhost:3967", CONTAINER, true)).toMatch(
+      /can't open/
+    );
+    expect(publicUrlProblem("http://172.17.0.2:3000", CONTAINER, true)).toMatch(
+      /can't open/
+    );
+    expect(
+      publicUrlProblem("http://172.17.0.2:3000", LAPTOP, false)
+    ).toBeNull();
+    expect(publicUrlProblem("http://192.168.1.50:3967")).toBeNull();
+  });
+
   it("knows whether it runs in a container", () => {
     expect(typeof runningInContainer()).toBe("boolean");
+    expect(runningInContainer({ KUBERNETES_SERVICE_HOST: "10.0.0.1" })).toBe(
+      true
+    );
   });
 });
 

@@ -7,7 +7,9 @@ import { createParty } from "./app.ts";
 import { readConfig } from "./config.ts";
 import {
   createJoinAddress,
+  isolated,
   lanAddress,
+  publicUrlProblem,
   runningInContainer,
 } from "./http/join-address.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
@@ -87,20 +89,19 @@ httpServer.listen(config.port, () => {
 
 /** Where phones join: PUBLIC_URL, this computer's Wi-Fi address, or how to set it. */
 function logPhoneAddress(code: string) {
-  if (config.publicUrl) {
+  const problem = config.publicUrl && publicUrlProblem(config.publicUrl);
+  if (problem) console.warn(`[party] ${problem}`);
+  if (config.publicUrl && !problem) {
     console.log(`[party] phones join at ${config.publicUrl}/?room=${code}`);
-  } else if (runningInContainer()) {
-    console.log(
-      "[party] in Docker: set PUBLIC_URL (like http://192.168.1.50:3967) so the TV's QR code shows your Wi-Fi address"
-    );
-  } else {
-    const lan = lanAddress(networkInterfaces());
-    if (lan) {
-      console.log(
-        `[party] phones join at http://${lan}:${config.port}/?room=${code}`
-      );
-    }
+    return;
   }
+  const nics = networkInterfaces();
+  const lan = isolated(nics, runningInContainer()) ? null : lanAddress(nics);
+  console.log(
+    lan
+      ? `[party] phones join at http://${lan}:${config.port}/?room=${code}`
+      : "[party] set PUBLIC_URL (like http://192.168.1.50:3967) so the TV's QR code shows your Wi-Fi address"
+  );
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

@@ -72,6 +72,11 @@ export function publicUrl(value: string | undefined): string | null {
     const url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`);
     if (url.protocol !== "http:" && url.protocol !== "https:")
       throw new Error();
+    if (url.username || url.password || url.search || url.hash) {
+      console.warn(
+        "[party] PUBLIC_URL: dropping its user name, password, query or #fragment"
+      );
+    }
     return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
   } catch {
     console.warn(

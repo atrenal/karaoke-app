@@ -138,7 +138,9 @@ function pageRoute(
     return true;
   }
   if (pathname === JOIN_ADDRESS_PATH && routes.joinAddress) {
-    const host = header(req, "x-forwarded-host") ?? header(req, "host");
+    // A proxy chain sends "client-facing, next, …": the first is the page's host.
+    const forwarded = header(req, "x-forwarded-host")?.split(",")[0].trim();
+    const host = forwarded || header(req, "host");
     sendJson(res, 200, routes.joinAddress(host));
     return true;
   }

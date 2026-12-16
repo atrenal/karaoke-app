@@ -6,6 +6,7 @@ import {
   YouTubeAccount,
 } from "@/components/tv/YouTubeAccount";
 import { TvApp } from "@/components/tv/TvApp";
+import { forgetJoinAddress } from "@/party/joinAddress";
 import { lineIndexAt, mockLyricLines } from "@/components/tv/mockLyrics";
 import { BOB, NOW, item, onStage, snapshot, track } from "./fixtures";
 import {
@@ -67,6 +68,24 @@ describe("TvApp", () => {
     expect(screen.getByTestId("countdown-timer")).toHaveTextContent("5");
     // Not in the lobby: the room code moves to the corner.
     expect(screen.getByText("KRAZ")).toBeInTheDocument();
+  });
+
+  it("warns under the corner QR when phones can't open the TV's address", async () => {
+    forgetJoinAddress();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ baseUrl: null, pageReachable: false }),
+        })
+      )
+    );
+    show(onStage(1), { connected: true });
+    expect(
+      await screen.findByTestId("join-address-warning-corner")
+    ).toHaveTextContent("PUBLIC_URL");
+    forgetJoinAddress();
   });
 
   it("shows lyrics and progress by the server clock, with what's next", () => {
