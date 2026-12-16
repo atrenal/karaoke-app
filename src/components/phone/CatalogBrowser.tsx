@@ -6,13 +6,19 @@ import {
   MagnifyingGlassIcon,
   PlayCircleIcon,
 } from "@heroicons/react/24/outline";
-import { CATALOG_SEARCH, type Track } from "@karaoke/shared";
+import {
+  CATALOG_SEARCH,
+  type SongListEntry,
+  type Track,
+} from "@karaoke/shared";
 import {
   groupByArtist,
   searchCatalog,
   type ArtistGroup,
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
+import { SongCatalog } from "./SongCatalog";
+import { SongPicker } from "./SongPicker";
 import { TrackRow } from "./TrackRow";
 import { YouTubeSearch } from "./YouTubeSearch";
 
@@ -106,18 +112,17 @@ type CatalogBrowserProps = {
   onAdd(track: Track): void;
   /** The host switched on YouTube search without an API key. */
   keylessSearch?: boolean;
+  /** The party has a song catalog and the host has it on. */
+  songCatalog?: boolean;
 };
 
 export function CatalogBrowser({
   onAdd,
   keylessSearch = false,
+  songCatalog = false,
 }: CatalogBrowserProps) {
   const [query, setQuery] = useState("");
-  const [artist, setArtist] = useState<string | null>(null);
-  const { tracks, error } = useCatalog(query.trim());
-  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
-  const picked = artists.find(a => a.name === artist);
-  const demo = query.trim() ? undefined : tracks?.find(isDemoTrack);
+  const [song, setSong] = useState<SongListEntry | null>(null);
 
   return (
     <div className="pb-8">
@@ -134,7 +139,7 @@ export function CatalogBrowser({
             value={query}
             onChange={e => {
               setQuery(e.target.value);
-              setArtist(null);
+              setSong(null);
             }}
             placeholder="Search songs, or paste a YouTube link"
             className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
@@ -142,17 +147,65 @@ export function CatalogBrowser({
           />
         </label>
       </div>
+      {song && (
+        <SongPicker
+          song={song}
+          onAdd={onAdd}
+          onBack={() => setSong(null)}
+          keylessSearch={keylessSearch}
+        />
+      )}
+      {/* Kept mounted under the picker, so Back returns to the same list. */}
+      <div hidden={Boolean(song)}>
+        <CatalogResults
+          query={query.trim()}
+          onAdd={onAdd}
+          keylessSearch={keylessSearch}
+          songCatalog={songCatalog}
+          onPickSong={setSong}
+        />
+      </div>
+    </div>
+  );
+}
+
+type ResultsProps = {
+  query: string;
+  onAdd(track: Track): void;
+  keylessSearch: boolean;
+  songCatalog: boolean;
+  onPickSong(song: SongListEntry): void;
+};
+
+function CatalogResults({
+  query,
+  onAdd,
+  keylessSearch,
+  songCatalog,
+  onPickSong,
+}: ResultsProps) {
+  // The artist picked while browsing; a new query leaves it.
+  const [pick, setPick] = useState<{ query: string; name: string } | null>(
+    null
+  );
+  const { tracks, error } = useCatalog(query);
+  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
+  const picked =
+    pick?.query === query ? artists.find(a => a.name === pick.name) : undefined;
+  const demo = query ? undefined : tracks?.find(isDemoTrack);
+  return (
+    <>
       {error && (
         <p data-testid="search-error" role="alert" className="p-4 text-red-700">
           {error}
         </p>
       )}
       {!tracks && !error && <p className="p-4 text-gray-500">Loading songs…</p>}
-      {tracks && query.trim() && (
+      {tracks && query && (
         <ul data-testid="search-results">
           {tracks.length === 0 && (
             <li data-testid="no-results" className="p-4 text-gray-500">
-              No songs match “{query.trim()}”
+              No songs match “{query}”
             </li>
           )}
           {tracks.map(t => (
@@ -160,24 +213,30 @@ export function CatalogBrowser({
           ))}
         </ul>
       )}
-      {tracks && query.trim() && (
+      {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
+      {songCatalog && !picked && (
+        <SongCatalog query={query} onPick={onPickSong} />
+      )}
+      {tracks && query && (
         <YouTubeSearch
-          key={query.trim()}
-          query={query.trim()}
+          key={query}
+          query={query}
           onAdd={onAdd}
           keyless={keylessSearch}
         />
       )}
-      {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
-      {tracks && !query.trim() && !picked && (
-        <ArtistList artists={artists} onPick={setArtist} />
+      {tracks && !query && !picked && (
+        <ArtistList
+          artists={artists}
+          onPick={name => setPick({ query, name })}
+        />
       )}
       {picked && (
         <section data-testid="artist-songs">
           <button
             type="button"
             data-testid="back-button"
-            onClick={() => setArtist(null)}
+            onClick={() => setPick(null)}
             className="flex items-center gap-1 px-4 py-3 text-purple-700 font-medium"
           >
             <ArrowLeftIcon className="w-4 h-4" aria-hidden /> All artists
@@ -192,6 +251,6 @@ export function CatalogBrowser({
           </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }

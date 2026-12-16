@@ -7,7 +7,11 @@ import {
   CatalogSearchQuerySchema,
   ERROR_CODES,
   PARTY_RULES,
+  SONG_CATALOG,
+  SongListQuerySchema,
   type CatalogSearchResult,
+  type SongListQuery,
+  type SongListResult,
   type HistoryPage,
   type Track,
 } from "@karaoke/shared";
@@ -36,7 +40,27 @@ export type CatalogRoutes = {
   videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
+  /** GET /api/songs: the song catalog (catalog/songlist.ts). */
+  songs?: (query: SongListQuery) => SongListResult;
 };
+
+function songs(
+  url: URL,
+  res: ServerResponse,
+  read: NonNullable<CatalogRoutes["songs"]>
+) {
+  const parsed = SongListQuerySchema.safeParse(
+    Object.fromEntries(url.searchParams)
+  );
+  if (!parsed.success) {
+    sendJson(res, 400, {
+      code: ERROR_CODES.INVALID_PAYLOAD,
+      message: `Songs take q (up to ${SONG_CATALOG.queryMax} characters), lang, decade, limit (1–${SONG_CATALOG.limitMax}) and offset`,
+    });
+    return;
+  }
+  sendJson(res, 200, read(parsed.data));
+}
 
 const HistoryQuerySchema = z.object({
   limit: z.coerce
@@ -155,6 +179,12 @@ export function handlePartyRoute(
         typeof search === "function" ? { local: search } : search
       );
       return true;
+    case "/api/songs": {
+      const routes = typeof search === "function" ? null : search;
+      if (!routes?.songs) return false;
+      songs(url, res, routes.songs);
+      return true;
+    }
     case "/api/history": {
       const routes = typeof search === "function" ? null : search;
       if (!routes?.history) return false;

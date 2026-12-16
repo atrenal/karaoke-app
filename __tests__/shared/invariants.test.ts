@@ -59,6 +59,7 @@ function base(): RoomSnapshot {
       keylessSearch: "unavailable",
       autoplay: true,
       soundboard: false,
+      songCatalog: "unavailable",
     },
   };
 }

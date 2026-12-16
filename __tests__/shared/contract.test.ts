@@ -284,6 +284,7 @@ describe("snapshots", () => {
         keylessSearch: "unavailable",
         autoplay: true,
         soundboard: false,
+        songCatalog: "unavailable",
       },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);

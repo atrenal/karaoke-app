@@ -105,6 +105,8 @@ export const RoomSnapshotSchema = z.object({
     autoplay: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
+    /** Guests browse the song catalog; "unavailable" when the server has no catalog file. */
+    songCatalog: z.enum(VIDEO_FALLBACK),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;

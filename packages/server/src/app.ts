@@ -10,6 +10,7 @@ import {
   type RemoteSearch,
 } from "./catalog/remote-search.ts";
 import { Songbook } from "./catalog/songbook.ts";
+import { SongList } from "./catalog/songlist.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
 import { createYtDlpSearch } from "./catalog/ytdlp-search.ts";
 import { YtDlpCache, type VideoFetcher } from "./media/video-cache.ts";
@@ -70,6 +71,7 @@ function defaultCatalog(
 export type Party = {
   db: Db;
   catalog: Catalog;
+  songList: SongList;
   videos?: VideoFetcher;
   room: Room;
   auth: HostAuth;
@@ -87,6 +89,8 @@ export type PartyOptions = {
   fetch?: typeof fetch;
   /** The yt-dlp fallback; tests pass a fake. */
   videos?: VideoFetcher;
+  /** The song catalog; tests pass one built inline. */
+  songList?: SongList;
 };
 
 function videoCache(config: ServerConfig): YtDlpCache | undefined {
@@ -124,6 +128,14 @@ export function createParty(options: PartyOptions): Party {
   const catalog =
     options.catalog ??
     defaultCatalog(youtube, songbook, isMember, () => clock.now());
+  const songList =
+    options.songList ??
+    new SongList({
+      source: config.songCatalog,
+      indexPath: config.songCatalogIndex,
+      log: message => console.log(message),
+      onChange: () => room.changed(),
+    });
   const cache = options.videos ? undefined : videoCache(config);
   const videos = options.videos ?? cache;
   const room: Room = new Room(
@@ -139,6 +151,7 @@ export function createParty(options: PartyOptions): Party {
       scoreMs: config.scoreMs,
       graceMs: scaledGraceMs(config),
       roomCode: config.roomCode,
+      songList,
     },
     loadRoom(db)
   );
@@ -150,6 +163,7 @@ export function createParty(options: PartyOptions): Party {
     );
     room.changed();
   });
+  if (!options.songList) void songList.start();
   const io = new Server(httpServer, {
     serveClient: false,
     // Other upgrades (Next's dev hot reload) are left alone, not destroyed.
@@ -164,6 +178,7 @@ export function createParty(options: PartyOptions): Party {
   return {
     db,
     catalog,
+    songList,
     videos,
     room,
     auth,
@@ -171,6 +186,7 @@ export function createParty(options: PartyOptions): Party {
     gateway,
     async close() {
       room.dispose();
+      songList.close();
       await io.close();
       db.close();
     },

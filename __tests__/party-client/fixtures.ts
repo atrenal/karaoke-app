@@ -104,6 +104,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       keylessSearch: "unavailable",
       autoplay: true,
       soundboard: false,
+      songCatalog: "unavailable",
       ...rules,
     },
     ...rest,

@@ -120,6 +120,11 @@ export function buildSnapshot(
           : "off",
       autoplay: state.autoplay,
       soundboard: state.soundboard,
+      songCatalog: !deps.songList?.available
+        ? "unavailable"
+        : state.songCatalog
+          ? "on"
+          : "off",
     },
   };
 }

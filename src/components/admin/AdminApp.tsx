@@ -13,6 +13,7 @@ import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
 import { GuestList } from "./GuestList";
 import { KeylessSearch } from "./KeylessSearch";
+import { SongCatalogSwitch } from "./SongCatalogSwitch";
 import { VideoFallback } from "./VideoFallback";
 import { EndParty, SongGap, SoundboardSwitch } from "./PartySettings";
 
@@ -171,6 +172,7 @@ export function AdminApp() {
               <VideoFallback connection={connection} snapshot={snapshot} />
               <KeylessSearch connection={connection} snapshot={snapshot} />
               <SoundboardSwitch connection={connection} snapshot={snapshot} />
+              <SongCatalogSwitch connection={connection} snapshot={snapshot} />
               <EndParty connection={connection} />
             </>
           )}

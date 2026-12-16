@@ -487,6 +487,27 @@ see the empty lobby, with the new code if there is one.
 guestId }`, not part of the snapshot). Only the main TV plays it, at the room volume,
   and not while the room is muted.
 
+## Song catalog
+
+- A large text list of popular songs (`songlist.ts`): title, artist, year, length,
+  language, Spotify popularity, genres, album, explicit. It holds no media: a guest
+  who picks a song searches YouTube for `karaokeQuery(song)` ("artist title
+  karaoke") and adds a video as usual, or, without YouTube search, gets a link to
+  YouTube's own search page to find a link to paste.
+- The file is tab-separated text with a header row, most popular first (gzip allowed).
+  The server indexes it into SQLite with full-text search on first start, in a worker
+  thread, and again whenever the file's path, size or modification time changes.
+- `GET /api/songs?q=&lang=&decade=&limit=&offset=` returns a `SongListResult`
+  (`{ status, size, songs, more }`), open and unmetered like local search. Without `q`
+  it browses; with `q`, every word must start a word of the title or artist (a query
+  in Japanese, Chinese or Korean script matches as a substring). Songs come most
+  popular first. `limit` is 1–100 (default 30), `offset` at most 5000; a bad query
+  string gets 400 `INVALID_PAYLOAD`. `status` is `ready`, `loading` (indexing),
+  `missing` (no file) or `off` (the host switched it off); only `ready` has songs.
+- **On by default.** The host turns it off or on with `set-song-catalog`
+  (`{ actionId, on }`, host only), stored in SQLite meta. `rules.songCatalog` is
+  `unavailable` (no file), `off` or `on`. Phones show it only while it is `on`.
+
 ## Scoring
 
 Score = `0.6 × party + 25 × completion + cheer points`, minus 15 for a vote skip,

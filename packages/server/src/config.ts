@@ -1,5 +1,6 @@
 // Server settings, read once from env. Everything has a safe default so the server
 // boots with no configuration at all.
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   PARTY_RULES,
@@ -27,6 +28,10 @@ export type ServerConfig = {
   videoDir: string;
   /** VIDEO_CACHE_MB: the most space fetched videos may take. */
   videoCacheBytes: number;
+  /** SONG_CATALOG: the song catalog file (.tsv or .tsv.gz), or null for none. */
+  songCatalog: string | null;
+  /** Its search index (default: song-catalog.db by the database). */
+  songCatalogIndex: string;
 };
 
 type Env = Record<string, string | undefined>;
@@ -62,6 +67,24 @@ function roomCode(value: string | undefined): string | null {
   return null;
 }
 
+/**
+ * SONG_CATALOG when set ("" turns it off), else the first file that exists: the
+ * full catalog by the database (songs.tsv or songs.tsv.gz), then the starter
+ * catalog that ships with the app.
+ */
+function songCatalog(value: string | undefined, dbPath: string) {
+  if (value !== undefined) return value.trim() || null;
+  // An in-memory party (tests) has no data folder: no catalog unless asked.
+  if (dbPath === ":memory:") return null;
+  const dataDir = dirname(dbPath);
+  const candidates = [
+    join(dataDir, "songs.tsv"),
+    join(dataDir, "songs.tsv.gz"),
+    join("catalog", "songs.tsv.gz"),
+  ];
+  return candidates.find(path => existsSync(path)) ?? null;
+}
+
 export function readConfig(env: Env = process.env): ServerConfig {
   const timeScale = positiveNumber(env.KARAOKE_TIME_SCALE, 1);
   const scaled = (ms: number) => Math.round(ms * timeScale);
@@ -87,6 +110,10 @@ export function readConfig(env: Env = process.env): ServerConfig {
       env.YTDLP_PATH === undefined ? "yt-dlp" : env.YTDLP_PATH.trim() || null,
     videoDir: env.KARAOKE_VIDEO_DIR?.trim() || join(dirname(dbPath), "videos"),
     videoCacheBytes: positiveInt(env.VIDEO_CACHE_MB, 2048) * 1024 * 1024,
+    songCatalog: songCatalog(env.SONG_CATALOG, dbPath),
+    songCatalogIndex:
+      env.SONG_CATALOG_INDEX?.trim() ||
+      join(dirname(dbPath), "song-catalog.db"),
   };
 }
 

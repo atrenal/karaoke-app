@@ -6,6 +6,7 @@ export * from "./ids.ts";
 export * from "./errors.ts";
 export * from "./canonical.ts";
 export * from "./track.ts";
+export * from "./songlist.ts";
 export * from "./guest.ts";
 export * from "./queue.ts";
 export * from "./phase.ts";

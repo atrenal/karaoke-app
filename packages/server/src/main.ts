@@ -3,6 +3,7 @@
 // `npm run party:server` runs the same server without the web app.
 import nextModule from "next";
 import { createParty } from "./app.ts";
+import { songListResult } from "./catalog/songlist.ts";
 import { readConfig } from "./config.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
 import { readHistory } from "./store/history.ts";
@@ -48,6 +49,8 @@ const httpServer = createHttpServer(
     remote: request => party.catalog.remote!(request),
     videoPath: file => party.videos?.path(file) ?? null,
     history: (limit, before) => readHistory(party.db, limit, before),
+    songs: query =>
+      songListResult(party.songList, party.room.state.songCatalog, query),
   },
   await webApp(),
   dbAnswers

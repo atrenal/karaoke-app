@@ -132,6 +132,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
           <CatalogBrowser
             onAdd={addSong}
             keylessSearch={snapshot.rules.keylessSearch === "on"}
+            songCatalog={snapshot.rules.songCatalog === "on"}
           />
         </div>
       )}
