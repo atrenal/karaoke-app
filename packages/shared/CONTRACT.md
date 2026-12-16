@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **10** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **11** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -240,17 +240,30 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   becomes `{ status: "ready", url: "/media/video/<id>.<mp4|webm>" }` and the clock
   plays from 0. The TV plays the URL in its own video element (with byte ranges) and
   reports progress (with the file's real `durationSec`), `ended` and `error` as
-  usual. A second `error`, or a failed fetch, fails the song.
+  usual. A second `error`, or a failed fetch, fails the song (with force yt-dlp on,
+  the embedded player gets one try first; see below). An `error` while the copy is
+  still `fetching` is ignored: the TV isn't playing anything yet.
 - While fetching, the host's `play`, `restart` and `seek` answer `INVALID_PHASE`.
 - One download runs at a time. It is cancelled when its song leaves the stage
-  (skip, stop, end of party), and cancelled with its song failed when the host
-  switches the fallback off or clears the copies. A failed or cancelled download
-  leaves no file behind.
-- `download` is only ever about the song on stage, and null otherwise: `url` is null
-  while `fetching` and set once `ready`.
+  (skip, stop, end of party), when the host clears the copies, and when the host
+  switches fetching off (the fallback and force yt-dlp both off). Its song then fails,
+  unless force yt-dlp was on when the download started: that song plays embedded. A
+  failed or cancelled download leaves no file behind.
+- `download` is only ever about the song on stage (from its bumper with force
+  yt-dlp), and null otherwise: `url` is null while `fetching` and set once `ready`.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
+- **Force yt-dlp ("yt-dlp first").** `set-force-ytdlp` (host only, `{ on }`, stored
+  in SQLite; off by default) is shown as `rules.forceYtdlp`, `"unavailable"` without
+  yt-dlp like `videoFallback`. While it is on, every YouTube song is fetched as its
+  bumper starts (as the song starts when there is no bumper): `download` is set from
+  the bumper on, and the TV doesn't load YouTube's player while it is set. A song
+  whose copy isn't ready yet waits at 0 as above. If the fetch fails, or the TV
+  reports `error` for the copy, `download` goes back to null and the song plays in
+  YouTube's embedded player from 0; an `error` from that player fails it. It works
+  whether or not `videoFallback` is on. Switching it on during a YouTube song's
+  bumper fetches that song; a song already singing keeps playing as it is.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 

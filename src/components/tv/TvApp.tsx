@@ -26,7 +26,10 @@ import { TvHostPanel } from "./TvHostPanel";
 import { LocalVideoLayer } from "./LocalVideoLayer";
 import { YouTubeLayer } from "./YouTubeLayer";
 
-/** The YouTube player exists from the bumper on, so it has loaded by the song. */
+/**
+ * The YouTube player exists from the bumper on, so it has loaded by the song.
+ * While the server fetches or plays a copy (download), it doesn't load.
+ */
 function showsYouTube(snapshot: RoomSnapshot): boolean {
   const { phase } = snapshot.phase;
   return (

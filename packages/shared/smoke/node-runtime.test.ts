@@ -11,7 +11,7 @@ import {
 } from "@karaoke/shared";
 
 test("imports the contract by package name", () => {
-  assert.equal(CONTRACT_VERSION, 10);
+  assert.equal(CONTRACT_VERSION, 11);
   assert.ok(Object.keys(CLIENT_EVENT_SCHEMAS).includes("add-song"));
 });
 

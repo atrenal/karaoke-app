@@ -14,6 +14,7 @@ import {
 import type { LoadedRoom } from "../store/load.ts";
 import { autoplayResume, holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
+import { fetchIfForced } from "./fallback.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
@@ -152,6 +153,7 @@ export class Room {
       currentItemId: next.id,
       endsAt: this.now() + this.state.durations.bumperMs,
     });
+    fetchIfForced(this, onStage);
   }
 
   startSong(): void {
@@ -169,6 +171,7 @@ export class Room {
       anchorPositionSec: 0,
       rate: 1,
     });
+    fetchIfForced(this, item);
   }
 
   /** Re-anchors the playback clock; the end time is always derived from it. */
