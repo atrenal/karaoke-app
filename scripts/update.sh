@@ -58,7 +58,7 @@ keep_port() {
 }
 
 # keep_public_url: the phone address for the TV's QR code survives updates.
-# shellcheck source=lib/public-url.sh
+# shellcheck source=scripts/lib/public-url.sh
 . scripts/lib/public-url.sh
 running_public_url() {
   dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVICE" 2>/dev/null |

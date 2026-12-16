@@ -55,7 +55,7 @@ wait_healthy() {
 }
 
 # lan_address, pick_public_url (PUBLIC_URL for the TV's QR code).
-# shellcheck source=lib/public-url.sh
+# shellcheck source=scripts/lib/public-url.sh
 . scripts/lib/public-url.sh
 
 room_code() {
