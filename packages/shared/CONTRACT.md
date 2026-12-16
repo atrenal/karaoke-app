@@ -398,8 +398,10 @@ returns their median offset. Clients resample every 30 s and on reconnect.
 - **Error:** an `error` report for the current item ends the song unscored, recorded as
   `failed`. There is no automatic retry; the singer can queue it again.
 - Reports for any other item, or outside the `song` phase, are ignored and acked `ok`.
-- If the main TV drops, the server waits 30 s and then pauses. Nothing takes over on
-  its own. A mirror shows "Take over as main TV", which sends `tv-claim` and needs host
+- If the main TV drops, the server waits 30 s for it (or any TV) to join. Then the
+  mirror connected longest becomes main, so a reloaded TV that rejoined as a mirror
+  before its old connection timed out takes over. With no TV left, the room pauses.
+  A mirror also shows "Take over as main TV", which sends `tv-claim` and needs host
   rights.
 
 ### Restart recovery

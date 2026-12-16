@@ -62,6 +62,8 @@ describe("YtDlpCache", () => {
       expect.arrayContaining([
         "--ignore-config",
         "--no-cache-dir",
+        "--js-runtimes",
+        `node:${process.execPath}`,
         "b[ext=mp4]/b",
       ])
     );

@@ -195,6 +195,11 @@ export class YtDlpCache implements VideoFetcher {
       "--no-cache-dir",
       "--no-playlist",
       "--no-progress",
+      // YouTube's player challenges need a JavaScript runtime, and yt-dlp only
+      // looks for Deno by default: without one it finds no playable format. This
+      // server's own Node does the job.
+      "--js-runtimes",
+      `node:${process.execPath}`,
       ...format,
       ...merge,
       "--max-filesize",

@@ -312,6 +312,32 @@ describe("TV roles", () => {
     other.clock.advance(60_000);
     expect(other.room.state.phase.clock?.rate).toBe(1);
   });
+
+  it("hands over to the longest-connected mirror when the main TV doesn't come back", () => {
+    const { room, clock } = singing();
+    room.tv.joined("tv1");
+    room.tv.joined("tv2");
+    room.tv.joined("tv3");
+    room.tv.left("tv2");
+    expect(room.tv.main).toBe("tv1");
+    room.tv.left("tv1");
+    expect(room.tv.main).toBeNull();
+    clock.advance(29_000);
+    expect(room.tv.main).toBeNull();
+    clock.advance(1_000);
+    expect(room.tv.main).toBe("tv3");
+    expect(room.state.phase.clock?.rate).toBe(1);
+  });
+
+  it("lets a dropped main TV that comes back in time stay main", () => {
+    const { room, clock } = singing();
+    room.tv.joined("tv1");
+    room.tv.joined("tv2");
+    room.tv.left("tv1");
+    room.tv.joined("tv1");
+    clock.advance(60_000);
+    expect(room.tv.main).toBe("tv1");
+  });
 });
 
 describe("restart recovery", () => {
