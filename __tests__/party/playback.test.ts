@@ -329,14 +329,49 @@ describe("TV roles", () => {
     expect(room.state.phase.clock?.rate).toBe(1);
   });
 
-  it("lets a dropped main TV that comes back in time stay main", () => {
+  it("keeps a TV that rejoins during the grace as main, even on a new connection", () => {
     const { room, clock } = singing();
     room.tv.joined("tv1");
     room.tv.joined("tv2");
     room.tv.left("tv1");
-    room.tv.joined("tv1");
+    expect(room.tv.joined("tv1-again")).toBe("main");
     clock.advance(60_000);
-    expect(room.tv.main).toBe("tv1");
+    expect(room.tv.main).toBe("tv1-again");
+  });
+
+  it("pauses when the last mirror leaves during the grace", () => {
+    const { room, clock } = singing();
+    room.tv.joined("tv1");
+    room.tv.joined("tv2");
+    room.tv.left("tv1");
+    room.tv.left("tv2");
+    clock.advance(30_000);
+    expect(room.tv.main).toBeNull();
+    expect(room.state.phase.clock?.rate).toBe(0);
+  });
+
+  it("keeps a TV claimed during the grace", () => {
+    const { room, clock } = singing();
+    room.tv.joined("tv1");
+    room.tv.joined("tv2");
+    room.tv.joined("tv3");
+    room.tv.left("tv1");
+    room.tv.claim("tv3");
+    clock.advance(60_000);
+    expect(room.tv.main).toBe("tv3");
+    expect(room.state.phase.clock?.rate).toBe(1);
+  });
+
+  it("starts a stopped party once a mirror is promoted", () => {
+    const { room, clock } = singing();
+    room.tv.joined("tv1");
+    room.tv.joined("tv2");
+    room.tv.left("tv1");
+    room.stop();
+    room.state.heldByHost = false; // stopped as after a restart, not by the host
+    clock.advance(30_000);
+    expect(room.tv.main).toBe("tv2");
+    expect(room.state.phase.phase).toBe("bumper");
   });
 });
 

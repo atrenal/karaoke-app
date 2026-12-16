@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The yt-dlp cache: one download at a time, nothing partial left behind.
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ function fakeYtDlp(mode: Mode = "ok") {
   const run: Run = async (bin, args, _timeout, signal) => {
     calls.push([bin, ...args]);
     if (bin === "ffmpeg") return { code: 1, stderr: "" };
-    if (args[0] === "--version") return { code: 0, stderr: "" };
+    if (args.includes("--version")) return { code: 0, stderr: "" };
     const out = args[args.indexOf("-o") + 1].replace("%(ext)s", "mp4");
     writeFileSync(`${out}.part`, Buffer.alloc(300));
     if (mode === "hang") {
@@ -110,6 +110,39 @@ describe("YtDlpCache", () => {
     c.cancel();
     await expect(third).rejects.toThrow("cancelled");
     expect(listing(dir)).toEqual([]);
+  });
+
+  it("is unavailable when yt-dlp is too old for the JS runtime option", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "videos-"));
+    const logs: string[] = [];
+    const run: Run = async (_bin, args) => ({
+      code: args.includes("--js-runtimes") ? 2 : 0,
+      stderr: "",
+    });
+    const old = new YtDlpCache({
+      dir,
+      bin: "yt-dlp",
+      maxBytes: 1,
+      run,
+      log: m => logs.push(m),
+    });
+    await old.probe();
+    expect(old.available).toBe(false);
+    expect(logs.join()).toMatch(/too old/);
+  });
+
+  it("runs commands without the server's secrets", async () => {
+    process.env.SECRET_FOR_TEST = "hunter2";
+    try {
+      const dir = mkdtempSync(join(tmpdir(), "videos-"));
+      const out = join(dir, "env");
+      await runCommand("sh", ["-c", `env > "${out}"`], 5000);
+      const env = readFileSync(out, "utf8");
+      expect(env).not.toContain("hunter2");
+      expect(env).toContain("PATH=");
+    } finally {
+      delete process.env.SECRET_FOR_TEST;
+    }
   });
 
   it("is unavailable without yt-dlp, and a cancelled command is killed", async () => {

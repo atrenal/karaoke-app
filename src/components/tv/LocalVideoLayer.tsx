@@ -86,6 +86,19 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
   }, [download.url, itemId]);
 
   const send = (r: PlaybackReport) => live.current.leader && report(r);
+  const failed: PlaybackReport = {
+    kind: "error",
+    queueItemId: itemId,
+    message: "The downloaded video didn't play",
+  };
+
+  // A mirror that becomes main reports the end or a failure it saw as a mirror.
+  useEffect(() => {
+    const video = ref.current;
+    if (!leader || !video) return;
+    if (video.error) send(failed);
+    else if (video.ended) send({ kind: "ended", queueItemId: itemId });
+  }, [leader]);
 
   return (
     <div data-testid="local-video-layer" className="absolute inset-0 z-0">
@@ -98,13 +111,7 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
           preload="auto"
           className="h-full w-full bg-black object-contain"
           onEnded={() => send({ kind: "ended", queueItemId: itemId })}
-          onError={() =>
-            send({
-              kind: "error",
-              queueItemId: itemId,
-              message: "The downloaded video didn't play",
-            })
-          }
+          onError={() => send(failed)}
         />
       ) : (
         <div

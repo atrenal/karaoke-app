@@ -13,6 +13,8 @@ export type TvRolesOptions = {
   graceMs: number;
   /** Called when the grace period ends with still no main TV. */
   onOrphaned(): void;
+  /** Called when the grace period ends and a mirror became main. */
+  onPromoted(): void;
   onChange(): void;
 };
 
@@ -67,7 +69,7 @@ export class TvRoles {
     const next = this.connected[0];
     if (next === undefined) return this.options.onOrphaned();
     this.main = next;
-    this.options.onChange();
+    this.options.onPromoted();
   }
 
   dispose(): void {

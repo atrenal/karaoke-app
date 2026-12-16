@@ -90,6 +90,36 @@ describe("LocalVideoLayer", () => {
     play.mockRestore();
   });
 
+  it("reports a failure a mirror saw once it becomes the main TV", () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
+    const reports: PlaybackReport[] = [];
+    const url = "/media/video/dQw4w9WgXcQ.mp4";
+    const mirror = withDownload(url);
+    mirror.you = { ...mirror.you, tvRole: "mirror" };
+    const view = render(
+      <LocalVideoLayer
+        snapshot={mirror}
+        serverNow={NOW}
+        report={r => reports.push(r)}
+      />
+    );
+    const video = screen.getByTestId("local-video") as HTMLVideoElement;
+    Object.defineProperty(video, "error", { value: { code: 4 } });
+    fireEvent.error(video);
+    expect(reports).toEqual([]);
+    view.rerender(
+      <LocalVideoLayer
+        snapshot={withDownload(url)}
+        serverNow={NOW}
+        report={r => reports.push(r)}
+      />
+    );
+    expect(reports.map(r => r.kind)).toEqual(["error"]);
+    play.mockRestore();
+  });
+
   it("offers a tap when the browser blocks the video", async () => {
     const play = vi
       .spyOn(HTMLMediaElement.prototype, "play")
