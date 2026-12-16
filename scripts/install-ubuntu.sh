@@ -54,11 +54,9 @@ wait_healthy() {
   die "The server didn't come up in 3 minutes. The log is above."
 }
 
-lan_address() {
-  local ip
-  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
-  echo "${ip:-localhost}"
-}
+# lan_address, pick_public_url (PUBLIC_URL for the TV's QR code).
+# shellcheck source=scripts/lib/public-url.sh
+. scripts/lib/public-url.sh
 
 room_code() {
   "${DOCKER[@]}" compose logs "$SERVICE" 2>/dev/null |
@@ -84,6 +82,9 @@ pick_docker
 exec 9>.update.lock
 flock -n 9 || die "Another install or update is running."
 
+IP="$(lan_address)"
+pick_public_url "$IP" "$PORT"
+
 say "Building and starting the party server on port $PORT…"
 OLD_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest 2>/dev/null || true)"
 OLD_COMMIT="$(image_commit karaoke-party:latest)"
@@ -102,11 +103,11 @@ say "Running the self-test (a throwaway copy; your party isn't touched)…"
 "${DOCKER[@]}" run --rm karaoke-party node scripts/self-test.mjs ||
   die "The self-test failed. Its output is above."
 
-IP="$(lan_address)"
 CODE="$(room_code)"
-PHONE_URL="http://$IP:$PORT/${CODE:+?room=$CODE}"
-TV_URL="http://$IP:$PORT/tv${CODE:+?room=$CODE}"
-ADMIN_URL="http://$IP:$PORT/admin${CODE:+?room=$CODE}"
+BASE_URL="${PUBLIC_URL:-http://$IP:$PORT}"
+PHONE_URL="$BASE_URL/${CODE:+?room=$CODE}"
+TV_URL="$BASE_URL/tv${CODE:+?room=$CODE}"
+ADMIN_URL="$BASE_URL/admin${CODE:+?room=$CODE}"
 
 say "Ready! Scan this with your phone to join (same Wi-Fi):"
 print_qr "$PHONE_URL"

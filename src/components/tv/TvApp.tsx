@@ -10,13 +10,13 @@ import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
 import { useRoomLink } from "@/party/useRoomLink";
+import { useJoinAddressRefresh, useJoinLink } from "@/party/joinAddress";
 import {
   BumperScreen,
   LobbyScreen,
   NextUpSidebar,
   ScoreScreen,
   StoppedScreen,
-  joinUrl,
 } from "./PhaseScreens";
 import { CrowdLayer } from "./CrowdLayer";
 import { QRCode } from "./QRCode";
@@ -93,12 +93,32 @@ function useHostToggle() {
   return [open, setOpen] as const;
 }
 
+/** Outside the lobby: a small QR code and the room code in the corner. */
+function CornerJoin({ roomCode }: { roomCode: string }) {
+  const join = useJoinLink(roomCode);
+  return (
+    <div className="absolute right-6 top-6 z-40 text-center text-gray-400">
+      <QRCode url={join.url} size={96} className="opacity-70" />
+      <p className="mt-1 font-mono text-lg tracking-widest">{roomCode}</p>
+      {join.unreachableHost && (
+        <p
+          data-testid="join-address-warning-corner"
+          className="mt-1 max-w-[10rem] text-xs text-yellow-200"
+        >
+          Phones can&apos;t open {join.unreachableHost}. Set PUBLIC_URL
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function TvApp() {
   const { connection, state } = useParty();
   const serverNow = useServerNow(250);
   const [hostOpen, setHostOpen] = useHostToggle();
   const snapshot = state.snapshot;
   useRoomLink(snapshot?.roomCode);
+  useJoinAddressRefresh(state.connected);
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
   if (connection && state.status === "needs-setup") {
@@ -136,18 +156,7 @@ export function TvApp() {
           </span>
         )}
       </div>
-      {phase !== "lobby" && (
-        <div className="absolute right-6 top-6 z-40 text-center text-gray-400">
-          <QRCode
-            url={joinUrl(snapshot.roomCode)}
-            size={96}
-            className="opacity-70"
-          />
-          <p className="mt-1 font-mono text-lg tracking-widest">
-            {snapshot.roomCode}
-          </p>
-        </div>
-      )}
+      {phase !== "lobby" && <CornerJoin roomCode={snapshot.roomCode} />}
       {state.notice && (
         <p
           role="alert"

@@ -523,6 +523,19 @@ have no rating.
 - `scoresVersion` in the snapshot changes whenever either response would. Clients
   refetch when it differs from the value they last fetched for.
 
+### Join address over REST
+
+- `GET /api/join-address` returns a `JoinAddress` for the `Host` (or the first
+  `X-Forwarded-Host`) the TV page was opened with. `baseUrl` is the origin the QR
+  link uses: `PUBLIC_URL` when set (unless it is localhost or the container's own
+  address), or the computer's Wi-Fi address when the page is on localhost outside a
+  container or with host networking. Null means the page's own origin.
+  `pageReachable` is false when the page's address is localhost or, in a container
+  with its own network, the container's own address; with no `baseUrl` the TV warns
+  that phones can't open it, in the lobby and under the corner QR code.
+- The TV asks on every (re)connect, and retries a failed lookup with backoff (1 s,
+  doubling, up to 30 s), keeping its last answer meanwhile.
+
 ## Tracks
 
 - `id` is always `source + ":" + sourceId`. The schema refuses a track where they
