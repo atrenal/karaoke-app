@@ -80,7 +80,8 @@ How it works:
   `docker-compose.yml` and scripts. Otherwise it says so and goes on with the
   compose file you have. Pinning a commit or rolling back leaves the clone alone.
 - **Settings** come from `.env`. The port stays the one the container runs on now
-  unless `KARAOKE_PORT` is set. Other settings given only on the install's command
+  unless `KARAOKE_PORT` is set, and so does `PUBLIC_URL` unless the shell or `.env`
+  sets it. Other settings given only on the install's command
   line are not remembered: put them in `.env`.
 - **One at a time.** The update and install scripts share a lock (`.update.lock`),
   so two can't run at once.
@@ -95,6 +96,7 @@ automatic rollback, so prefer `update.sh` (or `update.sh --build`) for updates.
 
 ```bash
 cp .env.docker.example .env      # optional: ADMIN_PIN_HASH, PER_SINGER_LIMIT, …
+echo PUBLIC_URL=http://192.168.1.50:3967 >> .env   # your computer's Wi-Fi address
 docker compose up -d --build     # http://localhost:3967
 ```
 
@@ -103,8 +105,18 @@ Or without Compose:
 ```bash
 docker build -t karaoke-party .
 docker volume create karaoke-data
-docker run -d --name karaoke-party -p 3000:3000 -v karaoke-data:/data karaoke-party
+docker run -d --name karaoke-party -p 3000:3000 -v karaoke-data:/data \
+  -e PUBLIC_URL=http://192.168.1.50:3000 karaoke-party
 ```
+
+Docker gives the container its own internal address (usually 172.17.x.x), which
+only the computer running Docker can reach. Phones use the computer's Wi-Fi address
+with the published port instead, so tell the server that address with `PUBLIC_URL`
+and the TV's QR code shows it. `install-ubuntu.sh` fills it in for you. Find the
+address with `hostname -I` (Linux), `ipconfig getifaddr en0` (macOS) or `ipconfig`
+(Windows, "IPv4 Address"). Without `PUBLIC_URL`, a TV opened on `localhost` or the
+container's address shows a warning under the QR code instead of a link phones
+can't open.
 
 Open `/tv?room=CODE` (the installer prints it) on the TV and scan its QR code from a phone. The first phone to
 join becomes the host (its Host link opens the controls without a PIN), unless a PIN is set or `ADMIN_PIN_HASH` is
@@ -125,6 +137,7 @@ All optional.
 | --------------------------- | ----------------------------------------------------------------------------- | ------------------ |
 | `ADMIN_PIN_HASH`            | Host PIN fixed by the server owner, as a scrypt hash                          | _unset_            |
 | `ROOM_CODE`                 | Fixed room code: 4 letters, no I or O                                         | random, then kept  |
+| `PUBLIC_URL`                | Address phones open, for the TV's QR code: Wi-Fi address and host port        | _unset_            |
 | `PER_SINGER_LIMIT`          | Songs one singer may have waiting; 0 = no limit                               | `0`                |
 | `NEXT_SONG_DURATION`        | "Up next" splash, in ms; the host can change it                               | `5000`             |
 | `RATING_ANIMATION_DURATION` | Score screen, in ms; the host can change it                                   | `6000`             |
@@ -178,7 +191,8 @@ internet, so there's no port forwarding.
 2. **A fixed address for the server.** In your router, reserve the server's current
    IP address (often under DHCP reservation or static lease). Without it, the
    address can change after a reboot and the TV link and bookmarks stop working.
-   The TV's QR code always follows the address the TV page was opened with.
+   The TV's QR code shows `PUBLIC_URL` when it's set, and otherwise the address
+   the TV page was opened with. Update `PUBLIC_URL` if the address changes.
 3. **Firewall.** Ubuntu's firewall is off by default. If `sudo ufw status` says
    active, allow the port: `sudo ufw allow 3967/tcp`.
 4. **Phones on a VPN** can't reach local addresses. Turn the VPN off to join.

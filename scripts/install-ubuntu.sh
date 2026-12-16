@@ -54,10 +54,22 @@ wait_healthy() {
   die "The server didn't come up in 3 minutes. The log is above."
 }
 
+# The address phones reach this computer on: the one its default route leaves from,
+# else the first that isn't a Docker bridge (hostname -I can list docker0 first).
 lan_address() {
   local ip
-  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+  [ -n "$ip" ] || ip="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -v -e '^172\.1[7-9]\.' -e '^$' | head -1)"
   echo "${ip:-localhost}"
+}
+
+# The TV's QR code shows PUBLIC_URL: the container only knows its own Docker address.
+# Set in the shell or .env, it wins; otherwise it's this computer's Wi-Fi address.
+pick_public_url() {
+  [ -z "${PUBLIC_URL:-}" ] || return 0
+  grep -qs '^PUBLIC_URL=.' .env && return 0
+  [ "$IP" = localhost ] && return 0
+  export PUBLIC_URL="http://$IP:$PORT"
 }
 
 room_code() {
@@ -84,6 +96,9 @@ pick_docker
 exec 9>.update.lock
 flock -n 9 || die "Another install or update is running."
 
+IP="$(lan_address)"
+pick_public_url
+
 say "Building and starting the party server on port $PORT…"
 OLD_IMAGE="$("${DOCKER[@]}" image inspect -f '{{.Id}}' karaoke-party:latest 2>/dev/null || true)"
 OLD_COMMIT="$(image_commit karaoke-party:latest)"
@@ -102,7 +117,6 @@ say "Running the self-test (a throwaway copy; your party isn't touched)…"
 "${DOCKER[@]}" run --rm karaoke-party node scripts/self-test.mjs ||
   die "The self-test failed. Its output is above."
 
-IP="$(lan_address)"
 CODE="$(room_code)"
 PHONE_URL="http://$IP:$PORT/${CODE:+?room=$CODE}"
 TV_URL="http://$IP:$PORT/tv${CODE:+?room=$CODE}"

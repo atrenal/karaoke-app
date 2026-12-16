@@ -21,6 +21,11 @@ services:
       - RATING_ANIMATION_DURATION=${RATING_ANIMATION_DURATION:-10000}
       # Optional: search YouTube by name. Without it, guests paste YouTube links.
       - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+      # The address phones open, for the TV's QR code: this computer's Wi-Fi address
+      # and the host port, like http://192.168.1.50:3967. The container only knows its
+      # own Docker address (172.17.x.x), which phones can't reach.
+      # scripts/install-ubuntu.sh fills it in; set it in .env otherwise.
+      - PUBLIC_URL=${PUBLIC_URL:-}
     volumes:
       # The party database (KARAOKE_DB=/data/karaoke.db): guests, the queue,
       # history and scores survive restarts. A named volume, so it's writable by

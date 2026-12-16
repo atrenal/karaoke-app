@@ -1,9 +1,15 @@
 // The app's single process: `npm run dev` / `npm start`. Boots Next.js, then serves
 // it, the party's HTTP routes and Socket.IO from one HTTP server.
 // `npm run party:server` runs the same server without the web app.
+import { networkInterfaces } from "node:os";
 import nextModule from "next";
 import { createParty } from "./app.ts";
 import { readConfig } from "./config.ts";
+import {
+  createJoinAddress,
+  lanAddress,
+  runningInContainer,
+} from "./http/join-address.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
 import { readHistory } from "./store/history.ts";
 
@@ -48,6 +54,10 @@ const httpServer = createHttpServer(
     remote: request => party.catalog.remote!(request),
     videoPath: file => party.videos?.path(file) ?? null,
     history: (limit, before) => readHistory(party.db, limit, before),
+    joinAddress: createJoinAddress({
+      publicUrl: config.publicUrl,
+      port: config.port,
+    }),
   },
   await webApp(),
   dbAnswers
@@ -72,7 +82,26 @@ httpServer.listen(config.port, () => {
   console.log(
     `[party] room code ${code}: open /tv?room=${code} on the TV and /admin?room=${code} for host controls`
   );
+  logPhoneAddress(code);
 });
+
+/** Where phones join: PUBLIC_URL, this computer's Wi-Fi address, or how to set it. */
+function logPhoneAddress(code: string) {
+  if (config.publicUrl) {
+    console.log(`[party] phones join at ${config.publicUrl}/?room=${code}`);
+  } else if (runningInContainer()) {
+    console.log(
+      "[party] in Docker: set PUBLIC_URL (like http://192.168.1.50:3967) so the TV's QR code shows your Wi-Fi address"
+    );
+  } else {
+    const lan = lanAddress(networkInterfaces());
+    if (lan) {
+      console.log(
+        `[party] phones join at http://${lan}:${config.port}/?room=${code}`
+      );
+    }
+  }
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

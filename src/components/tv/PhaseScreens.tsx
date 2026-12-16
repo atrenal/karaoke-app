@@ -2,12 +2,8 @@
 
 import type { QueueItem, RoomSnapshot } from "@karaoke/shared";
 import { secondsUntil } from "@/party/format";
+import { useJoinLink } from "@/party/joinAddress";
 import { QRCode } from "./QRCode";
-
-export function joinUrl(roomCode: string): string {
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  return `${origin}/?room=${roomCode}`;
-}
 
 /** The pending songs after the one on stage, in order (the TV sees the full queue). */
 export function nextItems(snapshot: RoomSnapshot): QueueItem[] {
@@ -18,13 +14,24 @@ export function nextItems(snapshot: RoomSnapshot): QueueItem[] {
 
 export function LobbyScreen({ snapshot }: { snapshot: RoomSnapshot }) {
   const online = snapshot.guests.filter(g => g.online);
+  const join = useJoinLink(snapshot.roomCode);
   return (
     <section
       data-testid="waiting-screen"
       className="flex min-h-screen flex-col items-center justify-center gap-8 p-12 text-center"
     >
       <h1 className="text-5xl font-bold">Who&apos;s singing first?</h1>
-      <QRCode url={joinUrl(snapshot.roomCode)} size={240} />
+      <QRCode url={join.url} size={240} />
+      {join.unreachableHost && (
+        <p
+          data-testid="join-address-warning"
+          className="max-w-2xl rounded-lg bg-yellow-900/60 p-4 text-lg text-yellow-100"
+        >
+          Phones can&apos;t open {join.unreachableHost}. Open this page with
+          this computer&apos;s Wi-Fi address instead (like
+          http://192.168.1.50:3967/tv), or set PUBLIC_URL on the server.
+        </p>
+      )}
       <p className="text-2xl text-gray-300">
         Scan to join, or enter room code{" "}
         <span

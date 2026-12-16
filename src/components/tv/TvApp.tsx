@@ -10,13 +10,13 @@ import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
 import { useRoomLink } from "@/party/useRoomLink";
+import { useJoinLink } from "@/party/joinAddress";
 import {
   BumperScreen,
   LobbyScreen,
   NextUpSidebar,
   ScoreScreen,
   StoppedScreen,
-  joinUrl,
 } from "./PhaseScreens";
 import { CrowdLayer } from "./CrowdLayer";
 import { QRCode } from "./QRCode";
@@ -96,6 +96,7 @@ export function TvApp() {
   const [hostOpen, setHostOpen] = useHostToggle();
   const snapshot = state.snapshot;
   useRoomLink(snapshot?.roomCode);
+  const join = useJoinLink(snapshot?.roomCode ?? "");
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
   if (connection && state.status === "needs-setup") {
@@ -135,11 +136,7 @@ export function TvApp() {
       </div>
       {phase !== "lobby" && (
         <div className="absolute right-6 top-6 z-40 text-center text-gray-400">
-          <QRCode
-            url={joinUrl(snapshot.roomCode)}
-            size={96}
-            className="opacity-70"
-          />
+          <QRCode url={join.url} size={96} className="opacity-70" />
           <p className="mt-1 font-mono text-lg tracking-widest">
             {snapshot.roomCode}
           </p>
