@@ -4,6 +4,12 @@
 import nextModule from "next";
 import { createParty } from "./app.ts";
 import { readConfig } from "./config.ts";
+import {
+  LogBook,
+  logFilePath,
+  teeConsole,
+  watchCrashes,
+} from "./diagnostics/log-book.ts";
 import { createHttpServer, type WebApp } from "./http/server.ts";
 import { readHistory } from "./store/history.ts";
 
@@ -18,6 +24,10 @@ const SHUTDOWN_GRACE_MS = 5_000;
 const withWeb = !process.argv.includes("--no-web");
 const dev = process.env.NODE_ENV !== "production";
 const config = readConfig();
+// Every console line from here on also lands in the host's "Copy logs" report.
+const logs = new LogBook({ file: logFilePath(config.dbPath) });
+teeConsole(logs);
+watchCrashes(logs);
 
 async function webApp(): Promise<WebApp | undefined> {
   if (!withWeb) return undefined;
@@ -48,6 +58,10 @@ const httpServer = createHttpServer(
     remote: request => party.catalog.remote!(request),
     videoPath: file => party.videos?.path(file) ?? null,
     history: (limit, before) => readHistory(party.db, limit, before),
+    logs: {
+      book: logs,
+      isHost: token => party.auth.isHost(token, Date.now()),
+    },
   },
   await webApp(),
   dbAnswers

@@ -25,6 +25,7 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 | Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx` |
 | Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                       |
 | HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                |
+| Log report ("Copy logs")                 | `packages/server/src/diagnostics/`, `src/party/logs.ts`, `log-report.ts`   |
 | Contract: schemas, events, rules         | `packages/shared/src/`, `CONTRACT.md`                                      |
 | Client connection, storage, helpers      | `src/party/`                                                               |
 | Phone screens (`/`)                      | `src/components/phone/`                                                    |

@@ -6,6 +6,7 @@ import {
   CONTRACT_VERSION,
   CatalogSearchQuerySchema,
   ERROR_CODES,
+  LOG_REPORT,
   PARTY_RULES,
   type CatalogSearchResult,
   type HistoryPage,
@@ -15,6 +16,7 @@ import { z } from "zod";
 import { readBuildInfo } from "../build-info.ts";
 import { VIDEO_PREFIX, serveVideo } from "./media.ts";
 import type { RemoteSearch } from "../catalog/remote-search.ts";
+import { handleLogs, type LogRoutes } from "./logs.ts";
 
 const BUILD = readBuildInfo();
 
@@ -36,6 +38,8 @@ export type CatalogRoutes = {
   videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
+  /** GET/POST /api/logs (http/logs.ts). */
+  logs?: LogRoutes;
 };
 
 const HistoryQuerySchema = z.object({
@@ -129,9 +133,13 @@ export function handlePartyRoute(
   healthy: () => boolean = () => true
 ): boolean {
   const url = new URL(req.url ?? "/", "http://localhost");
+  const routes = typeof search === "function" ? null : search;
+  if (url.pathname === LOG_REPORT.path && routes?.logs) {
+    handleLogs(req, res, routes.logs);
+    return true;
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return false;
   if (url.pathname.startsWith(VIDEO_PREFIX)) {
-    const routes = typeof search === "function" ? null : search;
     const file = url.pathname.slice(VIDEO_PREFIX.length);
     serveVideo(req, res, routes?.videoPath?.(file) ?? null);
     return true;
@@ -156,7 +164,6 @@ export function handlePartyRoute(
       );
       return true;
     case "/api/history": {
-      const routes = typeof search === "function" ? null : search;
       if (!routes?.history) return false;
       history(url, res, routes.history);
       return true;

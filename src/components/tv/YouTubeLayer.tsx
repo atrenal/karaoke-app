@@ -12,6 +12,7 @@ import {
   type YouTubePlayer,
 } from "@/party/youtube";
 import { MAX_TRACK_SEC } from "@karaoke/shared";
+import { recordClientLog } from "@/party/logs";
 import {
   SoundHint,
   TapToStart,
@@ -174,6 +175,7 @@ function useReports(r: Reporting): boolean {
   // A refused video (even one refused during the bumper) fails the song once.
   useEffect(() => {
     if (playing && error) {
+      recordClientLog("error", `YouTube player failed on ${itemId}:`, error);
       sendOnce({ kind: "error", queueItemId: itemId, message: error });
     }
   }, [playing, error]);

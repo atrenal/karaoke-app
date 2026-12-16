@@ -505,6 +505,22 @@ have no rating.
 - `scoresVersion` in the snapshot changes whenever either response would. Clients
   refetch when it differs from the value they last fetched for.
 
+### Log report over REST
+
+The host's "Copy logs" button builds one plain-text report (`src/party/log-report.ts`).
+
+- `GET /api/logs` with a host token in `x-party-token` returns `ServerLogs`: the
+  server's last 500 lines this run (console output and crashes) and the tail of the
+  log file from before the last restart. Anyone else gets 403 `NOT_HOST`.
+- `POST /api/logs` with a `ClientLog` (`screen`, `level`, `message` up to 2000
+  characters) records one of a screen's own errors or warnings, so the report shows
+  what broke on the TV or a phone. Bodies over 8 KB or that fail the schema get 400
+  `INVALID_PAYLOAD`; past 30 reports a minute from one address, 429 `RATE_LIMITED`.
+- Every line passes `redactSecrets` (PIN hashes, API keys, token-like strings) before
+  it is kept, and the report passes it again.
+- The server appends its lines to `party.log` next to the database (none for an
+  in-memory database), cut to its newest half past 1 MB.
+
 ## Tracks
 
 - `id` is always `source + ":" + sourceId`. The schema refuses a track where they
