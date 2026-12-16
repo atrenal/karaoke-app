@@ -255,6 +255,12 @@ curl -s localhost:3000/healthz           # {"ok":true,"contractVersion":…}
 docker inspect -f '{{.State.Health.Status}}' karaoke-party
 ```
 
+- **Something broke mid-party:** on the host page's Party tab (or the TV's H
+  panel), tap **Copy logs** and paste the report into a text file, or tap **Save
+  .txt**. It holds the server's recent lines, what every screen reported, and the
+  lines from before the last crash or restart, with tokens, PINs and the room code
+  hidden. The server keeps those lines in `/data/party.log` (readable by its owner
+  only, cut to its newest half past 1 MB).
 - **Exits at boot with a database error:** the volume isn't writable by uid 1001
   (see the bind-mount trap).
 - **`[party] ignored … damaged … row(s)`:** the database had rows it couldn't read.

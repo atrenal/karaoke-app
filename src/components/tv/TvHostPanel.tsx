@@ -5,6 +5,7 @@ import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
 import { Seek } from "@/components/admin/AdminPlayback";
 import { AdminQueue } from "@/components/admin/AdminQueue";
 import { SongGap, SoundboardSwitch } from "@/components/admin/PartySettings";
+import { CopyLogs } from "@/components/host/CopyLogs";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import type { PartyConnection } from "@/party/connection";
@@ -68,6 +69,7 @@ export function TvHostPanel({
             </button>
           )}
           <YouTubeAccount />
+          <CopyLogs dark />
         </>
       ) : (
         <HostUnlock

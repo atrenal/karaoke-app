@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { RoomSnapshot } from "@karaoke/shared";
+import { CopyLogs } from "@/components/host/CopyLogs";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
@@ -171,6 +172,7 @@ export function AdminApp() {
               <VideoFallback connection={connection} snapshot={snapshot} />
               <KeylessSearch connection={connection} snapshot={snapshot} />
               <SoundboardSwitch connection={connection} snapshot={snapshot} />
+              <CopyLogs />
               <EndParty connection={connection} />
             </>
           )}

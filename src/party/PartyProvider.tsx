@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { Screen } from "@karaoke/shared";
 import { openBrowserParty } from "./browser";
+import { installLogCapture, logConnection, logNotice } from "./logs";
 import { INITIAL_PARTY_STATE } from "./types";
 import type { PartyConnection, PartyState } from "./connection";
 
@@ -39,6 +40,7 @@ export function PartyProvider({
 }) {
   const [connection, setConnection] = useState<PartyConnection | null>(null);
   useEffect(() => {
+    installLogCapture(screen);
     const party = openBrowserParty(screen);
     setConnection(party.connection);
     return () => party.close();
@@ -48,11 +50,18 @@ export function PartyProvider({
     connection?.getState ?? initialState,
     initialState
   );
+  usePartyLog(state);
   return (
     <PartyContext.Provider value={{ connection, state }}>
       {children}
     </PartyContext.Provider>
   );
+}
+
+/** Notices and lost connections go in this screen's log for the "Copy logs" report. */
+function usePartyLog({ notice, connected, status }: PartyState) {
+  useEffect(() => logNotice(notice), [notice]);
+  useEffect(() => logConnection(connected, status), [connected, status]);
 }
 
 export function useParty(): PartyContextValue {
