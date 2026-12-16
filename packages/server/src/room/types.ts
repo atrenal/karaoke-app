@@ -33,6 +33,10 @@ export type RoomState = {
   videoFallback: boolean;
   /** The host switched keyless YouTube search (yt-dlp) on. */
   keylessSearch: boolean;
+  /** The host chose to play every YouTube song from a yt-dlp copy (fallback.ts). */
+  forceYtdlp: boolean;
+  /** A forced song yt-dlp couldn't give us, now in the embedded player. Memory only. */
+  embedBackupItemId: string | null;
   /** The fallback's work on the song on stage. Memory only. */
   download: Download | null;
   /** Songs never wait for the host (see autoplay.ts). */
@@ -92,6 +96,7 @@ export const META_KEYS = {
   requests: "song_requests",
   videoFallback: "video_fallback",
   keylessSearch: "keyless_search",
+  forceYtdlp: "force_ytdlp",
   autoplay: "autoplay",
   heldByHost: "held_by_host",
 } as const;

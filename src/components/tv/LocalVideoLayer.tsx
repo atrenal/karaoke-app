@@ -50,8 +50,8 @@ export function realLength(video: { duration: number }): {
 }
 
 /**
- * A YouTube song that YouTube refused to play embedded, played from the copy the
- * server fetched with yt-dlp (opt-in by the host). While it downloads, a waiting
+ * A YouTube song played from the copy the server fetched with yt-dlp: one YouTube
+ * refused to play embedded, or any song with yt-dlp first on (both opt-in). While it downloads, a waiting
  * screen; then the file follows the server clock like any other song, and the
  * main TV reports progress, the end and any failure.
  */
@@ -86,6 +86,19 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
   }, [download.url, itemId]);
 
   const send = (r: PlaybackReport) => live.current.leader && report(r);
+  const failed: PlaybackReport = {
+    kind: "error",
+    queueItemId: itemId,
+    message: "The downloaded video didn't play",
+  };
+
+  // A mirror that becomes main reports the end or a failure it saw as a mirror.
+  useEffect(() => {
+    const video = ref.current;
+    if (!leader || !video) return;
+    if (video.error) send(failed);
+    else if (video.ended) send({ kind: "ended", queueItemId: itemId });
+  }, [leader]);
 
   return (
     <div data-testid="local-video-layer" className="absolute inset-0 z-0">
@@ -98,20 +111,14 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
           preload="auto"
           className="h-full w-full bg-black object-contain"
           onEnded={() => send({ kind: "ended", queueItemId: itemId })}
-          onError={() =>
-            send({
-              kind: "error",
-              queueItemId: itemId,
-              message: "The downloaded video didn't play",
-            })
-          }
+          onError={() => send(failed)}
         />
       ) : (
         <div
           data-testid="local-video-fetching"
           className="flex h-full items-center justify-center bg-gradient-to-b from-purple-950 to-black text-3xl text-gray-300"
         >
-          YouTube won&rsquo;t play this one here. Fetching a copy…
+          Getting the video ready…
         </div>
       )}
       {blocked && leader && (

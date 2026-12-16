@@ -12,8 +12,9 @@ import {
   type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
-import { holdForHost } from "./autoplay.ts";
+import { autoplayResume, holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
+import { fetchIfForced } from "./fallback.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
@@ -59,6 +60,10 @@ export class Room {
       clock: deps.clock,
       graceMs: deps.graceMs,
       onOrphaned: () => this.pauseIfPlaying(),
+      // A stopped party plays on once a promoted mirror can show it.
+      onPromoted: () => {
+        if (!autoplayResume(this)) this.changed();
+      },
       onChange: () => this.changed(),
     });
     this.cheering = new Cheering({
@@ -148,6 +153,7 @@ export class Room {
       currentItemId: next.id,
       endsAt: this.now() + this.state.durations.bumperMs,
     });
+    fetchIfForced(this, onStage);
   }
 
   startSong(): void {
@@ -165,6 +171,7 @@ export class Room {
       anchorPositionSec: 0,
       rate: 1,
     });
+    fetchIfForced(this, item);
   }
 
   /** Re-anchors the playback clock; the end time is always derived from it. */

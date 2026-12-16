@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **10** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **11** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -240,17 +240,30 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   becomes `{ status: "ready", url: "/media/video/<id>.<mp4|webm>" }` and the clock
   plays from 0. The TV plays the URL in its own video element (with byte ranges) and
   reports progress (with the file's real `durationSec`), `ended` and `error` as
-  usual. A second `error`, or a failed fetch, fails the song.
+  usual. A second `error`, or a failed fetch, fails the song (with force yt-dlp on,
+  the embedded player gets one try first; see below). An `error` while the copy is
+  still `fetching` is ignored: the TV isn't playing anything yet.
 - While fetching, the host's `play`, `restart` and `seek` answer `INVALID_PHASE`.
 - One download runs at a time. It is cancelled when its song leaves the stage
-  (skip, stop, end of party), and cancelled with its song failed when the host
-  switches the fallback off or clears the copies. A failed or cancelled download
-  leaves no file behind.
-- `download` is only ever about the song on stage, and null otherwise: `url` is null
-  while `fetching` and set once `ready`.
+  (skip, stop, end of party), when the host clears the copies, and when the host
+  switches fetching off (the fallback and force yt-dlp both off). Its song then fails,
+  unless force yt-dlp was on when the download started: that song plays embedded. A
+  failed or cancelled download leaves no file behind.
+- `download` is only ever about the song on stage (from its bumper with force
+  yt-dlp), and null otherwise: `url` is null while `fetching` and set once `ready`.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
+- **Force yt-dlp ("yt-dlp first").** `set-force-ytdlp` (host only, `{ on }`, stored
+  in SQLite; off by default) is shown as `rules.forceYtdlp`, `"unavailable"` without
+  yt-dlp like `videoFallback`. While it is on, every YouTube song is fetched as its
+  bumper starts (as the song starts when there is no bumper): `download` is set from
+  the bumper on, and the TV doesn't load YouTube's player while it is set. A song
+  whose copy isn't ready yet waits at 0 as above. If the fetch fails, or the TV
+  reports `error` for the copy, `download` goes back to null and the song plays in
+  YouTube's embedded player from 0; an `error` from that player fails it. It works
+  whether or not `videoFallback` is on. Switching it on during a YouTube song's
+  bumper fetches that song; a song already singing keeps playing as it is.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 
@@ -260,10 +273,11 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
 `rules.autoplay`). While it is on, songs never wait for the host:
 
 - A room that comes back `stopped` after a restart starts its first song's bumper as
-  soon as a main TV joins (or is claimed). Without a TV it stays stopped, so the
-  interrupted song isn't played to nobody.
+  soon as a main TV joins (or is claimed, or a mirror is promoted). Without a TV it
+  stays stopped, so the interrupted song isn't played to nobody.
 - A song added (or approved) while `stopped` starts at once if a main TV is there,
-  or as soon as one joins. A request waiting for approval starts nothing.
+  or as soon as one joins or is promoted. A request waiting for approval starts
+  nothing.
 - The host's own Stop holds the party until a song is added or the host presses play.
   The hold is stored in SQLite, so it outlasts a restart; ending the party drops it.
 - Turning it on resumes a room that is stopped only for want of the host (not one
@@ -398,8 +412,12 @@ returns their median offset. Clients resample every 30 s and on reconnect.
 - **Error:** an `error` report for the current item ends the song unscored, recorded as
   `failed`. There is no automatic retry; the singer can queue it again.
 - Reports for any other item, or outside the `song` phase, are ignored and acked `ok`.
-- If the main TV drops, the server waits 30 s and then pauses. Nothing takes over on
-  its own. A mirror shows "Take over as main TV", which sends `tv-claim` and needs host
+- If the main TV drops, the server waits 30 s for it (or any TV) to join. Then the
+  mirror connected longest becomes main, so a reloaded TV that rejoined as a mirror
+  before its old connection timed out takes over. With no TV left, the room pauses.
+  A TV that becomes main (promoted or claimed) reports the end or a failure it saw
+  while it was a mirror.
+  A mirror also shows "Take over as main TV", which sends `tv-claim` and needs host
   rights.
 
 ### Restart recovery
@@ -530,6 +548,19 @@ The host's "Copy logs" button builds one plain-text report (`src/party/log-repor
 - The server appends its lines to `party.log` next to the database (mode 0600; none
   for an in-memory database), cut to its newest half past 1 MB. The first failed
   write turns file logging off for the run.
+
+### Join address over REST
+
+- `GET /api/join-address` returns a `JoinAddress` for the `Host` (or the first
+  `X-Forwarded-Host`) the TV page was opened with. `baseUrl` is the origin the QR
+  link uses: `PUBLIC_URL` when set (unless it is localhost or the container's own
+  address), or the computer's Wi-Fi address when the page is on localhost outside a
+  container or with host networking. Null means the page's own origin.
+  `pageReachable` is false when the page's address is localhost or, in a container
+  with its own network, the container's own address; with no `baseUrl` the TV warns
+  that phones can't open it, in the lobby and under the corner QR code.
+- The TV asks on every (re)connect, and retries a failed lookup with backoff (1 s,
+  doubling, up to 30 s), keeping its last answer meanwhile.
 
 ## Tracks
 

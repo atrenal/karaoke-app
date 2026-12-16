@@ -6,10 +6,12 @@ import {
   CONTRACT_VERSION,
   CatalogSearchQuerySchema,
   ERROR_CODES,
+  JOIN_ADDRESS_PATH,
   LOG_REPORT,
   PARTY_RULES,
   type CatalogSearchResult,
   type HistoryPage,
+  type JoinAddress,
   type Track,
 } from "@karaoke/shared";
 import { z } from "zod";
@@ -38,6 +40,8 @@ export type CatalogRoutes = {
   videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
+  /** GET /api/join-address, for the Host the TV page was opened with (join-address.ts). */
+  joinAddress?: (host: string | null) => JoinAddress;
   /** GET/POST /api/logs (http/logs.ts). */
   logs?: LogRoutes;
 };
@@ -125,6 +129,28 @@ function catalogSearch(
   sendJson(res, 200, body);
 }
 
+/** The page routes that need more than local search (history, join address). */
+function pageRoute(
+  pathname: string,
+  url: URL,
+  req: IncomingMessage,
+  res: ServerResponse,
+  routes: CatalogRoutes
+): boolean {
+  if (pathname === "/api/history" && routes.history) {
+    history(url, res, routes.history);
+    return true;
+  }
+  if (pathname === JOIN_ADDRESS_PATH && routes.joinAddress) {
+    // A proxy chain sends "client-facing, next, …": the first is the page's host.
+    const forwarded = header(req, "x-forwarded-host")?.split(",")[0].trim();
+    const host = forwarded || header(req, "host");
+    sendJson(res, 200, routes.joinAddress(host));
+    return true;
+  }
+  return false;
+}
+
 /** Answers the request and returns true, or returns false to let Next handle it. */
 export function handlePartyRoute(
   req: IncomingMessage,
@@ -133,15 +159,16 @@ export function handlePartyRoute(
   healthy: () => boolean = () => true
 ): boolean {
   const url = new URL(req.url ?? "/", "http://localhost");
-  const routes = typeof search === "function" ? null : search;
-  if (url.pathname === LOG_REPORT.path && routes?.logs) {
+  const routes: CatalogRoutes =
+    typeof search === "function" ? { local: search } : search;
+  if (url.pathname === LOG_REPORT.path && routes.logs) {
     handleLogs(req, res, routes.logs);
     return true;
   }
   if (req.method !== "GET" && req.method !== "HEAD") return false;
   if (url.pathname.startsWith(VIDEO_PREFIX)) {
     const file = url.pathname.slice(VIDEO_PREFIX.length);
-    serveVideo(req, res, routes?.videoPath?.(file) ?? null);
+    serveVideo(req, res, routes.videoPath?.(file) ?? null);
     return true;
   }
   switch (url.pathname) {
@@ -156,19 +183,9 @@ export function handlePartyRoute(
       return true;
     }
     case "/api/catalog/search":
-      catalogSearch(
-        req,
-        url,
-        res,
-        typeof search === "function" ? { local: search } : search
-      );
+      catalogSearch(req, url, res, routes);
       return true;
-    case "/api/history": {
-      if (!routes?.history) return false;
-      history(url, res, routes.history);
-      return true;
-    }
     default:
-      return false;
+      return pageRoute(url.pathname, url, req, res, routes);
   }
 }

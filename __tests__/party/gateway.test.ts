@@ -400,6 +400,29 @@ describe("host rights", () => {
     ).toMatchObject({ code: "NOT_HOST" });
   });
 
+  it("promotes a mirror after the main TV's grace; its reports then count", async () => {
+    const main = await tv();
+    const mirror = await tv();
+    const { c: alice } = await phone("Alice");
+    await alice.call("add-song", { actionId: actionId(), trackId: SHORT.id });
+    h.clock.advance(15_000);
+    const queueItemId = h.party.room.state.phase.currentItemId;
+    main.socket.disconnect();
+    await mirror.waitFor(() => h.party.room.tv.main === null);
+    h.clock.advance(30_000);
+    expect(
+      (await mirror.waitFor(s => s.you.tvRole === "main")).you.tvRole
+    ).toBe("main");
+    expect(
+      await mirror.call("playback-report", {
+        kind: "error",
+        queueItemId,
+        message: "The video's owner blocks playing it here",
+      })
+    ).toEqual({ ok: true, data: null });
+    expect(h.party.room.state.phase.currentItemId).not.toBe(queueItemId);
+  });
+
   it("refuses tv-claim from a host that isn't a TV", async () => {
     const admin = await h.client();
     await admin.call("join", {

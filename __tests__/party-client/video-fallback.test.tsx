@@ -24,7 +24,11 @@ describe("VideoFallback", () => {
       <VideoFallback
         connection={connection as never}
         snapshot={snapshot({
-          rules: { videoFallback: "off", videoCacheBytes: 300 * 1024 * 1024 },
+          rules: {
+            videoFallback: "off",
+            forceYtdlp: "off",
+            videoCacheBytes: 300 * 1024 * 1024,
+          },
         })}
       />
     );
@@ -35,6 +39,10 @@ describe("VideoFallback", () => {
     expect(screen.getByTestId("video-cache-size")).toHaveTextContent("300 MB");
     fireEvent.click(screen.getByTestId("video-cache-clear"));
     expect(connection.act).toHaveBeenLastCalledWith("clear-video-cache", {});
+    fireEvent.click(screen.getByTestId("force-ytdlp-toggle"));
+    expect(connection.act).toHaveBeenLastCalledWith("set-force-ytdlp", {
+      on: true,
+    });
     expect(formatBytes(0)).toBe("0 B");
     expect(formatBytes(1000)).toBe("under 1 MB");
     expect(formatBytes(3 * 1024 ** 3)).toBe("3.0 GB");
@@ -87,6 +95,36 @@ describe("LocalVideoLayer", () => {
     fireEvent.ended(video);
     fireEvent.error(video);
     expect(reports.map(r => r.kind)).toEqual(["ended", "error"]);
+    play.mockRestore();
+  });
+
+  it("reports a failure a mirror saw once it becomes the main TV", () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
+    const reports: PlaybackReport[] = [];
+    const url = "/media/video/dQw4w9WgXcQ.mp4";
+    const mirror = withDownload(url);
+    mirror.you = { ...mirror.you, tvRole: "mirror" };
+    const view = render(
+      <LocalVideoLayer
+        snapshot={mirror}
+        serverNow={NOW}
+        report={r => reports.push(r)}
+      />
+    );
+    const video = screen.getByTestId("local-video") as HTMLVideoElement;
+    Object.defineProperty(video, "error", { value: { code: 4 } });
+    fireEvent.error(video);
+    expect(reports).toEqual([]);
+    view.rerender(
+      <LocalVideoLayer
+        snapshot={withDownload(url)}
+        serverNow={NOW}
+        report={r => reports.push(r)}
+      />
+    );
+    expect(reports.map(r => r.kind)).toEqual(["error"]);
     play.mockRestore();
   });
 

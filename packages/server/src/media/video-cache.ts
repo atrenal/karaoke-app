@@ -1,5 +1,6 @@
-// Opt-in fallback for YouTube videos whose owners block embedding: yt-dlp fetches
-// the video to the server, and the TV plays the file in its own <video> element.
+// yt-dlp fetches YouTube videos to the server, and the TV plays the file in its
+// own <video> element: for videos whose owners block embedding (the fallback), or
+// for every YouTube song (yt-dlp first). Both are opt-in.
 // Downloading goes against YouTube's terms, so the host has to switch it on. One
 // download runs at a time, in its own folder under .partial/, and only a finished
 // file is moved into the cache: a failed or cancelled one leaves nothing behind.
@@ -14,6 +15,7 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { childEnv } from "./child-env.ts";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 /** What the cache may serve: finished downloads only. */
@@ -22,6 +24,12 @@ const PARTIAL = ".partial";
 export const FETCH_TIMEOUT_MS = 5 * 60_000;
 /** yt-dlp's own limit on one copy (bytes), lowered to fit a smaller cap. */
 const MAX_FILE_BYTES = 1024 ** 3;
+/**
+ * YouTube's player challenges need a JavaScript runtime, and yt-dlp only looks for
+ * Deno by default: without one it finds no playable format. This server's own Node
+ * does the job. yt-dlp 2025.11 or later knows the option.
+ */
+export const JS_RUNTIME = ["--js-runtimes", `node:${process.execPath}`];
 
 export type RunResult = { code: number; stderr: string };
 export type Run = (
@@ -71,6 +79,8 @@ export const runCommand: Run = (bin, args, timeoutMs, signal) =>
     const child = spawn(bin, args, {
       stdio: ["ignore", "ignore", "pipe"],
       detached: true,
+      // yt-dlp runs YouTube's scripts in Node: keep the server's secrets out.
+      env: childEnv(),
     });
     const kill = () => killTree(child.pid);
     const timer = setTimeout(kill, timeoutMs);
@@ -103,11 +113,19 @@ export class YtDlpCache implements VideoFetcher {
     this.run = options.run ?? runCommand;
   }
 
-  /** Finds yt-dlp and ffmpeg, and drops downloads a restart cut short. */
+  /**
+   * Finds yt-dlp (one new enough to take JS_RUNTIME) and ffmpeg, and drops
+   * downloads a restart cut short.
+   */
   async probe(): Promise<void> {
-    const { bin } = this.options;
-    this.available = (await this.run(bin, ["--version"], 10_000)).code === 0;
-    if (!this.available) return;
+    const { bin, log } = this.options;
+    if ((await this.run(bin, ["--version"], 10_000)).code !== 0) return;
+    const args = ["--ignore-config", ...JS_RUNTIME, "--version"];
+    this.available = (await this.run(bin, args, 10_000)).code === 0;
+    if (!this.available) {
+      log?.("[videos] yt-dlp is too old: the fallback needs 2025.11 or later");
+      return;
+    }
     this.ffmpeg = (await this.run("ffmpeg", ["-version"], 10_000)).code === 0;
     this.removePartials();
     this.bytes = this.measure();
@@ -195,6 +213,7 @@ export class YtDlpCache implements VideoFetcher {
       "--no-cache-dir",
       "--no-playlist",
       "--no-progress",
+      ...JS_RUNTIME,
       ...format,
       ...merge,
       "--max-filesize",

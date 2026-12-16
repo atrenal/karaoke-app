@@ -342,6 +342,29 @@ describe("YouTubeLayer", () => {
     expect(reports.filter(r => r.kind === "error")).toEqual([]);
   });
 
+  it("reports a mirror's refused video once it becomes the main TV", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onError!({ data: 150 }));
+    expect(reports).toEqual([]);
+    yt.rerender(ytSnapshot("song"));
+    yt.rerender(ytSnapshot("song"));
+    expect(reports).toEqual([
+      {
+        kind: "error",
+        queueItemId: "q_item000001",
+        message: playerErrorMessage(150),
+      },
+    ]);
+  });
+
+  it("reports a mirror's ended video once it becomes the main TV", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onStateChange!({ data: YT_STATE.ended }));
+    expect(reports).toEqual([]);
+    yt.rerender(ytSnapshot("song"));
+    expect(reports.filter(r => r.kind === "ended")).toHaveLength(1);
+  });
+
   it("plays muted with a hint until someone clicks or presses a key on the TV", async () => {
     Object.defineProperty(navigator, "userActivation", {
       value: { hasBeenActive: false },
@@ -456,6 +479,34 @@ describe("TV with a YouTube song", () => {
       YT.title
     );
     expect(screen.queryByTestId("video-placeholder")).toBeNull();
+  });
+
+  it("never loads YouTube's player while the server fetches a copy (yt-dlp first)", () => {
+    const fetching = (phase: "bumper" | "song") => {
+      const snap = ytSnapshot(phase);
+      snap.rules.forceYtdlp = "on";
+      snap.download = {
+        queueItemId: snap.currentItem!.id,
+        status: "fetching",
+        url: null,
+      };
+      return snap;
+    };
+    setParty(
+      { status: "joined", snapshot: fetching("bumper") },
+      fakeConnection()
+    );
+    const view = render(<TvApp />);
+    expect(screen.queryByTestId("youtube-layer")).toBeNull();
+    setParty(
+      { status: "joined", snapshot: fetching("song") },
+      fakeConnection()
+    );
+    view.rerender(<TvApp />);
+    expect(screen.queryByTestId("youtube-layer")).toBeNull();
+    expect(screen.getByTestId("local-video-fetching")).toHaveTextContent(
+      "Getting the video ready"
+    );
   });
 });
 
