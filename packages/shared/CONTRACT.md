@@ -260,10 +260,11 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
 `rules.autoplay`). While it is on, songs never wait for the host:
 
 - A room that comes back `stopped` after a restart starts its first song's bumper as
-  soon as a main TV joins (or is claimed). Without a TV it stays stopped, so the
-  interrupted song isn't played to nobody.
+  soon as a main TV joins (or is claimed, or a mirror is promoted). Without a TV it
+  stays stopped, so the interrupted song isn't played to nobody.
 - A song added (or approved) while `stopped` starts at once if a main TV is there,
-  or as soon as one joins. A request waiting for approval starts nothing.
+  or as soon as one joins or is promoted. A request waiting for approval starts
+  nothing.
 - The host's own Stop holds the party until a song is added or the host presses play.
   The hold is stored in SQLite, so it outlasts a restart; ending the party drops it.
 - Turning it on resumes a room that is stopped only for want of the host (not one
@@ -398,8 +399,12 @@ returns their median offset. Clients resample every 30 s and on reconnect.
 - **Error:** an `error` report for the current item ends the song unscored, recorded as
   `failed`. There is no automatic retry; the singer can queue it again.
 - Reports for any other item, or outside the `song` phase, are ignored and acked `ok`.
-- If the main TV drops, the server waits 30 s and then pauses. Nothing takes over on
-  its own. A mirror shows "Take over as main TV", which sends `tv-claim` and needs host
+- If the main TV drops, the server waits 30 s for it (or any TV) to join. Then the
+  mirror connected longest becomes main, so a reloaded TV that rejoined as a mirror
+  before its old connection timed out takes over. With no TV left, the room pauses.
+  A TV that becomes main (promoted or claimed) reports the end or a failure it saw
+  while it was a mirror.
+  A mirror also shows "Take over as main TV", which sends `tv-claim` and needs host
   rights.
 
 ### Restart recovery

@@ -5,6 +5,7 @@
 // killed after 10 s.
 import { execFile } from "node:child_process";
 import { CATALOG_SEARCH, MAX_TRACK_SEC, type Track } from "@karaoke/shared";
+import { childEnv } from "../media/child-env.ts";
 import { SEARCH_MIN_SEC, YouTubeError, youtubeTrack } from "./youtube-api.ts";
 
 export const KEYLESS_TIMEOUT_MS = 10_000;
@@ -41,11 +42,7 @@ export const execCommand: Exec = (bin, args, timeoutMs) =>
         maxBuffer: MAX_OUTPUT_BYTES,
         windowsHide: true,
         // Only what yt-dlp needs: none of the server's secrets.
-        env: {
-          NODE_ENV: process.env.NODE_ENV,
-          PATH: process.env.PATH ?? "",
-          HOME: process.env.HOME ?? "",
-        },
+        env: childEnv(),
       },
       (error, stdout) => resolve({ error, stdout: String(stdout) })
     );

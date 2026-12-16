@@ -157,26 +157,28 @@ function useReports(r: Reporting): boolean {
   const live = useRef(r);
   live.current = r;
   const { sendOnce, progress } = reporter(live, done);
-  const { state, playing, paused, error, player, itemId, clockKey } = r;
+  const { state, playing, paused, error, player, itemId, clockKey, leader } = r;
 
   // The host restarting or seeking an ended video plays it again: report again.
   useEffect(() => {
     if (done.current === "ended") done.current = null;
   }, [clockKey]);
 
+  // Also on becoming main: a mirror promoted after the end reports it then.
   useEffect(() => {
     if (!playing) return;
     if (state === YT_STATE.ended)
       sendOnce({ kind: "ended", queueItemId: itemId });
     if (state === YT_STATE.playing) progress();
-  }, [state, playing]);
+  }, [state, playing, leader]);
 
-  // A refused video (even one refused during the bumper) fails the song once.
+  // A refused video (even one refused during the bumper, or while this TV was a
+  // mirror) fails the song once, so the server can try the yt-dlp fallback.
   useEffect(() => {
     if (playing && error) {
       sendOnce({ kind: "error", queueItemId: itemId, message: error });
     }
-  }, [playing, error]);
+  }, [playing, error, leader]);
 
   useEffect(() => {
     if (!playing) return;

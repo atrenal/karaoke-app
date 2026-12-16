@@ -342,6 +342,29 @@ describe("YouTubeLayer", () => {
     expect(reports.filter(r => r.kind === "error")).toEqual([]);
   });
 
+  it("reports a mirror's refused video once it becomes the main TV", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onError!({ data: 150 }));
+    expect(reports).toEqual([]);
+    yt.rerender(ytSnapshot("song"));
+    yt.rerender(ytSnapshot("song"));
+    expect(reports).toEqual([
+      {
+        kind: "error",
+        queueItemId: "q_item000001",
+        message: playerErrorMessage(150),
+      },
+    ]);
+  });
+
+  it("reports a mirror's ended video once it becomes the main TV", async () => {
+    const yt = await mount(ytSnapshot("song", { you: { tvRole: "mirror" } }));
+    act(() => yt.events().onStateChange!({ data: YT_STATE.ended }));
+    expect(reports).toEqual([]);
+    yt.rerender(ytSnapshot("song"));
+    expect(reports.filter(r => r.kind === "ended")).toHaveLength(1);
+  });
+
   it("plays muted with a hint until someone clicks or presses a key on the TV", async () => {
     Object.defineProperty(navigator, "userActivation", {
       value: { hasBeenActive: false },
