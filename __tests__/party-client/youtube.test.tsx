@@ -457,6 +457,34 @@ describe("TV with a YouTube song", () => {
     );
     expect(screen.queryByTestId("video-placeholder")).toBeNull();
   });
+
+  it("never loads YouTube's player while the server fetches a copy (yt-dlp first)", () => {
+    const fetching = (phase: "bumper" | "song") => {
+      const snap = ytSnapshot(phase);
+      snap.rules.forceYtdlp = "on";
+      snap.download = {
+        queueItemId: snap.currentItem!.id,
+        status: "fetching",
+        url: null,
+      };
+      return snap;
+    };
+    setParty(
+      { status: "joined", snapshot: fetching("bumper") },
+      fakeConnection()
+    );
+    const view = render(<TvApp />);
+    expect(screen.queryByTestId("youtube-layer")).toBeNull();
+    setParty(
+      { status: "joined", snapshot: fetching("song") },
+      fakeConnection()
+    );
+    view.rerender(<TvApp />);
+    expect(screen.queryByTestId("youtube-layer")).toBeNull();
+    expect(screen.getByTestId("local-video-fetching")).toHaveTextContent(
+      "Getting the video ready"
+    );
+  });
 });
 
 function respond(body: unknown, status = 200) {

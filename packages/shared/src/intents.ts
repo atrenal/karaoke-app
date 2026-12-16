@@ -127,8 +127,9 @@ export const SetKeylessSearchSchema = z.object({
 });
 
 /**
- * Host only. On: every YouTube song is fetched with yt-dlp as it starts and plays
- * from the server's copy, never in YouTube's embedded player. Off by default.
+ * Host only. On ("yt-dlp first"): every YouTube song is fetched with yt-dlp as its
+ * bumper starts and plays from the server's copy; YouTube's embedded player is the
+ * backup when yt-dlp or the copy fails. Off by default.
  */
 export const SetForceYtdlpSchema = z.object({
   actionId: ActionIdSchema,

@@ -33,7 +33,7 @@ export function VideoFallback({ connection, snapshot }: Props) {
       data-testid="video-fallback"
       className="space-y-3 rounded-lg bg-white p-4 text-gray-900"
     >
-      <h2 className="font-semibold">Videos YouTube won&rsquo;t play here</h2>
+      <h2 className="font-semibold">Playing YouTube videos with yt-dlp</h2>
       {videoFallback === "unavailable" ? (
         <p
           data-testid="video-fallback-unavailable"

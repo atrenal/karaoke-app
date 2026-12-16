@@ -111,7 +111,7 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
           data-testid="local-video-fetching"
           className="flex h-full items-center justify-center bg-gradient-to-b from-purple-950 to-black text-3xl text-gray-300"
         >
-          YouTube won&rsquo;t play this one here. Fetching a copy…
+          Getting the video ready…
         </div>
       )}
       {blocked && leader && (

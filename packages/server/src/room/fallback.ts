@@ -124,7 +124,10 @@ export function tryFallback(room: Room, item: QueueItem): boolean {
   // The embedded player was already the backup: give up.
   if (room.state.embedBackupItemId === item.id) return false;
   if (!fetchingAllowed(room) || !fetchable(room, item)) return false;
-  if (room.state.download?.queueItemId === item.id) {
+  const { download } = room.state;
+  if (download?.queueItemId === item.id) {
+    // Still fetching: the TV isn't playing anything that could have failed.
+    if (download.status === "fetching") return true;
     // The TV couldn't play the copy: forced songs try the embed, others fail.
     if (!room.state.forceYtdlp) return false;
     giveUp(room, item.id, true, new Error("The TV couldn't play the copy"));
@@ -147,7 +150,10 @@ export function fetchIfForced(room: Room, item: QueueItem): void {
   if (download.status === "fetching") holdAtStart(room, item.id);
 }
 
-/** Once neither setting allows fetching, a download in progress stops and its song fails. */
+/**
+ * Once neither setting allows fetching, a download in progress stops: its song
+ * fails, or plays embedded if force yt-dlp was on when it started (giveUp).
+ */
 function cancelIfDisallowed(room: Room): void {
   if (!fetchingAllowed(room)) room.deps.videos?.cancel();
 }
@@ -166,6 +172,10 @@ export function setForceYtdlp(room: Room, on: boolean): Ack<null> {
   room.state.forceYtdlp = on;
   room.deps.store.saveMeta(META_KEYS.forceYtdlp, String(on));
   cancelIfDisallowed(room);
+  // A YouTube song in its bumper hasn't loaded anything yet: fetch it now.
+  const item = room.current();
+  if (on && item && room.state.phase.phase === "bumper")
+    fetchIfForced(room, item);
   room.changed();
   return ok(null);
 }
