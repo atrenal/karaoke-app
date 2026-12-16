@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LOG_REPORT, type ServerLogs } from "@karaoke/shared";
 import { CopyLogs } from "@/components/host/CopyLogs";
+import { LogSender } from "@/party/log-sender";
 import { buildLogReport, copyText, fetchServerLogs } from "@/party/log-report";
 import {
   clientLogEntries,
@@ -20,6 +21,9 @@ const TOKEN = "Ab3dEfGh1jKlMn0pQrStUvWxYz012345";
 const SERVER: ServerLogs = {
   startedAt: NOW,
   entries: [{ at: NOW, level: "error", source: "tv", message: "player died" }],
+  reports: [
+    { at: NOW, level: "error", source: "phone", message: "phone broke" },
+  ],
   previousRun: ["2023-11-14T22:00:00.000Z ERROR [crash] boom"],
 };
 
@@ -43,6 +47,7 @@ function fakeWindow() {
         error: (...a: unknown[]) => printed.push(a),
       },
       fetch,
+      setTimeout: (fn: () => void) => fn,
     },
   };
 }
@@ -109,6 +114,17 @@ describe("this screen's log", () => {
     ]);
   });
 
+  it("counts a repeated line on the last entry instead of filling the log", () => {
+    recordClientLog("error", "loop");
+    recordClientLog("error", "loop");
+    recordClientLog("error", "loop");
+    recordClientLog("warn", "other");
+    expect(clientLogEntries().map(e => e.message)).toEqual([
+      "loop (repeated 3 times)",
+      "other",
+    ]);
+  });
+
   it("keeps only the newest lines", () => {
     for (let i = 0; i < LOG_REPORT.clientLines + 5; i++) {
       recordClientLog("info", `line ${i}`);
@@ -152,13 +168,40 @@ describe("the report", () => {
       userAgent: "test",
     });
     expect(text).toContain("Version: 1.2.3 · abc1234");
-    expect(text).toMatch(/Room: [A-Z]{4}, phase/);
+    expect(text).toMatch(/Room: phase \w+/);
     expect(text).toContain("Playing: ");
     expect(text).toContain("[tv] player died");
+    expect(text).toContain("== What the other screens reported ==");
+    expect(text).toContain("[phone] phone broke");
     expect(text).toContain("== Before the last restart ==");
     expect(text).toContain("[crash] boom");
     expect(text).toContain("[admin] x [redacted]");
     expect(text).not.toContain(TOKEN);
+  });
+
+  it("hides the room code wherever it appears", () => {
+    const text = buildLogReport({
+      now: NOW,
+      build: null,
+      snapshot: snapshot(),
+      connected: true,
+      server: {
+        ...SERVER,
+        entries: [
+          {
+            at: NOW,
+            level: "info",
+            source: "server",
+            message: "[party] room code KRAZ: open /tv?room=KRAZ on the TV",
+          },
+        ],
+      },
+      client: [],
+      page: "/admin",
+      userAgent: "test",
+    });
+    expect(text).not.toContain("KRAZ");
+    expect(text).toContain("room code [room code]: open /tv?room=[room code]");
   });
 
   it("says when it couldn't reach the server or the room", () => {
@@ -178,13 +221,19 @@ describe("the report", () => {
     expect(text).toContain("(nothing)");
   });
 
-  it("falls back to the textarea copy without the Clipboard API", async () => {
+  it("copies with the textarea first, and the Clipboard API as the fallback", async () => {
     const exec = vi.fn(() => true);
     Object.assign(document, { execCommand: exec });
-    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
     expect(await copyText("hello")).toBe(true);
     expect(exec).toHaveBeenCalledWith("copy");
     expect(document.querySelector("textarea")).toBeNull();
+    exec.mockReturnValue(false);
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    expect(await copyText("again")).toBe(true);
+    expect(writeText).toHaveBeenCalledWith("again");
+    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+    expect(await copyText("none")).toBe(false);
     vi.unstubAllGlobals();
   });
 });
@@ -203,6 +252,7 @@ describe("CopyLogs button", () => {
   it("copies the report and says so", async () => {
     const copy = vi.fn(async () => true);
     render(<CopyLogs tokens={() => [TOKEN]} copy={copy} />);
+    await act(async () => {}); // the server's lines load ahead of the tap
     await act(async () => {
       fireEvent.click(screen.getByTestId("copy-logs-button"));
     });
@@ -222,6 +272,7 @@ describe("CopyLogs button", () => {
         save={save}
       />
     );
+    await act(async () => {});
     await act(async () => {
       fireEvent.click(screen.getByTestId("copy-logs-button"));
     });
@@ -236,5 +287,58 @@ describe("CopyLogs button", () => {
       expect.any(Number)
     );
     expect(screen.getByTestId("copy-logs-status")).toHaveTextContent(/Saved/);
+  });
+});
+
+describe("LogSender", () => {
+  function sender() {
+    let now = NOW;
+    const timers: (() => void)[] = [];
+    const fetch = vi.fn(() => respond(null));
+    const s = new LogSender("tv", {
+      fetch: fetch as never,
+      now: () => now,
+      later: (_ms, fn) => void timers.push(fn),
+    });
+    const sent = () =>
+      fetch.mock.calls.map(
+        c =>
+          JSON.parse(String((c as unknown as [string, RequestInit])[1].body))
+            .message
+      );
+    return { s, sent, advance: (ms: number) => (now += ms), timers };
+  }
+
+  it("sends a message once per window, and never info", () => {
+    const { s, sent, advance } = sender();
+    s.send("info", "hello");
+    s.send("error", "boom");
+    s.send("error", "boom");
+    advance(LOG_REPORT.repeatWindowMs);
+    s.send("error", "boom");
+    expect(sent()).toEqual(["boom", "boom"]);
+  });
+
+  it("caps a minute's reports and owns up to the rest", () => {
+    const { s, sent, advance, timers } = sender();
+    for (let i = 0; i < LOG_REPORT.screenPostsPerMinute + 5; i++) {
+      s.send("error", `e${i}`);
+    }
+    expect(sent()).toHaveLength(LOG_REPORT.screenPostsPerMinute);
+    expect(timers).toHaveLength(1);
+    advance(60_000);
+    timers[0]();
+    expect(sent().at(-1)).toBe("…and 5 more reports held back on this screen");
+  });
+
+  it("drops a report whose fetch throws", () => {
+    const s = new LogSender("phone", {
+      fetch: (() => {
+        throw new Error("no fetch");
+      }) as never,
+      now: () => NOW,
+      later: () => undefined,
+    });
+    expect(() => s.send("error", "x")).not.toThrow();
   });
 });

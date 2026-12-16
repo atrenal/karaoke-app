@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -19,6 +25,11 @@ import {
   teeConsole,
   watchCrashes,
 } from "../../packages/server/src/diagnostics/log-book.ts";
+import {
+  LogFile,
+  tailLines,
+} from "../../packages/server/src/diagnostics/log-file.ts";
+import { resetReportLimits } from "../../packages/server/src/http/logs.ts";
 import { createHttpServer } from "../../packages/server/src/http/server.ts";
 
 const TOKEN = "Ab3dEfGh1jKlMn0pQrStUvWxYz012345"; // 32 chars, like newToken()
@@ -28,6 +39,7 @@ let server: Server | null = null;
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  resetReportLimits();
   dir = mkdtempSync(join(tmpdir(), "logs-"));
 });
 
@@ -38,6 +50,24 @@ afterEach(async () => {
 });
 
 describe("redactSecrets", () => {
+  it("hides values named like secrets and all-letter tokens", () => {
+    expect(
+      redactSecrets(
+        "token=abc1 x-party-token: zz pin=1234 Authorization: Bearer a.b Cookie: s=1 spinning=3"
+      )
+    ).toBe(
+      "token=[redacted] x-party-token: [redacted] pin=[redacted] Authorization: [redacted] Cookie: [redacted] spinning=3"
+    );
+    expect(redactSecrets("no YOUTUBE_API_KEY: guests can paste links")).toBe(
+      "no YOUTUBE_API_KEY: guests can paste links"
+    );
+    expect(redactSecrets("AbcdefghijklmnopqrstuvwxyzABCDEFG")).toBe(
+      "[redacted]"
+    );
+    // A commit hash is lowercase hex: it stays.
+    expect(redactSecrets("a".repeat(40))).toBe("a".repeat(40));
+  });
+
   it("hides tokens, PIN hashes and API keys, and keeps readable names", () => {
     const key = `AIza${"x".repeat(35)}`;
     const text = redactSecrets(
@@ -54,13 +84,50 @@ describe("LogBook", () => {
     const book = new LogBook({ capacity: 2, now: () => 5 });
     book.record("info", "server", "one");
     book.record("warn", "server", `two ${TOKEN}`);
-    book.record("error", "tv", "x".repeat(LOG_REPORT.messageMax + 10));
+    book.record("error", "crash", "x".repeat(LOG_REPORT.messageMax + 10));
     const { entries, previousRun, startedAt } = book.report();
     expect(startedAt).toBe(5);
     expect(previousRun).toEqual([]);
-    expect(entries.map(e => e.source)).toEqual(["server", "tv"]);
+    expect(entries.map(e => e.source)).toEqual(["server", "crash"]);
     expect(entries[0].message).toBe("two [redacted]");
     expect(entries[1].message).toHaveLength(LOG_REPORT.messageMax + 1);
+  });
+
+  it("keeps screens' reports apart, so a flood can't evict the server's lines", () => {
+    const book = new LogBook({ reportCapacity: 3 });
+    book.record("error", "crash", "real crash");
+    for (let i = 0; i < 50; i++)
+      book.recordReport("error", "phone", `spam ${i}`);
+    const { entries, reports } = book.report();
+    expect(entries.map(e => e.message)).toEqual(["real crash"]);
+    expect(reports.map(e => e.message)).toEqual([
+      "spam 47",
+      "spam 48",
+      "spam 49",
+    ]);
+  });
+
+  it("strips terminal escapes and indents line breaks, so lines can't be forged", () => {
+    const file = join(dir, "party.log");
+    const book = new LogBook({ file });
+    book.recordReport(
+      "warn",
+      "tv",
+      "hi\u001b[31m red\r\n2026-01-01T00:00:00.000Z ERROR [crash] fake\u0007"
+    );
+    expect(book.report().reports[0].message).toBe(
+      "hi red\n2026-01-01T00:00:00.000Z ERROR [crash] fake"
+    );
+    const lines = readFileSync(file, "utf8").split("\n");
+    expect(lines[1]).toMatch(/WARN  \[tv\] hi red$/);
+    expect(lines[2]).toBe("    | 2026-01-01T00:00:00.000Z ERROR [crash] fake");
+  });
+
+  it("reads back only the end of a big file", () => {
+    const file = join(dir, "party.log");
+    writeFileSync(file, "x".repeat(400 * 1024) + "\nlast line\n");
+    expect(tailLines(file, 5)).toEqual(["last line"]);
+    expect(tailLines(join(dir, "missing.log"), 5)).toEqual([]);
   });
 
   it("writes a file whose tail the next run shows as the previous run", () => {
@@ -69,6 +136,7 @@ describe("LogBook", () => {
     first.record("error", "crash", "boom");
     const second = new LogBook({ file });
     const previous = second.report().previousRun;
+    expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(previous[0]).toMatch(/^--- started /);
     expect(previous[1]).toMatch(/ERROR \[crash\] boom$/);
     expect(readFileSync(file, "utf8").split("\n").filter(Boolean)).toHaveLength(
@@ -91,6 +159,17 @@ describe("LogBook", () => {
     const book = new LogBook({ file: dir });
     expect(() => book.record("info", "server", "still fine")).not.toThrow();
     expect(book.report().entries).toHaveLength(1);
+  });
+
+  it("stops writing the file after a failure instead of retrying every line", () => {
+    // Over its cap, the next append shrinks first; a directory can't be read, so the
+    // shrink fails, and the file is given up rather than retried on every line.
+    const log = new LogFile(dir, 0);
+    expect(log.working).toBe(true);
+    log.append("one\n");
+    expect(log.working).toBe(false);
+    log.append("two\n");
+    expect(log.working).toBe(false);
   });
 
   it("puts the file next to the database, and none for an in-memory one", () => {
@@ -185,16 +264,39 @@ describe("/api/logs", () => {
       (await post(url, JSON.stringify({ screen: "fridge", level: "error" })))
         .status
     ).toBe(400);
-    expect(book.report().entries).toEqual([
+    expect(book.report().reports).toEqual([
       expect.objectContaining({ source: "tv", message: "player died" }),
     ]);
+  });
+
+  it("refuses other sites, other content types and other methods", async () => {
+    const book = new LogBook();
+    const url = await listen(book);
+    const body = JSON.stringify({ screen: "tv", level: "error", message: "m" });
+    const crossSite = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://evil.example",
+      },
+      body,
+    });
+    expect(crossSite.status).toBe(403);
+    const form = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body,
+    });
+    expect(form.status).toBe(415);
+    expect((await fetch(url, { method: "DELETE" })).status).toBe(405);
+    expect(book.report().reports).toEqual([]);
   });
 
   it("refuses an oversized body and too many reports a minute", async () => {
     const book = new LogBook();
     const url = await listen(book);
     const big = await post(url, "x".repeat(20_000)).catch(() => null);
-    expect(big === null || big.status === 400).toBe(true);
+    expect(big === null || big.status === 413).toBe(true);
     const report = JSON.stringify({
       screen: "phone",
       level: "warn",

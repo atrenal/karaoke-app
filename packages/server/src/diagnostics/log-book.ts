@@ -1,23 +1,20 @@
-// The server's recent log lines, for the host's "Copy logs" report. Lines stay in a
-// ring in memory and, when a file is given, are appended to a capped log file next
-// to the database, synchronously, so the lines before a crash survive the restart.
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+// The server's recent log lines, for the host's "Copy logs" report. Its own lines
+// and the screens' reports sit in separate rings, so a flood of reports can never
+// evict a real server error or crash. Both are written to party.log (log-file.ts).
 import { format } from "node:util";
 import {
   LOG_REPORT,
+  formatLogEntry,
   redactSecrets,
+  sanitizeLogText,
   type LogEntry,
   type LogLevel,
+  type Screen,
   type ServerLogs,
 } from "@karaoke/shared";
+import { LogFile, tailLines } from "./log-file.ts";
+
+export { logFilePath } from "./log-file.ts";
 
 export type LogBookOptions = {
   /** The log file, or null to keep lines in memory only (tests, in-memory db). */
@@ -25,111 +22,79 @@ export type LogBookOptions = {
   /** The file is cut to its newest half past this size. */
   maxFileBytes?: number;
   capacity?: number;
+  reportCapacity?: number;
   now?: () => number;
 };
 
 const DEFAULT_FILE_BYTES = 1024 * 1024;
 
-/** party.log next to the database; none for an in-memory database. */
-export function logFilePath(dbPath: string): string | null {
-  if (dbPath === ":memory:" || dbPath.startsWith("file::memory:")) return null;
-  return join(dirname(dbPath), "party.log");
-}
-
-/** One log message from console-style arguments, redacted and cut to size. */
-export function logText(args: readonly unknown[]): string {
-  const text = redactSecrets(format(...args));
+/** One log message: control characters out, secrets hidden, cut to size. */
+export function logText(message: string): string {
+  const text = redactSecrets(sanitizeLogText(message));
   return text.length > LOG_REPORT.messageMax
     ? `${text.slice(0, LOG_REPORT.messageMax)}…`
     : text;
 }
 
-function fileLine(entry: LogEntry): string {
-  const when = new Date(entry.at).toISOString();
-  return `${when} ${entry.level.toUpperCase().padEnd(5)} [${entry.source}] ${entry.message}`;
-}
-
-/** The last `lines` lines of a file, or none when it can't be read. */
-function tail(file: string, lines: number): string[] {
-  try {
-    const all = readFileSync(file, "utf8").split("\n").filter(Boolean);
-    return all.slice(-lines);
-  } catch {
-    return [];
-  }
+function push(ring: LogEntry[], entry: LogEntry, capacity: number): void {
+  ring.push(entry);
+  if (ring.length > capacity) ring.shift();
 }
 
 export class LogBook {
   readonly startedAt: number;
-  private readonly ring: LogEntry[] = [];
+  private readonly lines: LogEntry[] = [];
+  private readonly reports: LogEntry[] = [];
   private readonly capacity: number;
-  private readonly file: string | null;
-  private readonly maxFileBytes: number;
+  private readonly reportCapacity: number;
+  private readonly file: LogFile | null;
   private readonly now: () => number;
   private readonly previous: string[];
-  private fileBytes = 0;
 
   constructor(options: LogBookOptions = {}) {
     this.now = options.now ?? Date.now;
     this.startedAt = this.now();
     this.capacity = options.capacity ?? LOG_REPORT.serverLines;
-    this.file = options.file ?? null;
-    this.maxFileBytes = options.maxFileBytes ?? DEFAULT_FILE_BYTES;
-    this.previous = this.file
-      ? tail(this.file, LOG_REPORT.previousRunLines)
-      : [];
-    if (this.file) this.openFile(this.file);
-    this.write(`--- started ${new Date(this.startedAt).toISOString()} ---`);
+    this.reportCapacity = options.reportCapacity ?? LOG_REPORT.reportLines;
+    const path = options.file ?? null;
+    this.previous = path ? tailLines(path, LOG_REPORT.previousRunLines) : [];
+    this.file = path
+      ? new LogFile(path, options.maxFileBytes ?? DEFAULT_FILE_BYTES)
+      : null;
+    this.file?.append(
+      `--- started ${new Date(this.startedAt).toISOString()} ---\n`
+    );
   }
 
-  record(level: LogLevel, source: string, message: string): void {
-    const entry: LogEntry = {
-      at: this.now(),
-      level,
-      source,
-      message: logText([message]),
-    };
-    this.ring.push(entry);
-    if (this.ring.length > this.capacity) this.ring.shift();
-    this.write(fileLine(entry));
+  /** One of the server's own lines ("server") or a crash ("crash"). */
+  record(level: LogLevel, source: "server" | "crash", message: string): void {
+    this.add(this.lines, this.capacity, level, source, message);
+  }
+
+  /** A screen's report (POST /api/logs). */
+  recordReport(level: LogLevel, screen: Screen, message: string): void {
+    this.add(this.reports, this.reportCapacity, level, screen, message);
   }
 
   report(): ServerLogs {
     return {
       startedAt: this.startedAt,
-      entries: [...this.ring],
+      entries: [...this.lines],
+      reports: [...this.reports],
       previousRun: [...this.previous],
     };
   }
 
-  private openFile(file: string): void {
-    try {
-      mkdirSync(dirname(file), { recursive: true });
-      if (existsSync(file)) this.fileBytes = statSync(file).size;
-    } catch {
-      // Logging is best-effort; write() tries again and gives up quietly.
-    }
-  }
-
-  /** A failing disk must never take the party down with it. */
-  private write(line: string): void {
-    if (!this.file) return;
-    try {
-      if (this.fileBytes > this.maxFileBytes) this.shrink();
-      const text = `${line}\n`;
-      appendFileSync(this.file, text);
-      this.fileBytes += Buffer.byteLength(text);
-    } catch {
-      // Logging is best-effort.
-    }
-  }
-
-  private shrink(): void {
-    const text = readFileSync(this.file!, "utf8");
-    const kept = text.slice(Math.floor(text.length / 2));
-    const fromLine = kept.slice(kept.indexOf("\n") + 1);
-    writeFileSync(this.file!, fromLine);
-    this.fileBytes = Buffer.byteLength(fromLine);
+  private add(
+    ring: LogEntry[],
+    capacity: number,
+    level: LogLevel,
+    source: string,
+    message: string
+  ): void {
+    const entry = { at: this.now(), level, source, message: logText(message) };
+    push(ring, entry, capacity);
+    this.file?.append(`${formatLogEntry(entry)}\n`);
   }
 }
 

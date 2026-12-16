@@ -9,11 +9,14 @@ import {
   type LogLevel,
   type Screen,
 } from "@karaoke/shared";
+import { LogSender } from "./log-sender";
 
 const ring: LogEntry[] = [];
 let screen: Screen | null = null;
-let send: typeof fetch | null = null;
+let sender: LogSender | null = null;
 let wasConnected: boolean | null = null;
+/** The last line as recorded, before any "(repeated N times)". */
+let lastLine = { level: "", message: "", times: 0 };
 
 function text(value: unknown): string {
   if (value instanceof Error)
@@ -34,26 +37,20 @@ export function logMessage(args: readonly unknown[]): string {
     : joined;
 }
 
-/** Reports to the server; a failed report is dropped, never logged (no loops). */
-function report(level: LogLevel, message: string): void {
-  if (!send || !screen || level === "info") return;
-  try {
-    send(LOG_REPORT.path, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ screen, level, message }),
-      keepalive: true,
-    }).catch(() => undefined);
-  } catch {
-    // No fetch (or it threw at once): the line stays on this device.
-  }
-}
-
+/** Records one line; the same line again just counts up on the last entry. */
 export function recordClientLog(level: LogLevel, ...args: unknown[]): void {
   const message = logMessage(args) || "(empty)";
-  ring.push({ at: Date.now(), level, source: screen ?? "page", message });
-  if (ring.length > LOG_REPORT.clientLines) ring.shift();
-  report(level, message);
+  const last = ring[ring.length - 1];
+  if (last && lastLine.level === level && lastLine.message === message) {
+    lastLine.times += 1;
+    last.message = `${message} (repeated ${lastLine.times} times)`;
+    last.at = Date.now();
+  } else {
+    lastLine = { level, message, times: 1 };
+    ring.push({ at: Date.now(), level, source: screen ?? "page", message });
+    if (ring.length > LOG_REPORT.clientLines) ring.shift();
+  }
+  sender?.send(level, message);
 }
 
 /** A party notice the screen showed (an error from the server, a failed join). */
@@ -77,11 +74,12 @@ export function clientLogEntries(): LogEntry[] {
 export function resetClientLog(): void {
   ring.length = 0;
   screen = null;
-  send = null;
+  sender = null;
   wasConnected = null;
+  lastLine = { level: "", message: "", times: 0 };
 }
 
-type CaptureWindow = Pick<Window, "addEventListener"> & {
+type CaptureWindow = Pick<Window, "addEventListener" | "setTimeout"> & {
   console: Pick<Console, "warn" | "error">;
   fetch: typeof fetch;
 };
@@ -104,7 +102,11 @@ export function installLogCapture(name: Screen, win: CaptureWindow = window) {
   const first = screen === null;
   screen = name;
   if (!first) return;
-  send = win.fetch.bind(win);
+  sender = new LogSender(name, {
+    fetch: win.fetch.bind(win),
+    now: () => Date.now(),
+    later: (ms, fn) => void win.setTimeout(fn, ms),
+  });
   win.addEventListener("error", event => {
     const e = event as ErrorEvent;
     recordClientLog(

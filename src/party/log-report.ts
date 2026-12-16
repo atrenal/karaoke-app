@@ -6,6 +6,8 @@ import {
   CONTRACT_VERSION,
   LOG_REPORT,
   ServerLogsSchema,
+  formatLogEntry,
+  hideRoomCode,
   redactSecrets,
   type LogEntry,
   type RoomSnapshot,
@@ -40,10 +42,6 @@ function time(at: number): string {
   return new Date(at).toISOString();
 }
 
-export function formatEntry(entry: LogEntry): string {
-  return `${time(entry.at)} ${entry.level.toUpperCase().padEnd(5)} [${entry.source}] ${entry.message}`;
-}
-
 function roomSummary(snapshot: RoomSnapshot | null): string[] {
   if (!snapshot) return ["Room: not connected"];
   const item = snapshot.currentItem;
@@ -57,7 +55,7 @@ function roomSummary(snapshot: RoomSnapshot | null): string[] {
       ? snapshot.queue.items.length
       : snapshot.queue.total;
   return [
-    `Room: ${snapshot.roomCode}, phase ${snapshot.phase.phase}${paused}, snapshot v${snapshot.version}`,
+    `Room: phase ${snapshot.phase.phase}${paused}, snapshot v${snapshot.version}`,
     `Playing: ${playing}`,
     `Screen: ${snapshot.you.screen}${snapshot.you.tvRole ? ` (${snapshot.you.tvRole} TV)` : ""}, video fallback ${snapshot.rules.videoFallback}${snapshot.download ? `, download ${JSON.stringify(snapshot.download)}` : ""}`,
     `Queue: ${waiting} waiting, ${snapshot.guests.filter(g => g.online).length} of ${snapshot.guests.length} guests online`,
@@ -84,13 +82,20 @@ function serverSections(server: ServerLogs | string): string[] {
   return [
     ...section(
       `Server log (since ${time(server.startedAt)})`,
-      server.entries.map(formatEntry)
+      server.entries.map(formatLogEntry)
+    ),
+    ...section(
+      "What the other screens reported",
+      server.reports.map(formatLogEntry)
     ),
     ...section("Before the last restart", server.previousRun),
   ];
 }
 
-/** The whole report, with any token-like strings hidden. */
+/**
+ * The whole report, with token-like strings and the room code hidden: it is meant
+ * to be pasted into a bug report, and the code lets anyone join the party.
+ */
 export function buildLogReport(input: ReportInput): string {
   const lines = [
     "Karaoke Party log report",
@@ -101,30 +106,51 @@ export function buildLogReport(input: ReportInput): string {
     `Socket: ${input.connected ? "connected" : "disconnected"}`,
     ...roomSummary(input.snapshot),
     ...serverSections(input.server),
-    ...section("This device", input.client.map(formatEntry)),
+    ...section("This device", input.client.map(formatLogEntry)),
   ];
-  return redactSecrets(lines.join("\n")) + "\n";
+  const code = input.snapshot?.roomCode ?? null;
+  return hideRoomCode(redactSecrets(lines.join("\n")), code) + "\n";
+}
+
+/** The old copy: select a hidden textarea and copy, inside the tap's own event. */
+function selectAndCopy(text: string, doc: Document): boolean {
+  const area = doc.createElement("textarea");
+  area.value = text;
+  area.contentEditable = "true";
+  area.readOnly = false;
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.opacity = "0";
+  doc.body.appendChild(area);
+  try {
+    area.focus();
+    area.select();
+    // iOS Safari ignores select() alone.
+    area.setSelectionRange(0, text.length);
+    return doc.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
 }
 
 /**
- * Copies text. The Clipboard API needs a secure page (https or localhost); a party
- * on http://<lan-address> doesn't have it, so the old textarea copy is the fallback.
+ * Copies text. Call it straight from the tap, with nothing awaited first: Safari
+ * forgets the tap after an await and then refuses both ways of copying. The
+ * textarea copy runs first because a party on http://<lan-address> has no
+ * Clipboard API; the Clipboard API is the fallback where execCommand is gone.
  */
-export async function copyText(text: string, doc: Document = document) {
+export async function copyText(
+  text: string,
+  doc: Document = document
+): Promise<boolean> {
+  if (selectAndCopy(text, doc)) return true;
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    const area = doc.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    doc.body.appendChild(area);
-    area.select();
-    const copied = doc.execCommand("copy");
-    area.remove();
-    return copied;
+    return false;
   }
 }
 

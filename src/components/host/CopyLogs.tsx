@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ServerLogs } from "@karaoke/shared";
 import { storedPartyTokens } from "@/party/browser";
 import {
   buildLogReport,
@@ -25,7 +26,30 @@ const STATUS = {
   saved: "Saved as a .txt file in your downloads.",
   failed: "This browser wouldn't copy. Use Save .txt instead.",
 } as const;
-type Status = keyof typeof STATUS | "working" | null;
+type Status = keyof typeof STATUS | null;
+
+/** How often the server's lines are fetched again while the button is on screen. */
+const REFRESH_MS = 15_000;
+const NOT_YET = "The server's logs hadn't loaded yet. Tap again in a moment.";
+
+/**
+ * The server's lines, fetched ahead of the tap and kept fresh: copying must happen
+ * in the tap itself, with nothing awaited first, or Safari refuses it.
+ */
+function useServerLogs(tokens: () => string[]) {
+  const [server, setServer] = useState<ServerLogs | string>(NOT_YET);
+  const latest = useRef(tokens);
+  latest.current = tokens;
+  const refresh = useCallback(() => {
+    void fetchServerLogs(latest.current()).then(setServer);
+  }, []);
+  useEffect(() => {
+    refresh();
+    const id = setInterval(refresh, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [refresh]);
+  return { server, refresh };
+}
 
 /**
  * Copy logs: one plain-text report of what went wrong (the server's recent lines,
@@ -42,10 +66,10 @@ export function CopyLogs({
   const build = useBuildInfo();
   const [status, setStatus] = useState<Status>(null);
 
-  const report = async () => {
-    const now = Date.now();
-    const server = await fetchServerLogs(tokens());
-    const text = buildLogReport({
+  const { server, refresh } = useServerLogs(tokens);
+
+  const report = (now: number) =>
+    buildLogReport({
       now,
       build,
       snapshot: state.snapshot,
@@ -55,18 +79,17 @@ export function CopyLogs({
       page: window.location.pathname,
       userAgent: navigator.userAgent,
     });
-    return { now, text };
+  const onCopy = () => {
+    void copy(report(Date.now())).then(ok =>
+      setStatus(ok ? "copied" : "failed")
+    );
+    refresh();
   };
-  const onCopy = async () => {
-    setStatus("working");
-    const { text } = await report();
-    setStatus((await copy(text)) ? "copied" : "failed");
-  };
-  const onSave = async () => {
-    setStatus("working");
-    const { now, text } = await report();
-    save(text, now);
+  const onSave = () => {
+    const now = Date.now();
+    save(report(now), now);
     setStatus("saved");
+    refresh();
   };
 
   const button = dark
@@ -86,23 +109,21 @@ export function CopyLogs({
         <button
           type="button"
           data-testid="copy-logs-button"
-          disabled={status === "working"}
           onClick={onCopy}
-          className={`flex-1 rounded-lg px-3 py-2 font-medium focus:ring-2 disabled:opacity-50 ${button}`}
+          className={`flex-1 rounded-lg px-3 py-2 font-medium focus:ring-2 ${button}`}
         >
           📋 Copy logs
         </button>
         <button
           type="button"
           data-testid="save-logs-button"
-          disabled={status === "working"}
           onClick={onSave}
-          className={`rounded-lg px-3 py-2 font-medium focus:ring-2 disabled:opacity-50 ${button}`}
+          className={`rounded-lg px-3 py-2 font-medium focus:ring-2 ${button}`}
         >
           Save .txt
         </button>
       </div>
-      {status && status !== "working" && (
+      {status && (
         <p
           role="status"
           data-testid="copy-logs-status"
