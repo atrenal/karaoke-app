@@ -1,5 +1,6 @@
-// Opt-in fallback for YouTube videos whose owners block embedding: yt-dlp fetches
-// the video to the server, and the TV plays the file in its own <video> element.
+// yt-dlp fetches YouTube videos to the server, and the TV plays the file in its
+// own <video> element: for videos whose owners block embedding (the fallback), or
+// for every YouTube song (yt-dlp first). Both are opt-in.
 // Downloading goes against YouTube's terms, so the host has to switch it on. One
 // download runs at a time, in its own folder under .partial/, and only a finished
 // file is moved into the cache: a failed or cancelled one leaves nothing behind.
