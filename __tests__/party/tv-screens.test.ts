@@ -86,20 +86,46 @@ describe("TV screens", () => {
     expect(roles.map(t => t.role)).toEqual(["mirror", "main"]);
   });
 
-  it("starts a stopped party once the host picks a TV during its grace", async () => {
+  it("lets the host pick a mirror during the main TV's grace", async () => {
+    const main = await join("tv");
+    const mirror = await join("tv");
+    const admin = await hostAdmin();
+    main.socket.disconnect();
+    await admin.waitFor(s => s.tvs.length === 1 && s.tvs[0].role === "mirror");
+    const [left] = admin.latest().tvs;
+    await admin.call("tv-claim", { actionId: actionId(), tvId: left.id });
+    await mirror.waitFor(s => s.you.tvRole === "main");
+    const picked = h.party.room.tv.main;
+    // The grace timer was cleared: running it out changes nothing.
+    h.clock.advance(60_000);
+    expect(h.party.room.tv.main).toBe(picked);
+  });
+
+  it("moves playback reports to the new main TV mid-song", async () => {
     const main = await join("tv");
     const mirror = await join("tv");
     const admin = await hostAdmin();
     const alice = await join("phone", "Alice");
     await alice.call("add-song", { actionId: actionId(), trackId: SHORT.id });
-    main.socket.disconnect();
-    await admin.waitFor(s => s.tvs.length === 1 && s.tvs[0].role === "mirror");
-    const [left] = admin.latest().tvs;
-    await admin.call("tv-claim", { actionId: actionId(), tvId: left.id });
-    expect(
-      (await mirror.waitFor(s => s.you.tvRole === "main")).you.tvRole
-    ).toBe("main");
-    expect(h.party.room.tv.main).not.toBeNull();
+    h.clock.advance(15_000);
+    const { phase, currentItemId: queueItemId } = h.party.room.state.phase;
+    expect(phase).toBe("song");
+    const target = admin.latest().tvs.find(t => t.number === 2)!;
+    await admin.call("tv-claim", { actionId: actionId(), tvId: target.id });
+    await main.waitFor(s => s.you.tvRole === "mirror");
+
+    const progress = { kind: "progress", queueItemId, positionSec: 1 };
+    expect(await main.call("playback-report", progress)).toMatchObject({
+      code: "NOT_MAIN_TV",
+    });
+    expect(await mirror.call("playback-report", progress)).toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(h.party.room.state.phase).toMatchObject({
+      phase: "song",
+      currentItemId: queueItemId,
+    });
   });
 
   it("refuses an unknown TV, and a TV named by a guest", async () => {

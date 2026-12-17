@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **12** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **14** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -467,8 +467,13 @@ see the empty lobby, with the new code if there is one.
   or ages out; checked at least every 10 s). Reaching the quorum skips the song at once,
   even if the change was a shrinking denominator and not a new vote. A vote-skipped song
   is scored with the skip penalty.
-- **Hosts** get no extra vote. A host who also joined as a phone guest votes as that
-  guest. The admin and TV screens can't vote; they have host skip.
+- **Host agrees:** a vote from a socket with host rights skips the song at once,
+  recorded as `vote-skipped` like a quorum skip. A host who also joined as a phone guest
+  votes as that guest (still not on their own song), and the vote ends the song. An
+  admin or TV screen with host rights and no guest sends `vote-skip` to agree; without
+  host rights it gets `NOT_JOINED`, and with no eligible guest vote yet it gets
+  `VOTING_CLOSED` (that's what plain host skip is for, unscored). Host screens offer "Agree and skip" once a guest
+  has voted, next to the plain host skip.
 
 ## Cheering
 
@@ -482,17 +487,31 @@ see the empty lobby, with the new code if there is one.
 - The server emits `cheer-tick` (not part of the snapshot) at most 8 times a second,
   with: a `seq` that increases within a server run (clients drop ticks older than the
   last one they applied), the `queueItemId` the meter belongs to (null outside the
-  `song` phase), the bursts since the last tick, the meter level and the applause flag.
-  The TV recycles a pool of 50 hearts.
-- **Attribution:** a batch counts toward the song on stage when the server receives it,
-  and only during the `song` phase while playing. Batches that arrive in the lobby,
-  bumper or score phase, while paused, or after the song ended still show hearts but
-  don't feed the meter or the score. The singer's own taps show hearts but never count.
-- **Meter:** each counted tap adds 0.08. The meter decays with a 1.5 s half-life and is
-  capped at 1 (`meterStep`). It resets for each song.
-- **Applause** starts once the meter has stayed ≥ 0.7 for 1 s. It stops when the meter
-  drops below 0.7. It can start again only after the meter has dropped below 0.3
-  (`applauseStep`).
+  `song` phase), the bursts since the last tick, the hype meter level, the applause
+  flag and `blasts`, the hype blasts so far in this song. The TV recycles a pool of 50
+  hearts.
+- **Attribution (score):** a batch counts toward the song on stage when the server
+  receives it, and only during the `song` phase while playing. Batches that arrive in
+  the lobby, bumper or score phase, while paused, or after the song ended still show
+  hearts but don't feed the score meter or the score. The singer's own taps show hearts
+  but never count toward the score. During the `song` phase, paused taps and the
+  singer's own taps do fill the hype meter (below).
+- **Meter (score):** each counted tap adds 0.08. The meter decays with a 1.5 s half-life
+  and is capped at 1 (`meterStep`). It resets for each song. It only feeds the score;
+  the TV doesn't show it.
+- **Hype meter (shown on the TV):** every tap that arrives during the song on stage adds
+  0.1, the singer's own too and whether or not the song is playing, and each soundboard
+  sound let through adds as much as 4 taps. It decays like the meter (1.5 s half-life).
+  When it reaches 0.95 it **blasts**: `blasts` goes up by one and the hype meter
+  empties to whatever the batch overflowed past 1 (at most one blast per batch), so
+  the crowd fills it again for the next one. Both reset for each song.
+- **Blast VFX:** the TV plays a full-screen effect (flash, shockwave, sparks and a shout
+  for the singer, about 3.4 s) when a tick's `blasts` is higher than the last one it saw
+  for that song. The first tick a TV sees is only its baseline, so a reloaded TV doesn't
+  replay an old blast. With reduced motion only the shout shows.
+- **Applause** follows the score meter: it starts once that meter has stayed ≥ 0.7 for
+  1 s. It stops when the meter drops below 0.7. It can start again only after the meter
+  has dropped below 0.3 (`applauseStep`).
 - **Average meter** is weighted by time over the time the song was playing, sampled at
   each tick (`averageMeter`). Paused time doesn't count.
 - **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
