@@ -2,8 +2,10 @@
 // other is a mirror. If the main TV drops, it has a grace period to come back (a
 // Wi-Fi blip). After it, the mirror connected longest takes over, so a TV that was
 // reloaded (and rejoined as a mirror before its old connection timed out) doesn't
-// stay a silent mirror. With no TV left the room pauses. A host can promote a
-// mirror at any time with tv-claim.
+// stay a silent mirror. With no TV left the room pauses. A host can make any TV
+// main at any time with tv-claim. Each TV gets a number (its on-screen label, the
+// lowest one free) and a public id, so a host's screen can name it.
+import { randomId, type TvScreen } from "@karaoke/shared";
 import type { Clock } from "./types.ts";
 
 export type TvRole = "main" | "mirror";
@@ -18,11 +20,13 @@ export type TvRolesOptions = {
   onChange(): void;
 };
 
+type ConnectedTv = { clientId: string; id: string; number: number };
+
 export class TvRoles {
   /** Socket id of the main TV, or null. */
   main: string | null = null;
   /** Every connected TV, in the order they joined. */
-  private readonly connected: string[] = [];
+  private readonly connected: ConnectedTv[] = [];
   private readonly options: TvRolesOptions;
   private graceTimer: unknown = null;
 
@@ -35,7 +39,13 @@ export class TvRoles {
   }
 
   joined(clientId: string): TvRole {
-    if (!this.connected.includes(clientId)) this.connected.push(clientId);
+    if (!this.connected.some(t => t.clientId === clientId)) {
+      this.connected.push({
+        clientId,
+        id: `tv_${randomId(12)}`,
+        number: this.freeNumber(),
+      });
+    }
     if (this.main === null) {
       this.main = clientId;
       this.clearGrace();
@@ -50,8 +60,32 @@ export class TvRoles {
     this.options.onChange();
   }
 
+  /** The socket of the TV with this public id, if it is connected. */
+  clientOf(tvId: string): string | null {
+    return this.connected.find(t => t.id === tvId)?.clientId ?? null;
+  }
+
+  /** Connected TVs by number, as viewerId sees them (its own one marked you). */
+  list(viewerId: string): TvScreen[] {
+    return this.connected
+      .map(t => ({
+        id: t.id,
+        number: t.number,
+        role: this.roleOf(t.clientId),
+        you: t.clientId === viewerId,
+      }))
+      .sort((a, b) => a.number - b.number);
+  }
+
+  private freeNumber(): number {
+    const taken = new Set(this.connected.map(t => t.number));
+    let n = 1;
+    while (taken.has(n)) n += 1;
+    return n;
+  }
+
   left(clientId: string): void {
-    const at = this.connected.indexOf(clientId);
+    const at = this.connected.findIndex(t => t.clientId === clientId);
     if (at >= 0) this.connected.splice(at, 1);
     if (this.main !== clientId) return;
     this.main = null;
@@ -68,7 +102,7 @@ export class TvRoles {
   private graceOver(): void {
     const next = this.connected[0];
     if (next === undefined) return this.options.onOrphaned();
-    this.main = next;
+    this.main = next.clientId;
     this.options.onPromoted();
   }
 

@@ -133,6 +133,7 @@ export function TvApp() {
   }
   if (!connection || !snapshot) return <StatusScreen kind="connecting" dark />;
   const phase = snapshot.phase.phase;
+  const ownNumber = snapshot.tvs.find(t => t.you)?.number;
 
   return (
     <div
@@ -147,6 +148,9 @@ export function TvApp() {
         <span data-testid="connection-status">
           {state.connected ? "Connected" : "Reconnecting…"}
         </span>
+        {ownNumber !== undefined && (
+          <span data-testid="tv-number">TV {ownNumber}</span>
+        )}
         {snapshot.you.tvRole === "mirror" && (
           <span
             data-testid="mirror-badge"
