@@ -123,10 +123,14 @@ export class Cheering {
   private addHype(taps: number): void {
     const stage = this.options.stage();
     if (stage.itemId === null || stage.itemId !== this.itemId) return;
-    this.hype = meterStep(this.hype, 0, taps, CHEER_RULES.hypeFillPerTap);
-    if (this.hype < CHEER_RULES.hypeBlastLevel) return;
+    const raw = this.hype + Math.max(0, taps) * CHEER_RULES.hypeFillPerTap;
+    if (raw < CHEER_RULES.hypeBlastLevel) {
+      this.hype = raw;
+      return;
+    }
+    // One blast per batch; taps past a full meter carry over to the next one.
     this.blasts += 1;
-    this.hype = 0;
+    this.hype = Math.min(Math.max(0, raw - 1), CHEER_RULES.hypeBlastLevel / 2);
   }
 
   /** The stage, when taps count toward it now. */

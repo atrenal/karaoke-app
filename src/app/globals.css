@@ -172,4 +172,20 @@ input[type="password"]:focus {
     animation-duration: 0.01s;
     animation-delay: 0s !important;
   }
+
+  /* The shout fades in and out without zooming */
+  .animate-hype-title {
+    animation-name: hype-fade;
+  }
+}
+
+@keyframes hype-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
 }

@@ -476,10 +476,12 @@ see the empty lobby, with the new code if there is one.
   `song` phase), the bursts since the last tick, the hype meter level, the applause
   flag and `blasts`, the hype blasts so far in this song. The TV recycles a pool of 50
   hearts.
-- **Attribution:** a batch counts toward the song on stage when the server receives it,
-  and only during the `song` phase while playing. Batches that arrive in the lobby,
-  bumper or score phase, while paused, or after the song ended still show hearts but
-  don't feed the meter or the score. The singer's own taps show hearts but never count.
+- **Attribution (score):** a batch counts toward the song on stage when the server
+  receives it, and only during the `song` phase while playing. Batches that arrive in
+  the lobby, bumper or score phase, while paused, or after the song ended still show
+  hearts but don't feed the score meter or the score. The singer's own taps show hearts
+  but never count toward the score. During the `song` phase, paused taps and the
+  singer's own taps do fill the hype meter (below).
 - **Meter (score):** each counted tap adds 0.08. The meter decays with a 1.5 s half-life
   and is capped at 1 (`meterStep`). It resets for each song. It only feeds the score;
   the TV doesn't show it.
@@ -487,7 +489,8 @@ see the empty lobby, with the new code if there is one.
   0.1, the singer's own too and whether or not the song is playing, and each soundboard
   sound let through adds as much as 4 taps. It decays like the meter (1.5 s half-life).
   When it reaches 0.95 it **blasts**: `blasts` goes up by one and the hype meter
-  empties, so the crowd fills it again for the next one. Both reset for each song.
+  empties to whatever the batch overflowed past 1 (at most one blast per batch), so
+  the crowd fills it again for the next one. Both reset for each song.
 - **Blast VFX:** the TV plays a full-screen effect (flash, shockwave, sparks and a shout
   for the singer, about 3.4 s) when a tick's `blasts` is higher than the last one it saw
   for that song. The first tick a TV sees is only its baseline, so a reloaded TV doesn't

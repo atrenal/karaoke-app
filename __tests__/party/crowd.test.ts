@@ -108,10 +108,24 @@ describe("cheering", () => {
     expect(ticks[0]).toMatchObject({ blasts: 0 });
     room.cheering.receive(others[1], { counts: { "👏": 2 } });
     clock.advance(TICK_MS);
-    expect(ticks[1]).toMatchObject({ blasts: 1, meter: 0 });
+    expect(ticks[1].blasts).toBe(1);
+    expect(ticks[1].meter).toBeLessThan(0.1);
     room.cheering.receive(others[0], { counts: { "🔥": 10 } });
     clock.advance(TICK_MS);
     expect(ticks[2].blasts).toBe(2);
+  });
+
+  it("carries taps past a full meter over to the next blast", () => {
+    const { room, clock, others, ticks } = singing();
+    room.cheering.receive(others[0], { counts: { "🔥": 13 } });
+    clock.advance(TICK_MS);
+    expect(ticks[0].blasts).toBe(1);
+    expect(ticks[0].meter).toBeGreaterThan(0.2);
+    expect(ticks[0].meter).toBeLessThan(0.3);
+    room.cheering.receive(others[1], { counts: { "🔥": 50 } });
+    clock.advance(TICK_MS);
+    expect(ticks[1].blasts).toBe(2);
+    expect(ticks[1].meter).toBeLessThanOrEqual(CHEER_RULES.hypeBlastLevel / 2);
   });
 
   it("fills the hype meter with soundboard sounds during the song", () => {
