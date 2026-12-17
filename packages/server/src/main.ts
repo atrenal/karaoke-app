@@ -4,7 +4,8 @@
 import { networkInterfaces } from "node:os";
 import nextModule from "next";
 import { createParty } from "./app.ts";
-import { songListResult } from "./catalog/songlist.ts";
+import type { SongListQuery } from "@karaoke/shared";
+import { createSongsRoute } from "./catalog/songlist-route.ts";
 import { readConfig } from "./config.ts";
 import {
   createJoinAddress,
@@ -51,14 +52,25 @@ function dbAnswers(): boolean {
 }
 
 // The party is created after the server it attaches to, so search reaches it lazily.
+// Built once the party exists (below); the route reaches it lazily.
+let songsRoute: ReturnType<typeof createSongsRoute> | null = null;
+function songs(query: SongListQuery, address: string) {
+  songsRoute ??= createSongsRoute({
+    list: party.songList,
+    enabled: () => party.room.state.songCatalog,
+    now: () => Date.now(),
+    log: message => console.warn(message),
+  });
+  return songsRoute(query, address);
+}
+
 const httpServer = createHttpServer(
   {
     local: (query, limit) => party.catalog.search(query, limit),
     remote: request => party.catalog.remote!(request),
     videoPath: file => party.videos?.path(file) ?? null,
     history: (limit, before) => readHistory(party.db, limit, before),
-    songs: query =>
-      songListResult(party.songList, party.room.state.songCatalog, query),
+    songs: (query, address) => songs(query, address),
     joinAddress: createJoinAddress({
       publicUrl: config.publicUrl,
       port: config.port,

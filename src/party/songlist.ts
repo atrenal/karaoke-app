@@ -1,6 +1,7 @@
 // The song catalog over REST (GET /api/songs). Answers are validated against the
 // contract, so a bad or stale server answer shows as an error, not a broken list.
 import {
+  SONG_CATALOG,
   SongListResultSchema,
   type SongListEntry,
   type SongListResult,
@@ -25,7 +26,16 @@ export async function fetchSongList(
   if (filters.limit) params.set("limit", String(filters.limit));
   if (filters.offset) params.set("offset", String(filters.offset));
   const res = await fetchImpl(`/api/songs?${params}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Song catalog failed (${res.status})`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      message?: unknown;
+    } | null;
+    throw new Error(
+      typeof body?.message === "string"
+        ? body.message
+        : "Couldn't load the song catalog."
+    );
+  }
   return SongListResultSchema.parse(await res.json());
 }
 
@@ -47,6 +57,15 @@ const LANGUAGE_NAMES: Record<string, string> = {
 
 export function languageName(code: string): string {
   return LANGUAGE_NAMES[code] ?? code.toUpperCase();
+}
+
+/** Pasted YouTube links (and anything longer than a catalog query) skip the catalog. */
+export function catalogQuery(text: string): string | null {
+  if (text.length > SONG_CATALOG.queryMax) return null;
+  if (/(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(text))
+    return null;
+  if (/^https?:\/\//i.test(text)) return null;
+  return text;
 }
 
 /** "1999 · 3:45 · Japanese" from what the entry has. */

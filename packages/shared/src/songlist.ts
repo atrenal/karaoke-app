@@ -13,6 +13,10 @@ export const SONG_CATALOG = {
   featuredLanguages: ["en", "ja", "ko", "fil"] as const,
   /** Decades the filter offers (the catalog starts in 1980). */
   decades: [1980, 1990, 2000, 2010, 2020] as const,
+  /** GET /api/songs is open, so it is rate limited per address and overall. */
+  windowMs: 60_000,
+  perAddress: 90,
+  perServer: 1200,
 };
 
 /** ISO 639-1 codes, plus "fil" (Filipino) and "other". */
@@ -78,6 +82,9 @@ export const SongListResultSchema = z.object({
   more: z.boolean(),
 });
 export type SongListResult = z.infer<typeof SongListResultSchema>;
+
+/** rules.songCatalog: "unavailable" when the server has no catalog file. */
+export const SONG_CATALOG_RULE = ["unavailable", "off", "on"] as const;
 
 export const SetSongCatalogSchema = z.object({ on: z.boolean() });
 export type SetSongCatalog = z.infer<typeof SetSongCatalogSchema>;

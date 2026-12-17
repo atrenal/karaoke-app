@@ -12,7 +12,6 @@ import {
   SongListQuerySchema,
   type CatalogSearchResult,
   type SongListQuery,
-  type SongListResult,
   type HistoryPage,
   type JoinAddress,
   type Track,
@@ -42,14 +41,18 @@ export type CatalogRoutes = {
   videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
-  /** GET /api/songs: the song catalog (catalog/songlist.ts). */
-  songs?: (query: SongListQuery) => SongListResult;
+  /** GET /api/songs: the song catalog, rate limited (catalog/songlist-route.ts). */
+  songs?: (
+    query: SongListQuery,
+    address: string
+  ) => { status: number; body: unknown };
   /** GET /api/join-address, for the Host the TV page was opened with (join-address.ts). */
   joinAddress?: (host: string | null) => JoinAddress;
 };
 
 function songs(
   url: URL,
+  req: IncomingMessage,
   res: ServerResponse,
   read: NonNullable<CatalogRoutes["songs"]>
 ) {
@@ -63,7 +66,8 @@ function songs(
     });
     return;
   }
-  sendJson(res, 200, read(parsed.data));
+  const reply = read(parsed.data, req.socket?.remoteAddress ?? "unknown");
+  sendJson(res, reply.status, reply.body);
 }
 
 const HistoryQuerySchema = z.object({
@@ -158,7 +162,7 @@ function pageRoute(
   routes: CatalogRoutes
 ): boolean {
   if (pathname === "/api/songs" && routes.songs) {
-    songs(url, res, routes.songs);
+    songs(url, req, res, routes.songs);
     return true;
   }
   if (pathname === "/api/history" && routes.history) {

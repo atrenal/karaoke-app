@@ -5,6 +5,7 @@ import { SongCatalogSwitch } from "@/components/admin/SongCatalogSwitch";
 import { CatalogBrowser } from "@/components/phone/CatalogBrowser";
 import { forgetYouTubeSearchEnabled } from "@/party/catalog";
 import {
+  catalogQuery,
   fetchSongList,
   languageName,
   songDetails,
@@ -132,6 +133,93 @@ describe("song catalog on the phone", () => {
   });
 });
 
+describe("song catalog search", () => {
+  it("searches the catalog as you type, with a filter hint", async () => {
+    render(<CatalogBrowser onAdd={() => {}} songCatalog />);
+    await screen.findAllByTestId("catalog-song");
+    fireEvent.click(screen.getByTestId("song-lang-fil"));
+    fireEvent.change(screen.getByTestId("search-input"), {
+      target: { value: "buwan" },
+    });
+    await vi.waitFor(() => expect(songUrls().at(-1)).toContain("q=buwan"));
+    expect(songUrls().at(-1)).toContain("lang=fil");
+    expect(screen.getByTestId("catalog-filtered")).toHaveTextContent(
+      "Only Filipino"
+    );
+    fireEvent.click(screen.getByTestId("catalog-clear-filters"));
+    await vi.waitFor(() => expect(songUrls().at(-1)).not.toContain("lang="));
+  });
+
+  it("leaves pasted YouTube links to the YouTube search", async () => {
+    render(<CatalogBrowser onAdd={() => {}} songCatalog />);
+    await screen.findAllByTestId("catalog-song");
+    const before = songUrls().length;
+    fireEvent.change(screen.getByTestId("search-input"), {
+      target: { value: "https://youtu.be/dQw4w9WgXcQ" },
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 300));
+    });
+    expect(screen.queryByTestId("song-catalog")).toBeNull();
+    expect(songUrls()).toHaveLength(before);
+  });
+
+  it("drops a page that answers after the filter changed", async () => {
+    let release: (v: Response) => void = () => {};
+    render(<CatalogBrowser onAdd={() => {}} songCatalog />);
+    await screen.findAllByTestId("catalog-song");
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>(r => (release = r))
+    );
+    fireEvent.click(screen.getByTestId("catalog-more"));
+    songsAnswer = {
+      status: "ready",
+      size: 1,
+      songs: [song(9, { title: "Fresh", explicit: true })],
+      more: false,
+    };
+    fireEvent.click(screen.getByTestId("song-lang-ko"));
+    await screen.findByText("Fresh");
+    await act(async () =>
+      release(
+        new Response(
+          JSON.stringify({
+            status: "ready",
+            size: 2,
+            songs: [song(5)],
+            more: false,
+          })
+        )
+      )
+    );
+    expect(screen.getAllByTestId("catalog-song")).toHaveLength(1);
+    expect(screen.getByTestId("catalog-explicit")).toBeInTheDocument();
+  });
+
+  it("shows the server's message and retries", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.startsWith("/api/songs")
+        ? Promise.resolve(
+            new Response(JSON.stringify({ message: "Lots of searches" }), {
+              status: 429,
+            })
+          )
+        : respond({ query: "", tracks: [] })
+    );
+    render(<CatalogBrowser onAdd={() => {}} songCatalog />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Lots of searches"
+    );
+    fetchMock.mockImplementation((url: string) =>
+      url.startsWith("/api/songs")
+        ? respond(songsAnswer)
+        : respond({ query: "", tracks: [] })
+    );
+    fireEvent.click(screen.getByTestId("catalog-retry"));
+    expect(await screen.findAllByTestId("catalog-song")).toHaveLength(2);
+  });
+});
+
 describe("song catalog helpers", () => {
   it("formats details and language names", () => {
     expect(songDetails(song(1, { durationSec: 65 }))).toBe(
@@ -149,7 +237,10 @@ describe("song catalog helpers", () => {
     );
     await expect(
       fetchSongList({ q: "x" }, failing as unknown as typeof fetch)
-    ).rejects.toThrow("500");
+    ).rejects.toThrow("Couldn't load the song catalog.");
+    expect(catalogQuery("https://example.com/x")).toBeNull();
+    expect(catalogQuery("x".repeat(101))).toBeNull();
+    expect(catalogQuery("queen")).toBe("queen");
   });
 });
 

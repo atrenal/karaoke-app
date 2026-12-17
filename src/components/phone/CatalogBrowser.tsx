@@ -17,6 +17,7 @@ import {
   type ArtistGroup,
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
+import { catalogQuery } from "@/party/songlist";
 import { SongCatalog } from "./SongCatalog";
 import { SongPicker } from "./SongPicker";
 import { TrackRow } from "./TrackRow";
@@ -193,6 +194,7 @@ function CatalogResults({
   const picked =
     pick?.query === query ? artists.find(a => a.name === pick.name) : undefined;
   const demo = query ? undefined : tracks?.find(isDemoTrack);
+  const catalogText = catalogQuery(query);
   return (
     <>
       {error && (
@@ -205,7 +207,9 @@ function CatalogResults({
         <ul data-testid="search-results">
           {tracks.length === 0 && (
             <li data-testid="no-results" className="p-4 text-gray-500">
-              No songs match “{query}”
+              {songCatalog
+                ? `No ready-to-play songs match “${query}”`
+                : `No songs match “${query}”`}
             </li>
           )}
           {tracks.map(t => (
@@ -214,8 +218,8 @@ function CatalogResults({
         </ul>
       )}
       {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
-      {songCatalog && !picked && (
-        <SongCatalog query={query} onPick={onPickSong} />
+      {songCatalog && !picked && catalogText !== null && (
+        <SongCatalog query={catalogText} onPick={onPickSong} />
       )}
       {tracks && query && (
         <YouTubeSearch

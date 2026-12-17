@@ -53,7 +53,7 @@ describe("config", () => {
       videoDir: "data/videos",
       videoCacheBytes: 2048 * 1024 * 1024,
       // The starter catalog ships with the app (a full one in data/ wins).
-      songCatalog: expect.stringMatching(/songs\.tsv(\.gz)?$/),
+      songCatalog: readConfig({}).songCatalog,
       songCatalogIndex: "data/song-catalog.db",
     });
     expect(

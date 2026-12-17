@@ -2,6 +2,7 @@
 // boots with no configuration at all.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   PARTY_RULES,
   PHASE_DURATIONS_MS,
@@ -69,6 +70,11 @@ function roomCode(value: string | undefined): string | null {
   return null;
 }
 
+/** The starter catalog that ships with the app, wherever it runs from. */
+const STARTER_CATALOG = fileURLToPath(
+  new URL("../../../catalog/songs.tsv.gz", import.meta.url)
+);
+
 /**
  * SONG_CATALOG when set ("" turns it off), else the first file that exists: the
  * full catalog by the database (songs.tsv or songs.tsv.gz), then the starter
@@ -82,7 +88,7 @@ function songCatalog(value: string | undefined, dbPath: string) {
   const candidates = [
     join(dataDir, "songs.tsv"),
     join(dataDir, "songs.tsv.gz"),
-    join("catalog", "songs.tsv.gz"),
+    STARTER_CATALOG,
   ];
   return candidates.find(path => existsSync(path)) ?? null;
 }

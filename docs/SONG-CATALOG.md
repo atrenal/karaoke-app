@@ -31,10 +31,20 @@ The catalog is a tab-separated text file with a header row, most popular first:
   `karaoke-data` volume), or point `SONG_CATALOG` at it, and restart. A full file
   there wins over the starter.
 
-On first start (and whenever the file changes) the server indexes the file into
+When the server starts and the file is new or changed, it indexes the file into
 `song-catalog.db` next to the database (`SONG_CATALOG_INDEX`): about 30 seconds and
 700 MB of disk for the full catalog, in the background. Guests see "still loading"
-meanwhile. Searches then take a few milliseconds.
+meanwhile. Searches then take a few milliseconds. A changed file is picked up at
+the next restart. A file the server can't use (unreadable, no songs, no `title` and
+`artist` columns) leaves the catalog off, or on the last good index; the server log
+says why. `/api/songs` is rate limited (90 requests a minute per address).
+
+Picking a song runs a YouTube search for "artist title karaoke" right away, so with
+a YouTube API key each pick spends a search from the daily quota (repeats are cached
+for a day).
+
+The catalog only finds YouTube videos: with no internet, guests can still browse it
+but can't queue from it.
 
 ## Building it
 
@@ -65,5 +75,17 @@ Taglish songs are often tagged English. Without Spotify's tag, the language come
 from the title's writing and the artists' genres. The file stops before `--max-mb`
 (1000).
 
-The dataset has no license of its own and carries Spotify's metadata; check the
-dataset's notice before redistributing the full file.
+## Licensing
+
+The catalog is Spotify's song metadata (titles, artists, years, lengths,
+popularity, genres) from a crawl published on Hugging Face with **no license**: the
+dataset's notice says no redistribution license came with it and that reusers must
+check Spotify's terms. The project owner chose to ship the 100,000-song starter in
+the repository and the Docker image anyway, for a private party app. Anyone
+forking, publishing or reusing this project should make their own call. The full
+3.4-million-song file is not committed.
+
+The starter is the top 100,000 by popularity, so older and non-English songs are
+thin there: for example, 7 Filipino songs from the 1980s, 37 Japanese and no Korean
+ones, against 49, 71 and 1 from the 1990s. The full file has far more (21,000
+Filipino, 113,000 Japanese and 39,000 Korean songs across the decades).

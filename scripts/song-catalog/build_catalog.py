@@ -30,15 +30,19 @@ from huggingface_hub import HfFileSystem
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from catalog_rows import COLUMNS, song_rows  # noqa: E402
 
-REPO = "datasets/alpha31476/spotify-metadata-parquet/"
+# Pinned, so a rebuild reads the same data; --revision main takes the latest.
+REVISION = "4c86e30f0be01ded0983887a883dd585df671152"
+REPO = "datasets/alpha31476/spotify-metadata-parquet"
 RANKING = "spotify_tracks_ranking/tracks_ranking"
 TRACKS = "spotify_clean/tracks"
 FILES = "spotify_clean_track_files/track_files"
 fs = HfFileSystem()
+OPTS = argparse.Namespace(revision=REVISION, ranking_parts=20, min_year=1980)
 
 
 def parts(table):
-    return sorted(x["name"] for x in fs.ls(REPO + table, detail=True))
+    root = f"{REPO}@{OPTS.revision}/{table}"
+    return sorted(x["name"] for x in fs.ls(root, detail=True))
 
 
 def read(path, columns, keep=None):
@@ -70,7 +74,9 @@ def read_all(paths, columns, keep=None, label=""):
 
 
 def cached(work, name, build):
-    path = os.path.join(work, f"{name}.parquet")
+    """Each stage's result, kept per revision and settings, so a rerun resumes."""
+    key = f"{OPTS.revision[:12]}-p{OPTS.ranking_parts}-y{OPTS.min_year}"
+    path = os.path.join(work, f"{name}-{key}.parquet")
     if not os.path.exists(path):
         pq.write_table(build(), path + ".tmp")
         os.replace(path + ".tmp", path)
@@ -135,8 +141,10 @@ def artist_genres():
 
 
 def write(out, rows, max_bytes):
+    """Writes next to `out`, then renames: a failed run leaves the old file."""
     written, size = 0, 0
-    with open(out, "w", encoding="utf-8", newline="\n") as f:
+    temp = out + ".tmp"
+    with open(temp, "w", encoding="utf-8", newline="\n") as f:
         header = "\t".join(COLUMNS) + "\n"
         f.write(header)
         size += len(header.encode())
@@ -147,6 +155,7 @@ def write(out, rows, max_bytes):
                 break
             f.write(line)
             written += 1
+    os.replace(temp, out)
     return written, size
 
 
@@ -158,7 +167,10 @@ def main():
                       help="262k most popular tracks per part")
     args.add_argument("--min-year", type=int, default=1980)
     args.add_argument("--max-mb", type=float, default=1000)
-    opts = args.parse_args()
+    args.add_argument("--revision", default=REVISION,
+                      help="dataset commit to read (default: pinned)")
+    global OPTS
+    OPTS = opts = args.parse_args()
     os.makedirs(opts.work, exist_ok=True)
 
     ranked = cached(opts.work, "ranking",

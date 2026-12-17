@@ -29,7 +29,8 @@ karaoke video of it on YouTube (or, without YouTube search, links to YouTube's
 search page so the guest can paste a link). The app ships with the top 100,000
 songs; drop the full 3.4-million-song file in as `data/songs.tsv` (or
 `songs.tsv.gz`, `/data` in Docker) for the rest. The host can switch the catalog
-off in Party settings. See [docs/SONG-CATALOG.md](docs/SONG-CATALOG.md).
+off in Party settings. The catalog is unlicensed Spotify metadata from a Hugging
+Face dataset; see [docs/SONG-CATALOG.md](docs/SONG-CATALOG.md#licensing).
 
 ## YouTube songs
 

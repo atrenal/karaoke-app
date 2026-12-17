@@ -15,8 +15,12 @@ import {
 import {
   SongList,
   ftsQuery,
-  songListResult,
+  toEntry,
 } from "../../packages/server/src/catalog/songlist.ts";
+import {
+  createSongsRoute,
+  songListResult,
+} from "../../packages/server/src/catalog/songlist-route.ts";
 import { songValues } from "../../packages/server/src/catalog/songlist-import.ts";
 import { handlePartyRoute } from "../../packages/server/src/http/routes.ts";
 import { readConfig } from "../../packages/server/src/config.ts";
@@ -96,6 +100,8 @@ describe("song catalog", () => {
     expect(list.query(query({ q: "ゴール" })).songs[0].artist).toBe(
       "あいみょん"
     );
+    expect(list.query(query({ q: "マ" })).songs).toHaveLength(1);
+    expect(list.query(query({ q: "%" })).songs).toEqual([]);
     expect(list.query(query({ q: '"*' })).songs).toEqual([]);
   });
 
@@ -145,7 +151,7 @@ describe("song catalog", () => {
       const req = { url, method: "GET" } as IncomingMessage;
       handlePartyRoute(req, res, {
         local: () => [],
-        songs: q => songListResult(list, enabled, q),
+        songs: q => ({ status: 200, body: songListResult(list, enabled, q) }),
       });
       return { status, body: JSON.parse(body) };
     };
@@ -159,6 +165,115 @@ describe("song catalog", () => {
     const none = new SongList({ source: null, indexPath: join(dir, "x.db") });
     expect(songListResult(none, true, query()).status).toBe("missing");
     expect(none.available).toBe(false);
+  });
+});
+
+describe("song catalog failures", () => {
+  let dir: string;
+  const logs: string[] = [];
+  const log = (m: string) => logs.push(m);
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "songs-bad-"));
+    logs.length = 0;
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const listFor = (content: string | Buffer, name = "songs.tsv") => {
+    const source = join(dir, name);
+    writeFileSync(source, content);
+    return new SongList({
+      source,
+      indexPath: join(dir, "index.db"),
+      inline: true,
+      log,
+    });
+  };
+
+  it("leaves the catalog unavailable for an empty file or a wrong header", async () => {
+    for (const content of ["", HEADER + "\n", "a\tb\n1\t2\n"]) {
+      const list = listFor(content);
+      await list.start();
+      expect(list.state).toBe("missing");
+      list.close();
+    }
+    expect(logs.join("\n")).toMatch(/no songs/);
+    expect(logs.join("\n")).toMatch(/title and artist/);
+  });
+
+  it("survives a corrupt gzip file and keeps the last good index", async () => {
+    const good = listFor([HEADER, ROWS[0]].join("\n"));
+    await good.start();
+    good.close();
+    const bad = listFor(Buffer.from("not gzip at all"), "songs.tsv.gz");
+    await bad.start();
+    expect(bad.state).toBe("ready");
+    expect(bad.size).toBe(1);
+    expect(logs.join("\n")).toMatch(/last good file/);
+    bad.close();
+  });
+
+  it("says when SONG_CATALOG names no file", () => {
+    const list = new SongList({
+      source: join(dir, "nope.tsv"),
+      indexPath: join(dir, "index.db"),
+      log,
+    });
+    expect(list.available).toBe(false);
+    expect(logs[0]).toMatch(/No song catalog/);
+  });
+
+  it("clamps damaged values and skips rows that can't be songs", async () => {
+    const long = "x".repeat(200);
+    const list = listFor(
+      [HEADER, `${long}\tT\tA\t99999\t-5\ten\t-3\t\t\t0`].join("\n")
+    );
+    await list.start();
+    const [song] = list.query(query()).songs;
+    expect(song).toMatchObject({
+      year: null,
+      durationSec: null,
+      popularity: 0,
+    });
+    expect(song.id).toHaveLength(64);
+    list.close();
+    expect(
+      toEntry({ rank: 1, id: "", title: "", artist: "" } as never)
+    ).toBeNull();
+  });
+
+  it("indexes in a worker thread", async () => {
+    const source = join(dir, "songs.tsv");
+    writeFileSync(source, [HEADER, ...ROWS].join("\n"));
+    const list = new SongList({ source, indexPath: join(dir, "w.db"), log });
+    await list.start();
+    expect(list.state).toBe("ready");
+    expect(list.size).toBe(6);
+    list.close();
+  });
+
+  it("rate limits each address and answers 500 when a query throws", () => {
+    let now = 0;
+    const list = {
+      available: true,
+      state: "ready",
+      size: 1,
+      query: () => {
+        throw new Error("disk gone");
+      },
+    } as unknown as SongList;
+    const route = createSongsRoute({
+      list,
+      enabled: () => true,
+      now: () => now,
+      log,
+    });
+    expect(route(query(), "a").status).toBe(500);
+    expect(logs.at(-1)).toMatch(/disk gone/);
+    for (let i = 1; i < 90; i++) route(query(), "a");
+    expect(route(query(), "a").status).toBe(429);
+    expect(route(query(), "b").status).toBe(500);
+    now += 60_000;
+    expect(route(query(), "a").status).toBe(500);
   });
 });
 
@@ -193,6 +308,11 @@ describe("song catalog pieces", () => {
   });
 
   it("finds the catalog file by the database, or none in memory", () => {
+    // Nothing by that database: the starter that ships with the app, if any.
+    const starter = readConfig({ KARAOKE_DB: "/nowhere/k.db" }).songCatalog;
+    expect(starter === null || starter.endsWith("catalog/songs.tsv.gz")).toBe(
+      true
+    );
     expect(readConfig({ KARAOKE_DB: ":memory:" }).songCatalog).toBeNull();
     expect(readConfig({ SONG_CATALOG: "/x/songs.tsv" }).songCatalog).toBe(
       "/x/songs.tsv"
