@@ -81,6 +81,7 @@ export class Room {
       },
     });
     this.soundboard = new Soundboard(deps.clock);
+    this.soundboard.onSound(() => this.cheering.soundPlayed());
     this.state = bootState(deps.store, loaded, deps.clock.now(), {
       roomCode: deps.roomCode ?? null,
       bumperMs: deps.bumperMs,

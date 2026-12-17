@@ -82,6 +82,7 @@ describe("cheer batches", () => {
       bursts: [],
       meter: 0.5,
       applause: false,
+      blasts: 0,
     };
     expect(CheerTickSchema.parse(tick)).toEqual(tick);
     expect(
