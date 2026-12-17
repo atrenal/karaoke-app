@@ -11,7 +11,12 @@
 // of party).
 import { ok, type Ack, type QueueItem } from "@karaoke/shared";
 import type { Room } from "./core.ts";
-import { trimCache, watchProgress } from "./prefetch.ts";
+import {
+  holdPrefetch,
+  keepForFetch,
+  trimCache,
+  watchProgress,
+} from "./prefetch.ts";
 import { META_KEYS } from "./types.ts";
 
 /** The song on stage is still this item, singing. */
@@ -110,7 +115,7 @@ function startFetch(room: Room, item: QueueItem, forced: boolean): void {
     stopWatching();
     videos.cancel();
   });
-  videos.fetch(item.track.sourceId).then(
+  videos.fetch(item.track.sourceId, { keep: keepForFetch(room) }).then(
     file => {
       stopWatching();
       ready(room, item.id, forced, file);
@@ -212,6 +217,8 @@ export function clearVideoCache(room: Room): Ack<null> {
   const { download, phase } = room.state;
   const playing =
     download?.queueItemId === phase.currentItemId ? download?.url : null;
+  // Clearing frees the disk: the next song isn't fetched again behind it.
+  holdPrefetch(room);
   room.deps.videos?.clear(playing?.split("/").at(-1));
   room.changed();
   return ok(null);

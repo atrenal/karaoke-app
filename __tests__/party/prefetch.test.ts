@@ -4,10 +4,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { RoomSnapshotSchema } from "@karaoke/shared";
 import type { VideoFetcher } from "../../packages/server/src/media/video-cache.ts";
-import { setForceYtdlp } from "../../packages/server/src/room/fallback.ts";
+import {
+  clearVideoCache,
+  setForceYtdlp,
+} from "../../packages/server/src/room/fallback.ts";
+import { joinGuest } from "../../packages/server/src/room/guests.ts";
 import { playback } from "../../packages/server/src/room/playback.ts";
 import { setVideoCacheSongs } from "../../packages/server/src/room/prefetch.ts";
-import { addSong } from "../../packages/server/src/room/queue-commands.ts";
+import {
+  addSong,
+  removeSong,
+} from "../../packages/server/src/room/queue-commands.ts";
 import { buildSnapshot } from "../../packages/server/src/room/snapshot.ts";
 import { loadRoom } from "../../packages/server/src/store/repo.ts";
 import {
@@ -50,6 +57,11 @@ function fakeVideos() {
   return {
     videos,
     finish: (id: string) => jobs.get(id)!.resolve(`${id}.mp4`),
+    fail: (id: string, message: string) => {
+      jobs.get(id)!.reject(new Error(message));
+      promises.delete(id);
+    },
+    calls: () => videos.fetch.mock.calls.map(c => c[0]),
     progress: (id: string, f: number) => listener(id, f),
   };
 }
@@ -149,5 +161,68 @@ describe("getting the next video ready", () => {
     const after = room.state.phase.clock!;
     expect(after).not.toEqual(before);
     expect(after).toMatchObject({ anchorPositionSec: 10, rate: 1 });
+  });
+
+  /** Alice's song plays from its copy, Bob's is next and prefetching. */
+  async function prefetching() {
+    const ctx = forcedRoom();
+    addSong(ctx.room, guest(ctx.room, "Alice"), VIDEO_YT.id);
+    const bob = guest(ctx.room, "Bob");
+    const added = addSong(ctx.room, bob, VIDEO_YT2.id);
+    if (!added.ok) throw new Error(added.message);
+    ctx.finish("abc123");
+    await settle();
+    ctx.clock.advance(15_000);
+    expect(ctx.calls()).toEqual(["abc123", "def456"]);
+    return { ...ctx, bob, bobItem: added.data.queueItemId };
+  }
+
+  it("doesn't retry a failed prefetch on every room change", async () => {
+    const { room, calls, fail } = await prefetching();
+    fail("def456", "ERROR: Video unavailable");
+    await settle();
+    joinGuest(room, { name: "Carol" });
+    room.changed();
+    expect(calls()).toEqual(["abc123", "def456"]);
+  });
+
+  it("tries again once the stage's own download cut it short", async () => {
+    const { room, calls, fail } = await prefetching();
+    fail("def456", "Download cancelled");
+    await settle();
+    room.changed();
+    expect(calls()).toEqual(["abc123", "def456", "def456"]);
+  });
+
+  it("cancels a prefetch that's no longer wanted, but never the stage's download", async () => {
+    const { room, videos, bob, bobItem } = await prefetching();
+    removeSong(room, { guestId: bob, isHost: false }, bobItem);
+    expect(videos.cancel).toHaveBeenCalledWith("def456");
+    videos.cancel.mockClear();
+    const again = addSong(room, bob, VIDEO_YT2.id);
+    expect(again.ok).toBe(true);
+    setForceYtdlp(room, false);
+    expect(videos.cancel.mock.calls).toContainEqual(["def456"]);
+  });
+
+  it("leaves the download alone when the prefetched song goes on stage", async () => {
+    const { room, clock, videos, finish } = await prefetching();
+    videos.cancel.mockClear();
+    // Alice's song ends and is scored; Bob's bumper starts.
+    for (let s = 0; s < 300 && room.state.phase.phase !== "bumper"; s++)
+      clock.advance(1_000);
+    expect(room.current()?.track.sourceId).toBe("def456");
+    expect(videos.cancel).not.toHaveBeenCalledWith("def456");
+    finish("def456");
+    await settle();
+    expect(room.state.download?.status).toBe("ready");
+  });
+
+  it("doesn't fetch the next song again behind the host's Clear", async () => {
+    const { room, calls, videos } = await prefetching();
+    clearVideoCache(room);
+    expect(videos.clear).toHaveBeenCalled();
+    room.changed();
+    expect(calls()).toEqual(["abc123", "def456"]);
   });
 });

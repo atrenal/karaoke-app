@@ -15,8 +15,6 @@ import { META_KEYS } from "./types.ts";
 /** The progress bar moves in steps this big, so a download doesn't flood clients. */
 const PROGRESS_STEP = 0.02;
 
-/** The video being prefetched, per room. Memory only. */
-const prefetching = new WeakMap<Room, string>();
 /** Fetchers whose progress a room already follows. */
 const watched = new WeakSet<VideoFetcher>();
 
@@ -84,31 +82,69 @@ function idle(room: Room): boolean {
 }
 
 /**
+ * One prefetch per next song: it isn't tried again, after success or failure,
+ * until the next song changes. Only one that another download cancelled (the
+ * song on stage's own) is tried again, once yt-dlp is idle. Memory only.
+ */
+type Attempt = { videoId: string; settled: boolean; held: boolean };
+const attempts = new WeakMap<Room, Attempt>();
+
+/** The video the next prefetch should get, or null. */
+function wanted(room: Room): string | null {
+  if (!room.state.forceYtdlp || !room.deps.videos?.available) return null;
+  if (room.state.phase.phase === "stopped") return null;
+  return nextYouTube(room)?.track.sourceId ?? null;
+}
+
+/** Drops an attempt whose video isn't wanted any more, stopping its download. */
+function dropStale(room: Room, target: string | null): void {
+  const attempt = attempts.get(room);
+  if (!attempt || attempt.videoId === target) return;
+  attempts.delete(room);
+  // The song on stage may now be using that download: never stop it.
+  const onStage = room.current()?.track.sourceId === attempt.videoId;
+  if (!attempt.settled && !onStage) room.deps.videos?.cancel(attempt.videoId);
+}
+
+function settle(room: Room, attempt: Attempt, error?: Error): void {
+  attempt.settled = true;
+  if (!error) return trimCache(room);
+  room.deps.log?.(`[videos] Prefetch of ${attempt.videoId}: ${error.message}`);
+  // Cut short by the stage's own download: try again once yt-dlp is free.
+  const cut = /cancelled/i.test(error.message) && !attempt.held;
+  if (cut && attempts.get(room) === attempt) attempts.delete(room);
+}
+
+/**
  * Starts downloading the next YouTube song while this one plays. Called on every
- * room change; does nothing unless yt-dlp first is on and yt-dlp is idle. A failed
- * prefetch is only logged: the song's bumper tries again.
+ * room change: it does nothing unless yt-dlp first is on, yt-dlp is idle and this
+ * next song hasn't been tried. A failed prefetch is only logged: the song's
+ * bumper tries again. A prefetch that stops being wanted is cancelled.
  */
 export function prefetchNext(room: Room): void {
   const videos = room.deps.videos;
-  if (!room.state.forceYtdlp || !videos?.available || !idle(room)) return;
-  const next = nextYouTube(room);
-  const videoId = next?.track.sourceId;
-  if (!videoId || prefetching.get(room) === videoId) return;
-  prefetching.set(room, videoId);
+  if (!videos) return;
+  const target = wanted(room);
+  dropStale(room, target);
+  if (!target || attempts.has(room) || !idle(room)) return;
+  const attempt: Attempt = { videoId: target, settled: false, held: false };
+  attempts.set(room, attempt);
   watchProgress(room);
-  const done = () => {
-    if (prefetching.get(room) === videoId) prefetching.delete(room);
-  };
-  videos.fetch(videoId).then(
-    () => {
-      done();
-      trimCache(room);
-    },
-    (error: Error) => {
-      done();
-      room.deps.log?.(`[videos] Prefetch of ${videoId}: ${error.message}`);
-    }
+  videos.fetch(target, { keep: inUse(room), background: true }).then(
+    () => settle(room, attempt),
+    (error: Error) => settle(room, attempt, error)
   );
+}
+
+/** The host cleared the cache: this next song isn't fetched again in the background. */
+export function holdPrefetch(room: Room): void {
+  const attempt = attempts.get(room);
+  if (attempt) attempt.held = true;
+}
+
+/** Video ids the size cap must keep while a download runs. */
+export function keepForFetch(room: Room): string[] {
+  return inUse(room);
 }
 
 /** Host only. How many played videos the cache keeps. */

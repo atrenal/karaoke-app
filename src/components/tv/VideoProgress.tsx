@@ -4,7 +4,8 @@
 
 /**
  * A bar that fills as the server downloads the video (progress 0 to 1), or slides
- * while there's no way to tell how far along it is.
+ * while there's no way to tell how far along it is, or once the download is done
+ * and yt-dlp is still putting the file together (progress 1).
  */
 export function ProgressBar({
   progress,
@@ -13,7 +14,8 @@ export function ProgressBar({
   progress?: number;
   className?: string;
 }) {
-  const known = progress !== undefined;
+  const finishing = progress !== undefined && progress >= 1;
+  const known = progress !== undefined && !finishing;
   const percent = Math.round((progress ?? 0) * 100);
   return (
     <div
@@ -36,6 +38,9 @@ export function ProgressBar({
         />
       </div>
       {known && <p className="text-xl text-gray-400">{percent}%</p>}
+      {finishing && (
+        <p className="text-xl text-gray-400">Finishing the video…</p>
+      )}
     </div>
   );
 }

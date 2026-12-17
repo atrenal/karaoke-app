@@ -210,6 +210,34 @@ describe("YtDlpCache", () => {
   });
 });
 
+describe("YtDlpCache in use", () => {
+  it("never lets the size cap delete a copy in use, and rate-limits prefetches", async () => {
+    const { dir, yt, cache: c } = cache("ok", 1500);
+    await c.probe();
+    writeFileSync(join(dir, `${OTHER}.mp4`), Buffer.alloc(1000));
+    utimesSync(join(dir, `${OTHER}.mp4`), 1000, 1000);
+    await c.fetch(ID, { keep: [OTHER], background: true });
+    expect(listing(dir).sort()).toEqual([`${OTHER}.mp4`, `${ID}.mp4`].sort());
+    const args = yt.calls.at(-1)!;
+    expect(args).toContain("--limit-rate");
+    // Without the keep list, the oldest copy goes to make room.
+    const third = "CCCCCCCCCCC";
+    await c.fetch(third);
+    expect(listing(dir)).not.toContain(`${OTHER}.mp4`);
+    expect(yt.calls.at(-1)).not.toContain("--limit-rate");
+  });
+
+  it("cancels only the named download", async () => {
+    const { cache: c } = cache("hang");
+    await c.probe();
+    const job = c.fetch(ID);
+    c.cancel(OTHER);
+    expect(c.progressOf(ID)).toBe(0);
+    c.cancel(ID);
+    await expect(job).rejects.toThrow("cancelled");
+  });
+});
+
 describe("progressTracker", () => {
   it("weighs the picture and the sound, and never goes back", () => {
     const seen: number[] = [];

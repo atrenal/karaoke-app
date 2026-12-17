@@ -49,7 +49,8 @@ Three screens, all served by one process:
   are deleted when the party ends, or with **Clear downloaded videos**, and never
   take more than `VIDEO_CACHE_MB`.
 - **Sound:** videos (YouTube's player and yt-dlp copies alike) start on their own,
-  muted if they must, so the TV never waits for a tap. Browsers only let a page play
+  muted if they must, so the TV never waits for a tap. If a TV's video still
+  doesn't start, **Start on TV** on the host's phone makes every TV try again. Browsers only let a page play
   sound after someone clicks or presses a key on it, unless the site is allowed to
   autoplay sound: the TV checks, and starts with sound when it may. Otherwise it
   shows a hint until one click or key press turns the sound on for every song after.

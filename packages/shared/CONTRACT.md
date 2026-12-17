@@ -252,7 +252,8 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
 - `download` is only ever about the song on stage (from its bumper with force
   yt-dlp), and null otherwise: `url` is null while `fetching` and set once `ready`.
   While `fetching`, `progress` (0 to 1, optional) says how far yt-dlp has got; it
-  moves in steps of at least 2%. The TV shows it as a progress bar on the bumper and
+  moves in steps of at least 2%. `1` while still `fetching` means the download is
+  done and yt-dlp is putting the file together (the TV says it's finishing). The TV shows it as a progress bar on the bumper and
   on its waiting screen.
 - `set-video-cache-songs` (host only, `{ songs }`, 1 to 50, stored in SQLite; 5 by
   default, shown as `rules.videoCacheSongs`): the cache keeps that many of the most
@@ -273,9 +274,16 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   bumper fetches that song; a song already singing keeps playing as it is.
 - **Next-song prefetch.** With force yt-dlp on, once the song on stage has its copy
   (or needs none), during `song` and `score` the server fetches the next pending
-  YouTube song, so its bumper finds the copy ready. It never runs while the song on
-  stage waits for its own download, and a failed prefetch is only logged: the
-  song's bumper tries again.
+  YouTube song, so its bumper finds the copy ready. It runs at most 4 MB/s
+  (`--limit-rate`), so the song playing keeps its bandwidth, and never while the song
+  on stage waits for its own download. Each next song is tried once: a failed
+  prefetch is only logged and the song's bumper tries again. Only a prefetch that the
+  stage's own download cut short is tried again, once yt-dlp is free. A prefetch that
+  stops being wanted (the next song changes or leaves the queue, force yt-dlp goes
+  off, the room stops or the party ends) is cancelled, unless that song is now on
+  stage and its bumper is using the download. After `clear-video-cache`, the next
+  song is not fetched again in the background.
+- The size cap never deletes the copy of the song on stage or of the next song.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 

@@ -100,6 +100,20 @@ describe("LocalVideoLayer", () => {
     expect(screen.getByTestId("local-video-fetching")).toHaveTextContent("42%");
   });
 
+  it("says it's finishing once the download is done but the file isn't", () => {
+    const snap = withDownload(null);
+    snap.download = { ...snap.download!, status: "fetching", progress: 1 };
+    render(
+      <LocalVideoLayer snapshot={snap} serverNow={NOW} report={vi.fn()} />
+    );
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute(
+      "aria-valuenow"
+    );
+    expect(screen.getByTestId("local-video-fetching")).toHaveTextContent(
+      "Finishing the video"
+    );
+  });
+
   it("starts muted with a hint, without a tap, until sound is allowed", async () => {
     Object.defineProperty(navigator, "userActivation", {
       value: { hasBeenActive: false },

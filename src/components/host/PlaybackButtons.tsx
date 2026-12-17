@@ -52,6 +52,19 @@ export function PlaybackButtons({ connection, snapshot, dark = false }: Props) {
           )}
           {playing ? "Pause" : "Play"}
         </button>
+        {playing && (
+          <button
+            type="button"
+            data-testid="tv-start-button"
+            title="The TV's video didn't start? Make every TV try again."
+            className={button}
+            onClick={() =>
+              run(() => sendPlayback(connection, { action: "play" }))
+            }
+          >
+            <PlayIcon className="w-5 h-5" aria-hidden /> Start on TV
+          </button>
+        )}
         <button
           type="button"
           data-testid="restart-song-button"

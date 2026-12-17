@@ -33,15 +33,25 @@ const MAX_FILE_BYTES = 1024 ** 3;
  */
 export const JS_RUNTIME = ["--js-runtimes", `node:${process.execPath}`];
 
+/** A prefetch downloads at most this fast, so the song playing keeps its bandwidth. */
+export const BACKGROUND_RATE = "4M";
+
+export type FetchOptions = {
+  /** Video ids the size cap must not delete for room (the song on stage, the next). */
+  keep?: readonly string[];
+  /** A prefetch: rate-limited (BACKGROUND_RATE). */
+  background?: boolean;
+};
+
 /** What the room and the HTTP route need from the cache. */
 export type VideoFetcher = {
   readonly available: boolean;
   /** Bytes on disk, downloads in progress included. */
   readonly bytes: number;
   /** Downloads (or finds) the video; resolves to its file name. Cancels any other. */
-  fetch(videoId: string): Promise<string>;
-  /** Stops the download in progress, if any; its fetch rejects. */
-  cancel(): void;
+  fetch(videoId: string, options?: FetchOptions): Promise<string>;
+  /** Stops the download in progress (only if it's of `videoId`, when given); its fetch rejects. */
+  cancel(videoId?: string): void;
   /** The full path of a cached file, or null. */
   path(file: string): string | null;
   /** Cancels any download and deletes every file but `keep` (the one playing now). */
@@ -70,6 +80,7 @@ type Active = {
   abort: AbortController;
   job: Promise<string>;
   progress: number;
+  options: FetchOptions;
 };
 type CachedFile = { name: string; id: string; size: number; mtimeMs: number };
 
@@ -107,7 +118,7 @@ export class YtDlpCache implements VideoFetcher {
     this.bytes = this.measure();
   }
 
-  fetch(videoId: string): Promise<string> {
+  fetch(videoId: string, options: FetchOptions = {}): Promise<string> {
     if (!VIDEO_ID.test(videoId))
       return Promise.reject(new Error("Not a video id"));
     const cached = this.files().find(f => f.id === videoId);
@@ -125,9 +136,10 @@ export class YtDlpCache implements VideoFetcher {
       abort,
       job: Promise.resolve(""),
       progress: 0,
+      options,
     };
     this.active = active;
-    active.job = this.download(videoId, abort.signal).finally(() => {
+    active.job = this.download(active).finally(() => {
       if (this.active === active) this.active = null;
     });
     return active.job;
@@ -149,7 +161,8 @@ export class YtDlpCache implements VideoFetcher {
     this.bytes = this.measure();
   }
 
-  cancel(): void {
+  cancel(videoId?: string): void {
+    if (videoId !== undefined && this.active?.videoId !== videoId) return;
     this.active?.abort.abort();
     this.active = null;
   }
@@ -174,16 +187,19 @@ export class YtDlpCache implements VideoFetcher {
     return Math.max(1, Math.min(MAX_FILE_BYTES, this.options.maxBytes));
   }
 
-  private async download(videoId: string, signal: AbortSignal) {
+  private async download(active: Active) {
+    const { videoId, abort, options } = active;
+    const { signal } = abort;
     const { dir, bin, maxBytes } = this.options;
+    const keep = [videoId, ...(options.keep ?? [])];
     mkdirSync(join(dir, PARTIAL), { recursive: true });
     // Room for the new copy first, so the folder stays under the cap.
-    this.prune(maxBytes - this.fileLimit());
+    this.prune(maxBytes - this.fileLimit(), keep);
     const work = mkdtempSync(join(dir, PARTIAL, `${videoId}-`));
     try {
       const result = await this.run(
         bin,
-        this.args(videoId, work),
+        this.args(videoId, work, options.background === true),
         FETCH_TIMEOUT_MS,
         signal,
         progressTracker(this.ffmpeg, f => this.progressed(videoId, f))
@@ -195,7 +211,7 @@ export class YtDlpCache implements VideoFetcher {
         throw new Error(`yt-dlp couldn't fetch the video ${why}`.trim());
       }
       renameSync(join(work, name), join(dir, name));
-      this.prune(maxBytes, name);
+      this.prune(maxBytes, keep);
       return name;
     } finally {
       rmSync(work, { recursive: true, force: true });
@@ -219,12 +235,13 @@ export class YtDlpCache implements VideoFetcher {
     }
   }
 
-  private args(videoId: string, work: string): string[] {
+  private args(videoId: string, work: string, background: boolean) {
     // Without ffmpeg, only a single file with sound and picture will do.
     const format = this.ffmpeg
       ? ["-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"]
       : ["-f", "b[ext=mp4]/b"];
     const merge = this.ffmpeg ? ["--merge-output-format", "mp4"] : [];
+    const rate = background ? ["--limit-rate", BACKGROUND_RATE] : [];
     return [
       "--ignore-config",
       "--no-cache-dir",
@@ -233,6 +250,7 @@ export class YtDlpCache implements VideoFetcher {
       ...JS_RUNTIME,
       ...format,
       ...merge,
+      ...rate,
       "--max-filesize",
       String(this.fileLimit()),
       "-o",
@@ -242,13 +260,13 @@ export class YtDlpCache implements VideoFetcher {
     ];
   }
 
-  /** Oldest files go until the folder takes at most `limit` bytes; `keep` stays. */
-  private prune(limit: number, keep?: string): void {
+  /** Oldest files go until the folder takes at most `limit` bytes; `keep` ids stay. */
+  private prune(limit: number, keep: readonly string[]): void {
     const files = this.files().sort((a, b) => a.mtimeMs - b.mtimeMs);
     let total = files.reduce((sum, f) => sum + f.size, 0);
     for (const f of files) {
       if (total <= limit) break;
-      if (f.name === keep) continue;
+      if (keep.includes(f.id)) continue;
       this.remove(f.name);
       total -= f.size;
     }

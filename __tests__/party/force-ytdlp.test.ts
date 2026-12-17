@@ -82,7 +82,9 @@ describe("force yt-dlp", () => {
     const videos = fakeVideos(Promise.resolve(`${ID}.mp4`));
     const { room, db } = forced(videos);
     expect(room.state.phase.phase).toBe("song");
-    expect(videos.fetch).toHaveBeenCalledWith(VIDEO_YT.sourceId);
+    expect(videos.fetch).toHaveBeenCalledWith(VIDEO_YT.sourceId, {
+      keep: [VIDEO_YT.sourceId],
+    });
     expect(room.state.download?.status).toBe("fetching");
     expect(room.state.phase.clock?.rate).toBe(0);
     await settle();
