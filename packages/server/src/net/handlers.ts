@@ -35,6 +35,7 @@ import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
+import { tvClaim } from "../room/tv-commands.ts";
 import { hostAgreeSkip, voteSkip } from "../room/vote-skip.ts";
 import type { SlidingWindow } from "./limits.ts";
 
@@ -228,17 +229,7 @@ export const HANDLERS: Handlers = {
       room,
       await auth.setPin(p.pin, p.currentPin, ctx.address, room.now())
     ),
-  [CLIENT_EVENTS.tvClaim]: (ctx, _p, { room }) => {
-    if (ctx.screen !== "tv") {
-      return fail(
-        ERROR_CODES.INVALID_PAYLOAD,
-        "Only a TV can become the main TV"
-      );
-    }
-    room.tv.claim(ctx.clientId);
-    autoplayResume(room);
-    return ok(null);
-  },
+  [CLIENT_EVENTS.tvClaim]: (ctx, p, { room }) => tvClaim(room, ctx, p.tvId),
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
