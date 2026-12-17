@@ -82,23 +82,76 @@ describe("cheering", () => {
     expect(ticks[ticks.length - 1].applause).toBe(false);
   });
 
-  it("shows the singer's own taps but doesn't count them", () => {
+  it("lets the singer's own taps fill the hype meter but not the score", () => {
     const { room, clock, alice, ticks, itemId } = singing();
-    room.cheering.receive(alice, { counts: { "🎤": 10 } });
+    room.cheering.receive(alice, { counts: { "🎤": 5 } });
     clock.advance(TICK_MS);
     expect(ticks[0].bursts).toHaveLength(1);
-    expect(ticks[0].meter).toBe(0);
+    expect(ticks[0].meter).toBeGreaterThan(0.4);
     expect(room.cheering.result(itemId)).toEqual({ points: 0, taps: 0 });
   });
 
-  it("doesn't count taps while paused or between songs", () => {
+  it("fills the hype meter but not the score while paused", () => {
     const { room, clock, others, ticks, itemId } = singing();
     pause(room);
-    room.cheering.receive(others[0], { counts: { "🔥": 10 } });
+    room.cheering.receive(others[0], { counts: { "🔥": 5 } });
     clock.advance(TICK_MS);
-    expect(ticks[0].meter).toBe(0);
+    expect(ticks[0].meter).toBeGreaterThan(0.4);
     expect(ticks[0].bursts).toHaveLength(1);
     expect(room.cheering.result(itemId).taps).toBe(0);
+  });
+
+  it("blasts when the hype meter fills, then empties for the next one", () => {
+    const { room, clock, others, ticks } = singing();
+    room.cheering.receive(others[0], { counts: { "🔥": 9 } });
+    clock.advance(TICK_MS);
+    expect(ticks[0]).toMatchObject({ blasts: 0 });
+    room.cheering.receive(others[1], { counts: { "👏": 2 } });
+    clock.advance(TICK_MS);
+    expect(ticks[1].blasts).toBe(1);
+    expect(ticks[1].meter).toBeLessThan(0.1);
+    room.cheering.receive(others[0], { counts: { "🔥": 10 } });
+    clock.advance(TICK_MS);
+    expect(ticks[2].blasts).toBe(2);
+  });
+
+  it("carries taps past a full meter over to the next blast", () => {
+    const { room, clock, others, ticks } = singing();
+    room.cheering.receive(others[0], { counts: { "🔥": 13 } });
+    clock.advance(TICK_MS);
+    expect(ticks[0].blasts).toBe(1);
+    expect(ticks[0].meter).toBeGreaterThan(0.2);
+    expect(ticks[0].meter).toBeLessThan(0.3);
+    room.cheering.receive(others[1], { counts: { "🔥": 50 } });
+    clock.advance(TICK_MS);
+    expect(ticks[1].blasts).toBe(2);
+    expect(ticks[1].meter).toBeLessThanOrEqual(CHEER_RULES.hypeBlastLevel / 2);
+  });
+
+  it("fills the hype meter with soundboard sounds during the song", () => {
+    const { room, clock, others, ticks } = singing();
+    room.state.soundboard = true;
+    expect(room.soundboard.play(others[0], "airhorn")).toBe(true);
+    clock.advance(TICK_MS);
+    expect(ticks[0].meter).toBeCloseTo(
+      CHEER_RULES.hypeTapsPerSound * CHEER_RULES.hypeFillPerTap,
+      1
+    );
+    expect(ticks[0].bursts).toEqual([]);
+  });
+
+  it("starts each song's hype and blasts from zero, and ignores taps between songs", () => {
+    const { room, clock, others, ticks, itemId } = singing();
+    room.cheering.receive(others[0], { counts: { "🔥": 10 } });
+    clock.advance(TICK_MS);
+    expect(ticks[0].blasts).toBe(1);
+    room.cheering.startSong("q_other00001");
+    room.cheering.receive(others[1], { counts: { "🔥": 5 } });
+    clock.advance(20_000);
+    expect(ticks.slice(1).every(t => t.blasts === 0 && t.meter === 0)).toBe(
+      true
+    );
+    expect(ticks[ticks.length - 1].queueItemId).toBe(itemId);
   });
 
   it("feeds crowd points and the cheer count into the score and history", () => {

@@ -9,7 +9,7 @@ import {
   setForceYtdlp,
 } from "../../packages/server/src/room/fallback.ts";
 import { joinGuest } from "../../packages/server/src/room/guests.ts";
-import { playback } from "../../packages/server/src/room/playback.ts";
+import { hostSkip, playback } from "../../packages/server/src/room/playback.ts";
 import { setVideoCacheSongs } from "../../packages/server/src/room/prefetch.ts";
 import {
   addSong,
@@ -224,5 +224,28 @@ describe("getting the next video ready", () => {
     expect(videos.clear).toHaveBeenCalled();
     room.changed();
     expect(calls()).toEqual(["abc123", "def456"]);
+  });
+
+  it("a skip during the stage's download cancels only that download", () => {
+    const { room, clock, videos } = forcedRoom();
+    addSong(room, guest(room, "Alice"), VIDEO_YT.id);
+    addSong(room, guest(room, "Bob"), VIDEO_YT2.id);
+    clock.advance(15_000);
+    expect(room.state.download?.status).toBe("fetching");
+    hostSkip(room);
+    expect(videos.cancel.mock.calls).toContainEqual(["abc123"]);
+    expect(videos.cancel.mock.calls.every(c => c[0] !== undefined)).toBe(true);
+  });
+
+  it("a Clear before any prefetch started isn't undone by one", async () => {
+    const { room, clock, calls, finish } = forcedRoom();
+    addSong(room, guest(room, "Alice"), VIDEO_YT.id);
+    addSong(room, guest(room, "Bob"), VIDEO_YT2.id);
+    finish("abc123");
+    await settle();
+    clearVideoCache(room); // during Alice's bumper: nothing prefetching yet
+    clock.advance(15_000);
+    expect(room.state.phase.phase).toBe("song");
+    expect(calls()).not.toContain("def456");
   });
 });

@@ -109,11 +109,12 @@ function startFetch(room: Room, item: QueueItem, forced: boolean): void {
   room.schedule();
   room.changed();
   holdAtStart(room, item.id);
-  // Once the song leaves the stage, its download is no use: stop it.
+  // Once the song leaves the stage, its download is no use: stop it (only it,
+  // never a prefetch of the next song that has started since).
   const stopWatching = room.onChange(() => {
     if (isUp(room, item.id)) return;
     stopWatching();
-    videos.cancel();
+    videos.cancel(item.track.sourceId);
   });
   videos.fetch(item.track.sourceId, { keep: keepForFetch(room) }).then(
     file => {

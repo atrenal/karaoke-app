@@ -136,10 +136,18 @@ export function prefetchNext(room: Room): void {
   );
 }
 
-/** The host cleared the cache: this next song isn't fetched again in the background. */
+/**
+ * The host cleared the cache: the next song isn't fetched again in the
+ * background, whether its prefetch was running or hadn't started yet.
+ */
 export function holdPrefetch(room: Room): void {
   const attempt = attempts.get(room);
-  if (attempt) attempt.held = true;
+  if (attempt) {
+    attempt.held = true;
+    return;
+  }
+  const videoId = wanted(room);
+  if (videoId) attempts.set(room, { videoId, settled: true, held: true });
 }
 
 /** Video ids the size cap must keep while a download runs. */

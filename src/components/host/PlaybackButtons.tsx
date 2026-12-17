@@ -11,6 +11,7 @@ import {
 import type { Ack, RoomSnapshot } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
 import { hostSkip, sendPlayback } from "@/party/host";
+import { SkipVoteAgree } from "./SkipVoteAgree";
 
 /** Playing means a song with its clock running; anything else offers Play. */
 export function isPlaying(snapshot: RoomSnapshot): boolean {
@@ -94,6 +95,12 @@ export function PlaybackButtons({ connection, snapshot, dark = false }: Props) {
           <StopIcon className="w-5 h-5" aria-hidden /> Stop
         </button>
       </div>
+      <SkipVoteAgree
+        connection={connection}
+        snapshot={snapshot}
+        dark={dark}
+        onReply={reply => setError(reply.ok ? null : reply.message)}
+      />
       {error && (
         <p
           data-testid="host-action-error"

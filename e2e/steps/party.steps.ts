@@ -81,6 +81,16 @@ When("{string} cheers {string}", async ({ people }, name, emoji) => {
 });
 
 When(
+  "{string} cheers {string} {int} times in a row",
+  async ({ people }, name, emoji, times: number) => {
+    const button = (await people.get(name)).getByRole("button", {
+      name: `Cheer ${emoji}`,
+    });
+    for (let i = 0; i < times; i++) await button.click();
+  }
+);
+
+When(
   "{string} cheers {string} from the full-screen cheer page",
   async ({ people }, name, emoji) => {
     const page = await people.get(name);
@@ -221,6 +231,12 @@ Then("the TV shows a {string} cheer", async ({ people }, emoji) => {
   await expect(
     (await tv(people)).getByTestId("cheer-floater").filter({ hasText: emoji })
   ).not.toHaveCount(0, { timeout: 15_000 });
+});
+
+Then("the TV blows up into the hype blast", async ({ people }) => {
+  await expect((await tv(people)).getByTestId("hype-blast")).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
 Then("the TV counts a skip vote", async ({ people }) => {
