@@ -494,8 +494,9 @@ see the empty lobby, with the new code if there is one.
   0.1, the singer's own too and whether or not the song is playing, and each soundboard
   sound let through adds as much as 4 taps. It decays like the meter (1.5 s half-life).
   When it reaches 0.95 it **blasts**: `blasts` goes up by one and the hype meter
-  empties to whatever the batch overflowed past 1 (at most one blast per batch), so
-  the crowd fills it again for the next one. Both reset for each song.
+  empties to whatever the batch overflowed past 1, capped at half the blast level
+  (0.475), with at most one blast per batch, so the crowd fills it again for the next
+  one. Both reset for each song.
 - **Blast VFX:** the TV plays a full-screen effect (flash, shockwave, sparks and a shout
   for the singer, about 3.4 s) when a tick's `blasts` is higher than the last one it saw
   for that song. The first tick a TV sees is only its baseline, so a reloaded TV doesn't
