@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   CLIENT_EVENTS,
   PHASE_DURATIONS_MS,
+  type ClientEvent,
   type RoomSnapshot,
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
@@ -57,8 +58,8 @@ export function SongGap({ connection, snapshot }: Props) {
     const reply = await connection.act(CLIENT_EVENTS.setDurations, next);
     setError(reply.ok ? null : reply.message);
   };
-  const setAutoplay = async (on: boolean) => {
-    const reply = await connection.act(CLIENT_EVENTS.setAutoplay, { on });
+  const toggle = async (event: ClientEvent, on: boolean) => {
+    const reply = await connection.act(event, { on });
     setError(reply.ok ? null : reply.message);
   };
   return (
@@ -91,7 +92,23 @@ export function SongGap({ connection, snapshot }: Props) {
           type="checkbox"
           data-testid="autoplay-toggle"
           checked={snapshot.rules.autoplay}
-          onChange={e => setAutoplay(e.target.checked)}
+          onChange={e => toggle(CLIENT_EVENTS.setAutoplay, e.target.checked)}
+          className="h-5 w-5 accent-purple-600"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-3 text-gray-700">
+        <span>
+          Party DJ
+          <span className="block text-sm text-gray-500">
+            When the queue runs out, a YouTube song like the last one plays
+            until someone adds a song
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="auto-dj-toggle"
+          checked={snapshot.rules.autoDj}
+          onChange={e => toggle(CLIENT_EVENTS.setAutoDj, e.target.checked)}
           className="h-5 w-5 accent-purple-600"
         />
       </label>

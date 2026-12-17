@@ -12,6 +12,7 @@ import {
   type Track,
 } from "@karaoke/shared";
 import type { LoadedRoom } from "../store/load.ts";
+import { DjMemory, playRelated } from "./auto-dj.ts";
 import { autoplayResume, holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
 import { fetchIfForced } from "./fallback.ts";
@@ -41,6 +42,7 @@ export class Room {
   readonly votes: SkipVotes = { itemId: null, voters: new Set() };
   readonly cheering: Cheering;
   readonly soundboard: Soundboard;
+  readonly dj = new DjMemory();
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();
   /**
@@ -140,6 +142,7 @@ export class Room {
     const next = pendingItems(this.state.queue)[0];
     if (!next) {
       this.setPhase({ phase: "lobby" });
+      void playRelated(this);
       return;
     }
     const onStage = { ...next, status: "on-stage" as const };

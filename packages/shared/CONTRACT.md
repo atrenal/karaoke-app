@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **11** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **12** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -284,6 +284,32 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   the host's Stop holds).
 
 With it off, a stopped room waits for the host's play, as before.
+
+### Party DJ
+
+`set-auto-dj` (host only, `{ on }`, stored in SQLite; **on** by default, shown as
+`rules.autoDj`). While it is on, the TV doesn't go quiet when the queue runs out:
+
+- When a song leaves the stage and nothing is pending, the room goes to `lobby` and
+  the server looks for a song like the one that ended: YouTube's karaoke results for
+  its artist (with the API key, or keyless search when that is on), then the party's
+  songbook (same artist, then most added). It skips songs played in the last 50 and
+  anything over 10 minutes. Only a YouTube song has anything to follow: after a mock
+  song the room stays in the lobby.
+- The pick joins the queue as an item sung by the Party DJ (`PARTY_DJ`: guest id
+  `g_party-dj`, `isPartyDjItem`), not a guest: it isn't in `guests` and can't join.
+  It plays like any song (bumper, song, `playback-report`, skips, votes), but isn't
+  scored: when it ends the next song starts with no score screen. Its history row has
+  no rating. The next pick follows it, so the music keeps going.
+- It plays only while the room is still `lobby` with an empty queue when the search
+  answers, a main TV is there, and the host's Stop isn't holding the party.
+- A guest's song that joins the queue (added, approved, re-queued) takes the stage at
+  once: the Party DJ's songs, on stage or pending, leave the queue unplayed and with no
+  history row.
+- After three of its songs fail in a row it stops until the host turns it on again.
+  Turning it on in a quiet lobby plays a song like the last one at once.
+- What it remembers (the last song, recent songs, failures) is in memory only, and
+  ending the party forgets it.
 
 ### Re-queueing from history
 

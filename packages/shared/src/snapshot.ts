@@ -105,6 +105,8 @@ export const RoomSnapshotSchema = z.object({
     forceYtdlp: z.enum(VIDEO_FALLBACK),
     /** Songs never wait for the host: a restart or a song added while stopped plays on. */
     autoplay: z.boolean(),
+    /** Party DJ: a related song plays when the queue runs out after a song. */
+    autoDj: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
   }),

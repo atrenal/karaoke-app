@@ -3,6 +3,7 @@
 // nothing here may throw: bad rows are dropped with a log line and meta values are
 // clamped to sane defaults. A crash here would boot-loop a container on restart.
 import {
+  PARTY_DJ,
   ColorSchema,
   GuestIdSchema,
   LastScoreSchema,
@@ -35,6 +36,8 @@ export type RoomMeta = {
   /** The host pressed Stop and nothing has played since. */
   heldByHost: boolean;
   soundboard: boolean;
+  /** On unless the host turned it off. */
+  autoDj: boolean;
 };
 
 export type LoadedRoom = {
@@ -88,6 +91,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",
+    autoDj: raw.get(META_KEYS.autoDj) !== "false",
   };
 }
 
@@ -154,7 +158,8 @@ export function loadRoom(db: Db, warn: Warn = defaultWarn): LoadedRoom {
     warn(`ignored ${guestRows.length - guests.length} damaged guest row(s)`);
   }
 
-  const known = new Set(guests.map(g => g.id));
+  // The Party DJ's songs belong to no guest who loads (room/auto-dj.ts).
+  const known = new Set([PARTY_DJ.guestId, ...guests.map(g => g.id)]);
   const seen = new Set<string>();
   const queueRows = db
     .prepare("SELECT * FROM queue_items ORDER BY pos")

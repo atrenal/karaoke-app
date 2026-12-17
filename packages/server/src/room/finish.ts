@@ -3,12 +3,14 @@
 // both in history and back in the queue.
 import {
   completionFor,
+  isPartyDjItem,
   positionAt,
   type HistoryStatus,
   type QueueItem,
   type Rating,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import { noteFinished } from "./auto-dj.ts";
 import { rateSong } from "./scoring.ts";
 import { META_KEYS } from "./types.ts";
 
@@ -57,14 +59,16 @@ export function finishCurrent(room: Room, status: HistoryStatus): void {
   const item = room.current();
   if (!item) return;
   const crowd = room.cheering.result(item.id);
-  const rating = UNSCORED.has(status)
-    ? null
-    : rateSong(
-        item.id,
-        completion(room, item),
-        crowd.points,
-        status === "vote-skipped"
-      );
+  noteFinished(room, item, status);
+  const rating =
+    UNSCORED.has(status) || isPartyDjItem(item)
+      ? null
+      : rateSong(
+          item.id,
+          completion(room, item),
+          crowd.points,
+          status === "vote-skipped"
+        );
   room.deps.store.atomic(() => {
     record(room, item, status, rating, crowd.taps);
     if (!rating) return room.startNext();
