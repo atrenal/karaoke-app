@@ -1,4 +1,5 @@
 // Vote skip: open during the song phase, playing or paused. Votes reset per song.
+// A host agreeing (from the host controls, or voting from a host phone) skips at once.
 // The quorum is re-checked on every vote and whenever the eligible set may have
 // shrunk (guests age out of voterActiveWindowMs), at least every CHECK_MS.
 import {
@@ -61,15 +62,25 @@ export function checkVoteSkip(room: Room): boolean {
   return true;
 }
 
+const votingClosed = () =>
+  fail(ERROR_CODES.VOTING_CLOSED, "Voting is over for that song");
+
+/** A host screen with no guest agrees: the song is vote-skipped at once. */
+export function hostAgreeSkip(room: Room, queueItemId: string): Ack<null> {
+  const item = stage(room);
+  if (!item || item.id !== queueItemId) return votingClosed();
+  room.finishCurrent("vote-skipped");
+  return ok(null);
+}
+
 export function voteSkip(
   room: Room,
   guestId: string,
-  queueItemId: string
+  queueItemId: string,
+  isHost = false
 ): Ack<null> {
   const item = stage(room);
-  if (!item || item.id !== queueItemId) {
-    return fail(ERROR_CODES.VOTING_CLOSED, "Voting is over for that song");
-  }
+  if (!item || item.id !== queueItemId) return votingClosed();
   if (item.guestId === guestId) {
     return fail(
       ERROR_CODES.CANNOT_VOTE_OWN_SONG,
@@ -88,6 +99,7 @@ export function voteSkip(
     );
   }
   votes.voters.add(guestId);
-  if (!checkVoteSkip(room)) room.changed();
+  if (isHost) room.finishCurrent("vote-skipped");
+  else if (!checkVoteSkip(room)) room.changed();
   return ok(null);
 }

@@ -458,8 +458,12 @@ see the empty lobby, with the new code if there is one.
   or ages out; checked at least every 10 s). Reaching the quorum skips the song at once,
   even if the change was a shrinking denominator and not a new vote. A vote-skipped song
   is scored with the skip penalty.
-- **Hosts** get no extra vote. A host who also joined as a phone guest votes as that
-  guest. The admin and TV screens can't vote; they have host skip.
+- **Host agrees:** a vote from a socket with host rights skips the song at once,
+  recorded as `vote-skipped` like a quorum skip. A host who also joined as a phone guest
+  votes as that guest (still not on their own song), and the vote ends the song. An
+  admin or TV screen with host rights and no guest sends `vote-skip` to agree; without
+  host rights it gets `NOT_JOINED`. Host screens offer "Agree and skip" once a guest
+  has voted, next to the plain host skip.
 
 ## Cheering
 
