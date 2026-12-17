@@ -555,6 +555,32 @@ have no rating.
 - `scoresVersion` in the snapshot changes whenever either response would. Clients
   refetch when it differs from the value they last fetched for.
 
+### Log report over REST
+
+The host's "Copy logs" button builds one plain-text report (`src/party/log-report.ts`).
+
+- `GET /api/logs` with a host token in `x-party-token` returns `ServerLogs`: the
+  server's last 500 lines this run (console output and crashes), the screens' last
+  200 reports (a separate ring, so a flood of reports can't evict a server error),
+  and the tail of the log file from before the last restart. Anyone else gets 403
+  `NOT_HOST`; methods other than GET and POST get 405.
+- `POST /api/logs` with a `ClientLog` (`screen`, `level`, `message` up to 2000
+  characters) records one of a screen's own errors or warnings, so the report shows
+  what broke on the TV or a phone. It must be `application/json` (415 otherwise, so
+  a cross-site form can't send one) from this party's own origin (403 when `Origin`
+  names another host, as for sockets). Bodies over 8 KB get 413, bodies that fail
+  the schema 400 `INVALID_PAYLOAD`; past 30 reports a minute from one address, or
+  120 from everyone, 429 `RATE_LIMITED`.
+- Screens send gently (`src/party/log-sender.ts`): info stays on the device, the
+  same message goes once per 30 s, at most 10 a minute, then one "…and N more" line.
+- Every message loses terminal escapes and control characters, and passes
+  `redactSecrets` (PIN hashes, API keys, values named like secrets, token-like
+  strings) before it is kept. A message's later lines are indented under `   |`,
+  so a line break can't forge an entry. The report hides the room code too.
+- The server appends its lines to `party.log` next to the database (mode 0600; none
+  for an in-memory database), cut to its newest half past 1 MB. The first failed
+  write turns file logging off for the run.
+
 ### Join address over REST
 
 - `GET /api/join-address` returns a `JoinAddress` for the `Host` (or the first

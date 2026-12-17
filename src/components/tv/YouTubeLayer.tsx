@@ -12,6 +12,7 @@ import {
   type YouTubePlayer,
 } from "@/party/youtube";
 import { MAX_TRACK_SEC } from "@karaoke/shared";
+import { recordClientLog } from "@/party/logs";
 import {
   SoundHint,
   TapToStart,
@@ -176,6 +177,7 @@ function useReports(r: Reporting): boolean {
   // mirror) fails the song once, so the server can try the yt-dlp fallback.
   useEffect(() => {
     if (playing && error) {
+      recordClientLog("error", `YouTube player failed on ${itemId}:`, error);
       sendOnce({ kind: "error", queueItemId: itemId, message: error });
     }
   }, [playing, error, leader]);
