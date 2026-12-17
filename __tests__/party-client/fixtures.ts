@@ -86,6 +86,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
     lastScore: null,
     scoresVersion: 0,
     download: null,
+    tvs: [],
     you: {
       guestId: null,
       screen: "tv",

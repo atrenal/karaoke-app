@@ -125,6 +125,23 @@ function requestChecks(s: RoomSnapshot): Check[] {
   ];
 }
 
+function tvChecks(s: RoomSnapshot): Check[] {
+  const { screen, tvRole, isHost } = s.you;
+  const mine = s.tvs.filter(t => t.you);
+  const numbers = new Set(s.tvs.map(t => t.number));
+  return [
+    [s.tvs.filter(t => t.role === "main").length <= 1, "at most one main TV"],
+    [numbers.size === s.tvs.length, "TV numbers are unique"],
+    [
+      screen === "tv"
+        ? mine.length === 1 && mine[0].role === tvRole
+        : mine.length === 0,
+      "a TV sees itself in tvs, with its own role",
+    ],
+    [isHost || s.tvs.length === mine.length, "only hosts see other TVs"],
+  ];
+}
+
 /** Returns the broken invariants, empty when the snapshot is consistent. */
 export function snapshotViolations(s: RoomSnapshot): string[] {
   return [
@@ -132,6 +149,7 @@ export function snapshotViolations(s: RoomSnapshot): string[] {
     ...viewerChecks(s),
     ...queueChecks(s.queue, s.rules.comingSoonCount, s.phase.currentItemId),
     ...requestChecks(s),
+    ...tvChecks(s),
   ]
     .filter(([ok]) => !ok)
     .map(([, message]) => message);

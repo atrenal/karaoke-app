@@ -210,6 +210,9 @@ and the server's tests assert it finds nothing in every snapshot they see:
 - `skipVote` is only present in the `song` phase, for the current item.
 - `you.tvRole` is set exactly on TV screens, and `you.guestId` exactly on phone screens.
   Only TV screens and hosts get the full queue.
+- `tvs` has at most one `main` and unique numbers. A TV screen finds itself in it
+  exactly once (`you: true`, with its `tvRole`); no other screen does. Only hosts see
+  other TVs.
 - Full queue: every item is `pending`, and none is the current item.
 - `requests` is empty while approval is off, holds only the viewer's own on a phone
   without host rights and nothing on a TV without them, and never repeats a song in the
@@ -448,8 +451,14 @@ returns their median offset. Clients resample every 30 s and on reconnect.
   before its old connection timed out takes over. With no TV left, the room pauses.
   A TV that becomes main (promoted or claimed) reports the end or a failure it saw
   while it was a mirror.
-  A mirror also shows "Take over as main TV", which sends `tv-claim` and needs host
-  rights.
+- Each connected TV gets a number, the lowest one free when it joined, and an id
+  (`tv_…`) that is new on every connection. Snapshots list them in `tvs`: hosts see
+  every TV, a TV only itself (so it can show "TV 2" on screen), phones none.
+- `tv-claim` needs host rights. Without `tvId`, the TV that sends it becomes main
+  (a mirror's "Make this TV main"); from any other screen that is `INVALID_PAYLOAD`.
+  With `tvId`, any host screen (`/admin` or a TV's host panel) makes that TV main and
+  the main TV before it a mirror; an id that isn't connected is `TV_NOT_FOUND`. A
+  stopped party plays on once a main TV is there, as on join.
 
 ### Restart recovery
 
