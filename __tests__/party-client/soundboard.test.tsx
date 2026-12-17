@@ -1,3 +1,5 @@
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOUNDS, type RoomSnapshot } from "@karaoke/shared";
@@ -7,6 +9,8 @@ import { SOUND_REST_MS } from "@/components/phone/SoundboardPad";
 import { SOUND_CHIP_MS } from "@/components/tv/SoundboardPlayer";
 import { TvApp } from "@/components/tv/TvApp";
 import {
+  MASTER_HEADROOM,
+  STALE_SOUND_MS,
   createSamplePlayer,
   soundUrl,
   type Audio,
@@ -24,7 +28,7 @@ vi.mock("@/party/PartyProvider", () => import("./mockParty"));
 /** Just enough of AudioContext to see which sounds are decoded and started. */
 function fakeAudio(state: AudioContextState = "running") {
   const node = () => ({ connect: vi.fn() });
-  const counts = { started: 0, decoded: 0 };
+  const counts = { started: 0, decoded: 0, limiters: 0 };
   const gains: number[] = [];
   const ac = {
     state,
@@ -34,6 +38,18 @@ function fakeAudio(state: AudioContextState = "running") {
       const gain = { ...node(), gain: { value: 1 } };
       queueMicrotask(() => gains.push(gain.gain.value));
       return gain;
+    },
+    createDynamicsCompressor: () => {
+      counts.limiters++;
+      const param = () => ({ value: 0 });
+      return {
+        ...node(),
+        threshold: param(),
+        knee: param(),
+        ratio: param(),
+        attack: param(),
+        release: param(),
+      };
     },
     createBufferSource: () => ({
       ...node(),
@@ -187,6 +203,19 @@ describe("TV soundboard", () => {
   });
 });
 
+describe("soundboard files", () => {
+  const dir = join(process.cwd(), "public", "sounds");
+
+  it("ships a file and a credit for every sound", () => {
+    const credits = readFileSync(join(dir, "CREDITS.md"), "utf8");
+    for (const s of SOUNDS) {
+      const file = soundUrl(s).replace("/sounds/", "");
+      expect(statSync(join(dir, file)).size).toBeGreaterThan(1_000);
+      expect(credits).toContain(`\`${file}\``);
+    }
+  });
+});
+
 describe("soundboard sample player", () => {
   it("has a file for every sound and decodes each one once", async () => {
     const { ac, counts, gains } = fakeAudio();
@@ -200,7 +229,26 @@ describe("soundboard sample player", () => {
     expect(counts.decoded).toBe(SOUNDS.length);
     expect(counts.started).toBe(2);
     await Promise.resolve();
-    expect(gains).toEqual([1, 0]);
+    expect(gains).toEqual([MASTER_HEADROOM, 1, 0]);
+    expect(counts.limiters).toBe(1);
+  });
+
+  it("drops a sound that is not ready soon after the tap instead of playing it late", async () => {
+    vi.useFakeTimers();
+    const { ac, counts } = fakeAudio();
+    let arrive: (bytes: ArrayBuffer) => void = () => {};
+    const load = vi.fn(
+      () => new Promise<ArrayBuffer>(resolve => (arrive = resolve))
+    );
+    const player = createSamplePlayer(ac as unknown as Audio, load);
+    const late = player.play("airhorn", 1);
+    await vi.advanceTimersByTimeAsync(STALE_SOUND_MS);
+    expect(await late).toBe(false);
+    arrive(new ArrayBuffer(8));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(counts.started).toBe(0);
+    expect(await player.play("airhorn", 1)).toBe(true);
+    expect(counts.started).toBe(1);
   });
 
   it("skips a sound whose file fails to load, and tries again next time", async () => {
