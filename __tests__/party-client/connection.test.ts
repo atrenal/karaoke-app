@@ -698,6 +698,7 @@ describe("cheering on the connection", () => {
       bursts: [],
       meter: 0,
       applause: false,
+      blasts: 0,
     });
     socket.fire("cheer-tick", tick(5));
     socket.fire("cheer-tick", tick(4));

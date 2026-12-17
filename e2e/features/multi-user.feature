@@ -51,5 +51,7 @@ Feature: Singing together
     Then the TV shows a "🔥" cheer
     When "Bob" cheers "👏" from the full-screen cheer page
     Then the TV shows a "👏" cheer
+    When "Bob" cheers "🔥" 15 times in a row
+    Then the TV blows up into the hype blast
     When "Bob" votes to skip
     Then the TV counts a skip vote

@@ -46,8 +46,13 @@ export const CheerTickSchema = z.object({
   /** The song the meter belongs to, or null outside the song phase. */
   queueItemId: QueueItemIdSchema.nullable(),
   bursts: z.array(CheerBurstSchema),
-  /** 0..1, decays with meterHalfLifeMs, reset per song. */
+  /**
+   * The hype meter, 0..1: every tap of the song fills it, it decays with
+   * meterHalfLifeMs, empties on each blast and resets per song.
+   */
   meter: z.number().min(0).max(1),
   applause: z.boolean(),
+  /** Hype blasts so far in this song; the TV plays its VFX when this goes up. */
+  blasts: z.number().int().nonnegative(),
 });
 export type CheerTick = z.infer<typeof CheerTickSchema>;

@@ -1,6 +1,8 @@
-// Cheering: per-guest rate limit, the crowd meter, applause, and the cheer-tick
-// stream. Taps count toward the song on stage only while it is playing, and never
-// the singer's own; every batch still shows as bursts on the TV.
+// Cheering: per-guest rate limit, the crowd meter, the hype meter and its blasts,
+// applause, and the cheer-tick stream. Taps count toward the score only while the
+// song is playing, and never the singer's own; every tap of the song (and each
+// soundboard sound) fills the hype meter the TV shows, and every batch shows as
+// bursts on the TV.
 import {
   APPLAUSE_IDLE,
   CHEER_RULES,
@@ -51,6 +53,9 @@ export class Cheering {
   private itemId: string | null = null;
   private readonly cheerers = new Set<string>();
   private taps = 0;
+  /** The hype meter the TV shows; empties on each blast. */
+  private hype = 0;
+  private blasts = 0;
 
   constructor(options: CheeringOptions) {
     this.options = options;
@@ -68,6 +73,8 @@ export class Cheering {
     this.sampledAt = null;
     this.cheerers.clear();
     this.taps = 0;
+    this.hype = 0;
+    this.blasts = 0;
   }
 
   /** Crowd points and counted taps for the song that is ending. */
@@ -94,6 +101,7 @@ export class Cheering {
     }
     const stage = this.counting();
     this.advance(now);
+    this.addHype(batchTotal(batch.counts));
     if (stage && guestId !== stage.singerId) {
       const taps = batchTotal(batch.counts);
       this.level = meterStep(this.level, 0, taps);
@@ -102,6 +110,27 @@ export class Cheering {
     }
     this.schedule();
     return true;
+  }
+
+  /** A soundboard sound fills the hype meter like hypeTapsPerSound taps. */
+  soundPlayed(): void {
+    this.advance(this.options.clock.now());
+    this.addHype(CHEER_RULES.hypeTapsPerSound);
+    this.schedule();
+  }
+
+  /** Fills the hype meter during the song on stage; a full meter blasts and empties. */
+  private addHype(taps: number): void {
+    const stage = this.options.stage();
+    if (stage.itemId === null || stage.itemId !== this.itemId) return;
+    const raw = this.hype + Math.max(0, taps) * CHEER_RULES.hypeFillPerTap;
+    if (raw < CHEER_RULES.hypeBlastLevel) {
+      this.hype = raw;
+      return;
+    }
+    // One blast per batch; taps past a full meter carry over to the next one.
+    this.blasts += 1;
+    this.hype = Math.min(Math.max(0, raw - 1), CHEER_RULES.hypeBlastLevel / 2);
   }
 
   /** The stage, when taps count toward it now. */
@@ -126,6 +155,7 @@ export class Cheering {
       this.sampledAt = null;
     }
     this.level = meterStep(this.level, now - this.levelAt, 0);
+    this.hype = meterStep(this.hype, now - this.levelAt, 0);
     this.levelAt = now;
   }
 
@@ -140,17 +170,20 @@ export class Cheering {
     const now = this.options.clock.now();
     this.advance(now);
     if (this.level < QUIET) this.level = 0;
+    if (this.hype < QUIET) this.hype = 0;
     this.applause = applauseStep(this.applause, this.level, now);
     const stage = this.options.stage();
     this.options.emit({
       seq: ++this.seq,
       queueItemId: stage.itemId,
       bursts: this.bursts,
-      meter: this.level,
+      meter: this.hype,
       applause: this.applause.on,
+      blasts: stage.itemId === this.itemId ? this.blasts : 0,
     });
     this.bursts = [];
-    if (this.level > 0 || this.applause.on) this.schedule();
+    const moving = this.level > 0 || this.hype > 0 || this.applause.on;
+    if (moving) this.schedule();
   }
 
   dispose(): void {
