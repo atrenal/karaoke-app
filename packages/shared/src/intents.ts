@@ -7,6 +7,7 @@ import {
   PinSchema,
   QueueItemIdSchema,
   RoomCodeSchema,
+  TvIdSchema,
 } from "./ids.ts";
 import { AvatarInputSchema, GuestNameSchema } from "./guest.ts";
 import { TrackIdSchema } from "./track.ts";
@@ -235,8 +236,14 @@ export const SetPinSchema = z.object({
   currentPin: PinSchema.optional(),
 });
 
-/** A mirror TV asks to become main. Requires the host token from join. */
-export const TvClaimSchema = z.object({ actionId: ActionIdSchema });
+/**
+ * Host only. Without tvId, the TV that sends it becomes main. With tvId, that TV
+ * becomes main, sent from any host screen; the main TV before it becomes a mirror.
+ */
+export const TvClaimSchema = z.object({
+  actionId: ActionIdSchema,
+  tvId: TvIdSchema.optional(),
+});
 
 const PhaseMsSchema = z.number().int().min(0).max(PHASE_DURATIONS_MS.max);
 

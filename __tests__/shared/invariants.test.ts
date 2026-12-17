@@ -47,6 +47,7 @@ function base(): RoomSnapshot {
     lastScore: null,
     scoresVersion: 0,
     download: null,
+    tvs: [{ id: "tv_abcdefgh", number: 1, role: "main", you: true }],
     you: { guestId: null, screen: "tv", isHost: false, tvRole: "main" },
     durations: { bumperMs: 15_000, scoreMs: 15_000 },
     rules: {
@@ -155,6 +156,7 @@ describe("snapshotViolations", () => {
       isHost: false,
       tvRole: null,
     };
+    guest.tvs = [];
     const upcoming = ["1", "2", "3", "4", "5", "6"].map(n =>
       item(`q_up00000${n}`)
     );
@@ -203,6 +205,7 @@ describe("snapshotViolations", () => {
       isHost: false,
       tvRole: null,
     };
+    phone.tvs = [];
     phone.queue = {
       scope: "guest",
       upcoming: [],
@@ -214,5 +217,31 @@ describe("snapshotViolations", () => {
     expect(snapshotViolations(phone)).toEqual([
       "a guest sees only their own requests",
     ]);
+  });
+
+  it("catches TV lists that break the role and visibility rules", () => {
+    const other = { id: "tv_ijklmnop", number: 2, role: "main", you: false };
+    const tv = base();
+    tv.tvs = [
+      { id: "tv_abcdefgh", number: 2, role: "mirror", you: true },
+      other as RoomSnapshot["tvs"][number],
+    ];
+    expect(snapshotViolations(tv)).toEqual([
+      "TV numbers are unique",
+      "a TV sees itself in tvs, with its own role",
+      "only hosts see other TVs",
+    ]);
+
+    const host = base();
+    host.you = { guestId: null, screen: "admin", isHost: true, tvRole: null };
+    host.tvs = [
+      { id: "tv_abcdefgh", number: 1, role: "main", you: false },
+      { id: "tv_ijklmnop", number: 2, role: "main", you: false },
+    ];
+    expect(snapshotViolations(host)).toEqual(["at most one main TV"]);
+    host.tvs[0].you = true;
+    expect(snapshotViolations(host)).toContain(
+      "a TV sees itself in tvs, with its own role"
+    );
   });
 });

@@ -105,6 +105,7 @@ export function buildSnapshot(
       state.download?.queueItemId === state.phase.currentItemId
         ? state.download
         : null,
+    tvs: room.tv.list(viewer.clientId).filter(t => viewer.isHost || t.you),
     you: {
       guestId: viewer.guestId,
       screen: viewer.screen,

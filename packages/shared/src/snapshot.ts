@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { CONTRACT_VERSION } from "./config.ts";
-import { GuestIdSchema, QueueItemIdSchema, RoomCodeSchema } from "./ids.ts";
+import {
+  GuestIdSchema,
+  QueueItemIdSchema,
+  RoomCodeSchema,
+  TvIdSchema,
+} from "./ids.ts";
 import { PublicGuestSchema } from "./guest.ts";
 import { QueueItemSchema, QueueViewSchema } from "./queue.ts";
 import { PhaseStateSchema } from "./phase.ts";
@@ -11,6 +16,19 @@ export type Screen = (typeof SCREENS)[number];
 
 export const TV_ROLES = ["main", "mirror"] as const;
 export type TvRole = (typeof TV_ROLES)[number];
+
+/**
+ * A connected TV. number is its label ("TV 2"): the lowest one free when it joined,
+ * shown on the screen itself so the host can tell the TVs apart.
+ */
+export const TvScreenSchema = z.object({
+  id: TvIdSchema,
+  number: z.number().int().positive(),
+  role: z.enum(TV_ROLES),
+  /** The TV this snapshot is for. */
+  you: z.boolean(),
+});
+export type TvScreen = z.infer<typeof TvScreenSchema>;
 
 export const SkipVoteSchema = z.object({
   queueItemId: QueueItemIdSchema,
@@ -80,6 +98,10 @@ export const RoomSnapshotSchema = z.object({
   scoresVersion: z.number().int().nonnegative(),
   /** Only for the song on stage, and only while the fallback handles it. */
   download: DownloadSchema.nullable(),
+  /**
+   * Connected TVs by number. Hosts see every one, a TV only itself, a phone none.
+   */
+  tvs: z.array(TvScreenSchema),
   you: z.object({
     guestId: GuestIdSchema.nullable(),
     screen: z.enum(SCREENS),

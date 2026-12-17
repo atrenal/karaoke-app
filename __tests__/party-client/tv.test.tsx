@@ -207,12 +207,21 @@ describe("TvApp", () => {
 
     act(() =>
       setParty({
-        snapshot: snapshot({ you: { isHost: true, tvRole: "mirror" } }),
+        snapshot: snapshot({
+          you: { isHost: true, tvRole: "mirror" },
+          tvs: [
+            { id: "tv_main0001", number: 1, role: "main", you: false },
+            { id: "tv_self0001", number: 2, role: "mirror", you: true },
+          ],
+        }),
       })
     );
+    expect(screen.getByTestId("tv-number")).toHaveTextContent("TV 2");
     fireEvent.keyDown(window, { key: "h" });
     fireEvent.click(screen.getByTestId("tv-claim-button"));
-    expect(connection.act).toHaveBeenCalledWith("tv-claim");
+    expect(connection.act).toHaveBeenCalledWith("tv-claim", {
+      tvId: "tv_self0001",
+    });
     fireEvent.click(screen.getByTestId("skip-button"));
     expect(connection.act).toHaveBeenCalledWith("skip");
   });
