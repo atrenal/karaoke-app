@@ -7,6 +7,7 @@ import {
   type RoomSnapshot,
 } from "@karaoke/shared";
 import type { CheerTicks } from "@/party/cheer-ticks";
+import { HypeBlast } from "./HypeBlast";
 
 type Floater = {
   key: number;
@@ -15,9 +16,34 @@ type Floater = {
   size: number;
   delayMs: number;
 };
-type Crowd = { floaters: Floater[]; meter: number; applause: boolean };
+export type Crowd = {
+  floaters: Floater[];
+  meter: number;
+  applause: boolean;
+  /** The song the blast count belongs to; undefined before the first tick. */
+  itemId?: string | null;
+  blasts: number;
+  /** Key of the hype blast on screen, or 0 for none. */
+  blast: number;
+};
 
-const EMPTY: Crowd = { floaters: [], meter: 0, applause: false };
+export const EMPTY_CROWD: Crowd = {
+  floaters: [],
+  meter: 0,
+  applause: false,
+  blasts: 0,
+  blast: 0,
+};
+
+/**
+ * True when a tick brings a new hype blast. The first tick a TV sees is only the
+ * baseline, so a TV that joins mid-song doesn't replay an old blast.
+ */
+export function isNewBlast(crowd: Crowd, tick: CheerTick): boolean {
+  if (crowd.itemId === undefined) return false;
+  const before = tick.queueItemId === crowd.itemId ? crowd.blasts : 0;
+  return tick.blasts > before;
+}
 
 /** One floater per this many taps in a burst, up to maxFloatersPerBurst. */
 const TAPS_PER_FLOATER = 3;
@@ -65,6 +91,9 @@ export function applyTick(
     floaters: [...crowd.floaters, ...added].slice(-CHEER_RULES.tvHeartPoolSize),
     meter: tick.meter,
     applause: tick.applause,
+    itemId: tick.queueItemId,
+    blasts: tick.blasts,
+    blast: isNewBlast(crowd, tick) ? nextKey() : crowd.blast,
   };
 }
 
@@ -74,7 +103,7 @@ export function dropFloater(crowd: Crowd, key: number): Crowd {
 }
 
 function useCrowd(ticks: CheerTicks) {
-  const [crowd, setCrowd] = useState(EMPTY);
+  const [crowd, setCrowd] = useState(EMPTY_CROWD);
   useEffect(() => {
     let key = 0;
     return ticks.subscribe(tick =>
@@ -85,7 +114,8 @@ function useCrowd(ticks: CheerTicks) {
     (key: number) => setCrowd(c => dropFloater(c, key)),
     []
   );
-  return { ...crowd, done };
+  const blastDone = useCallback(() => setCrowd(c => ({ ...c, blast: 0 })), []);
+  return { ...crowd, done, blastDone };
 }
 
 function Floaters({
@@ -126,7 +156,7 @@ function Meter({ meter }: { meter: number }) {
       <div
         data-testid="cheer-meter"
         role="meter"
-        aria-label="Crowd meter"
+        aria-label="Hype meter"
         aria-valuemin={0}
         aria-valuemax={1}
         aria-valuenow={Math.round(meter * 100) / 100}
@@ -136,7 +166,15 @@ function Meter({ meter }: { meter: number }) {
           className="absolute bottom-0 w-full rounded-full bg-gradient-to-t from-pink-500 to-yellow-300 transition-[height] duration-150"
           style={{ height: `${meter * 100}%` }}
         />
+        <div
+          aria-hidden
+          className="absolute inset-x-0 border-t-2 border-dashed border-yellow-200/80"
+          style={{ bottom: `${CHEER_RULES.hypeBlastLevel * 100}%` }}
+        />
       </div>
+      <span className="w-16 text-center text-xs font-bold uppercase leading-tight text-yellow-200">
+        Fill to blow up
+      </span>
     </div>
   );
 }
@@ -149,8 +187,10 @@ export function CrowdLayer({
   ticks: CheerTicks;
   snapshot: RoomSnapshot;
 }) {
-  const { floaters, meter, applause, done } = useCrowd(ticks);
+  const { floaters, meter, applause, blast, blasts, done, blastDone } =
+    useCrowd(ticks);
   const vote = snapshot.skipVote;
+  const singer = snapshot.currentItem?.singer.name ?? null;
   return (
     <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       <Floaters floaters={floaters} done={done} />
@@ -163,6 +203,14 @@ export function CrowdLayer({
         >
           👏 Applause! 👏
         </p>
+      )}
+      {blast > 0 && (
+        <HypeBlast
+          key={blast}
+          count={blasts}
+          singer={singer}
+          onDone={blastDone}
+        />
       )}
       {vote && vote.votes > 0 && (
         <p
