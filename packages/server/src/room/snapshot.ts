@@ -123,6 +123,7 @@ export function buildSnapshot(
       keylessSearch: ytdlpSetting(deps, state.keylessSearch),
       forceYtdlp: ytdlpSetting(deps, state.forceYtdlp),
       autoplay: state.autoplay,
+      autoDj: state.autoDj,
       soundboard: state.soundboard,
     },
   };

@@ -115,6 +115,15 @@ export const SetAutoplaySchema = z.object({
   on: z.boolean(),
 });
 
+/**
+ * Host only. Party DJ on: when the queue runs out after a song, the server plays a
+ * song related to it (same artist first) until a guest adds one.
+ */
+export const SetAutoDjSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
 /** Host only. Deletes every video the fallback fetched. */
 export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
 
@@ -271,6 +280,7 @@ export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
 export type SetForceYtdlp = z.infer<typeof SetForceYtdlpSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
+export type SetAutoDj = z.infer<typeof SetAutoDjSchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;

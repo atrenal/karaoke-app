@@ -58,3 +58,18 @@ export const QueueViewSchema = z.discriminatedUnion("scope", [
   }),
 ]);
 export type QueueView = z.infer<typeof QueueViewSchema>;
+
+/**
+ * The Party DJ: songs the server plays by itself when the queue runs out (see
+ * CONTRACT.md, "Party DJ"). Not a guest: it never joins, holds no token and isn't
+ * in `guests`. Its songs aren't scored.
+ */
+export const PARTY_DJ = {
+  guestId: "g_party-dj",
+  singer: { name: "Party DJ", avatarEmoji: "🌟", color: "#0d9488" },
+} as const;
+
+/** A song the Party DJ picked, not a guest. */
+export function isPartyDjItem(item: { guestId: string }): boolean {
+  return item.guestId === PARTY_DJ.guestId;
+}

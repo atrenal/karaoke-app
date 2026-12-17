@@ -1,7 +1,10 @@
 import { MOCK_TRACKS } from "../../packages/server/src/catalog/mock.ts";
 import { Room } from "../../packages/server/src/room/core.ts";
 import { joinGuest } from "../../packages/server/src/room/guests.ts";
-import type { Clock } from "../../packages/server/src/room/types.ts";
+import type {
+  Clock,
+  FindRelated,
+} from "../../packages/server/src/room/types.ts";
 import { resolveMockTrack } from "../../packages/server/src/catalog/mock.ts";
 import { openDb, type Db } from "../../packages/server/src/store/db.ts";
 import {
@@ -62,6 +65,7 @@ export type RoomOptions = {
   db?: Db;
   clock?: FakeClock;
   perSingerLimit?: number;
+  findRelated?: FindRelated;
 };
 
 export function makeRoom(options: RoomOptions = {}) {
@@ -73,6 +77,7 @@ export function makeRoom(options: RoomOptions = {}) {
       store: createRoomStore(db),
       resolveTrack: id =>
         id === VIDEO_YT.id ? VIDEO_YT : resolveMockTrack(id),
+      findRelated: options.findRelated,
       perSingerLimit: options.perSingerLimit ?? 3,
       bumperMs: 15_000,
       scoreMs: 15_000,

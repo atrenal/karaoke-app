@@ -57,6 +57,7 @@ export function endParty(
   room.presence.clear();
   room.votes.itemId = null;
   room.votes.voters.clear();
+  room.dj.reset();
   if (replaceCode) {
     state.roomCode = newRoomCode();
     deps.store.saveMeta(META_KEYS.roomCode, state.roomCode);
