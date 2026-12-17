@@ -17,11 +17,19 @@ export function takeCheerToken(bucket: TokenBucket, now: number) {
   });
 }
 
-/** Cheer meter after `dtMs` of decay (negative treated as 0) plus `taps` new taps. */
-export function meterStep(level: number, dtMs: number, taps: number) {
+/**
+ * Cheer meter after `dtMs` of decay (negative treated as 0) plus `taps` new taps,
+ * each worth `fillPerTap` (the hype meter passes hypeFillPerTap).
+ */
+export function meterStep(
+  level: number,
+  dtMs: number,
+  taps: number,
+  fillPerTap: number = CHEER_RULES.meterFillPerTap
+) {
   const dt = Math.max(0, dtMs);
   const decayed = level * Math.pow(0.5, dt / CHEER_RULES.meterHalfLifeMs);
-  return clamp(decayed + Math.max(0, taps) * CHEER_RULES.meterFillPerTap, 0, 1);
+  return clamp(decayed + Math.max(0, taps) * fillPerTap, 0, 1);
 }
 
 export type ApplauseState = {

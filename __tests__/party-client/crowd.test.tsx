@@ -9,7 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHEER_RULES, type CheerTick } from "@karaoke/shared";
 import { PhoneApp } from "@/components/phone/PhoneApp";
 import { TvApp } from "@/components/tv/TvApp";
-import { applyTick, floatersFor, laneLeft } from "@/components/tv/CrowdLayer";
+import {
+  EMPTY_CROWD,
+  applyTick,
+  floatersFor,
+  isNewBlast,
+  laneLeft,
+} from "@/components/tv/CrowdLayer";
+import { HYPE_BLAST_MS, makeSparks, shoutFor } from "@/components/tv/HypeBlast";
 import { CheerTicks } from "@/party/cheer-ticks";
 import { takeBatch } from "@/party/useCheering";
 import { ALICE, BOB, onStage } from "./fixtures";
@@ -58,6 +65,7 @@ const tick = (over: Partial<CheerTick> = {}): CheerTick => ({
   bursts: [{ emoji: "🔥", count: 5, guestId: BOB.id }],
   meter: 0.5,
   applause: false,
+  blasts: 0,
   ...over,
 });
 
@@ -201,7 +209,7 @@ describe("TV crowd layer", () => {
       })),
     });
     const crowd = applyTick(
-      { floaters: [], meter: 0, applause: false },
+      EMPTY_CROWD,
       many,
       () => ++key,
       () => 0.5
@@ -219,7 +227,7 @@ describe("TV crowd layer", () => {
     expect(laneLeft(0.99)).toBeCloseTo(92.8);
     let key = 0;
     const crowd = applyTick(
-      { floaters: [], meter: 0, applause: false },
+      EMPTY_CROWD,
       tick({ bursts: [{ emoji: "🔥", count: 7, guestId: BOB.id }] }),
       () => ++key,
       () => 0
@@ -237,6 +245,44 @@ describe("TV crowd layer", () => {
     expect(screen.getAllByTestId("cheer-floater")).toHaveLength(1);
     animationEnd(floaters[1]);
     expect(screen.queryByTestId("cheer-floater")).toBeNull();
+  });
+
+  it("blows up into the hype blast when the crowd fills the meter", () => {
+    vi.useFakeTimers();
+    setParty({ status: "joined", snapshot: onStage(1) }, connection);
+    render(<TvApp />);
+    act(() => connection.ticks.receive(tick({ seq: 1, blasts: 0 })));
+    expect(screen.queryByTestId("hype-blast")).toBeNull();
+    act(() => connection.ticks.receive(tick({ seq: 2, blasts: 1, meter: 0 })));
+    const blast = screen.getByTestId("hype-blast");
+    expect(blast).toHaveTextContent(shoutFor(1));
+    expect(blast).toHaveTextContent("The crowd loves");
+    act(() => vi.advanceTimersByTime(HYPE_BLAST_MS));
+    expect(screen.queryByTestId("hype-blast")).toBeNull();
+  });
+
+  it("only blasts for a new blast of the song, never on the first tick", () => {
+    const item = "q_item000001";
+    expect(isNewBlast(EMPTY_CROWD, tick({ blasts: 2 }))).toBe(false);
+    const seen = { ...EMPTY_CROWD, itemId: item, blasts: 1 };
+    expect(isNewBlast(seen, tick({ blasts: 1 }))).toBe(false);
+    expect(isNewBlast(seen, tick({ blasts: 2 }))).toBe(true);
+    expect(
+      isNewBlast(seen, tick({ queueItemId: "q_item000002", blasts: 1 }))
+    ).toBe(true);
+    expect(isNewBlast(seen, tick({ queueItemId: null, blasts: 0 }))).toBe(
+      false
+    );
+  });
+
+  it("varies the shout and sends sparks out in every direction", () => {
+    expect(shoutFor(1)).toBe("ON FIRE!");
+    expect(shoutFor(0)).toBe("ON FIRE!");
+    expect(shoutFor(6)).toBe("ON FIRE!");
+    expect(shoutFor(2)).not.toBe(shoutFor(1));
+    const sparks = makeSparks(() => 0);
+    expect(sparks).toHaveLength(36);
+    expect(sparks[0].style).toMatchObject({ "--dx": "30vw", "--dy": "0vh" });
   });
 
   it("drops out-of-order and malformed ticks until reset", () => {

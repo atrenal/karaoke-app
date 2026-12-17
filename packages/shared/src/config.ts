@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 11;
+export const CONTRACT_VERSION = 12;
 
 export const AVATARS = [
   "🎤",
@@ -121,4 +121,12 @@ export const CHEER_RULES = {
   applauseRearmLevel: 0.3,
   scoreMaxPoints: 18,
   scoreDistinctCheerersCap: 6,
+  /**
+   * The hype meter the TV shows: every tap during the song fills it (the singer's
+   * too, paused or not), and so does each soundboard sound. Not part of the score.
+   */
+  hypeFillPerTap: 0.1,
+  hypeTapsPerSound: 4,
+  /** At this level the hype meter blows up into the TV's full-screen VFX and empties. */
+  hypeBlastLevel: 0.95,
 } as const;
