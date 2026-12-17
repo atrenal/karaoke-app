@@ -65,10 +65,16 @@ export function checkVoteSkip(room: Room): boolean {
 const votingClosed = () =>
   fail(ERROR_CODES.VOTING_CLOSED, "Voting is over for that song");
 
-/** A host screen with no guest agrees: the song is vote-skipped at once. */
+/**
+ * A host screen with no guest agrees: the song is vote-skipped at once. It needs at
+ * least one eligible guest vote to agree with; without one it's a plain host skip.
+ */
 export function hostAgreeSkip(room: Room, queueItemId: string): Ack<null> {
   const item = stage(room);
   if (!item || item.id !== queueItemId) return votingClosed();
+  if (!skipVoteView(room, null)?.votes) {
+    return fail(ERROR_CODES.VOTING_CLOSED, "Nobody has voted to skip yet");
+  }
   room.finishCurrent("vote-skipped");
   return ok(null);
 }

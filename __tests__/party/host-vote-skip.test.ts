@@ -47,6 +47,15 @@ describe("host agrees to skip", () => {
     expect(room.state.phase.phase).toBe("song");
   });
 
+  it("a host screen can't agree before any guest votes", () => {
+    const { room, itemId } = singing();
+    expect(hostAgreeSkip(room, itemId)).toMatchObject({
+      code: "VOTING_CLOSED",
+      message: "Nobody has voted to skip yet",
+    });
+    expect(room.state.phase.phase).toBe("song");
+  });
+
   it("a host screen agrees for the current song only", () => {
     const { db, room, others, itemId } = singing();
     voteSkip(room, others[0], itemId);
@@ -94,12 +103,13 @@ describe("host agrees over the wire", () => {
       c.call("vote-skip", { actionId: actionId(), queueItemId });
 
     expect(await vote(admin)).toMatchObject({ code: "NOT_JOINED" });
+    await admin.call("set-pin", { pin: "1234" });
+    expect(await vote(admin)).toMatchObject({ code: "VOTING_CLOSED" });
     expect(await vote(bob)).toMatchObject({ ok: true });
     const seen = await admin.waitFor(s => (s.skipVote?.votes ?? 0) === 1);
     expect(seen.skipVote).toMatchObject({ votes: 1, needed: 2 });
     expect(seen.phase.phase).toBe("song");
 
-    await admin.call("set-pin", { pin: "1234" });
     expect(await vote(admin)).toEqual({ ok: true, data: null });
     // Vote-skipped songs are rated (host skips aren't).
     const score = await admin.waitFor(s => s.phase.phase === "score");

@@ -462,7 +462,8 @@ see the empty lobby, with the new code if there is one.
   recorded as `vote-skipped` like a quorum skip. A host who also joined as a phone guest
   votes as that guest (still not on their own song), and the vote ends the song. An
   admin or TV screen with host rights and no guest sends `vote-skip` to agree; without
-  host rights it gets `NOT_JOINED`. Host screens offer "Agree and skip" once a guest
+  host rights it gets `NOT_JOINED`, and with no eligible guest vote yet it gets
+  `VOTING_CLOSED` (that's what plain host skip is for, unscored). Host screens offer "Agree and skip" once a guest
   has voted, next to the plain host skip.
 
 ## Cheering

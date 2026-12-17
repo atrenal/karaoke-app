@@ -49,6 +49,7 @@ describe("host agrees to a skip vote", () => {
         queueItemId: "q_item000001",
       })
     );
+    expect(screen.getByTestId("agree-skip-button")).toBeDisabled();
   });
 
   it("says when the server refuses", async () => {
@@ -65,6 +66,7 @@ describe("host agrees to a skip vote", () => {
     expect(await screen.findByTestId("host-action-error")).toHaveTextContent(
       "Voting is over"
     );
+    expect(screen.getByTestId("agree-skip-button")).toBeEnabled();
   });
 
   it("stays hidden until a guest votes", () => {
