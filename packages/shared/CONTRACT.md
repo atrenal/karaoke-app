@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **11** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **12** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -491,9 +491,10 @@ see the empty lobby, with the new code if there is one.
 
 ## Soundboard
 
-- Guests play short sounds on the TV: `applause`, `airhorn`, `drumroll` and `rimshot`
-  (`SOUNDS`). The TV makes them itself with the Web Audio API, so there are no sound
-  files.
+- Guests play short sounds on the TV: `applause`, `cheer`, `airhorn`, `drumroll`,
+  `rimshot`, `scratch`, `laugh`, `ooh`, `tada` and `trombone` (`SOUNDS`). Each is a
+  CC0 recording served at `/sounds/<sound>.mp3` (credits in `public/sounds/CREDITS.md`);
+  the TV fetches and decodes them once and plays them with the Web Audio API.
 - **Off by default.** The host turns it on or off with `set-soundboard`
   (`{ actionId, enabled }`, host only). The setting is stored in SQLite meta and shows
   in `rules.soundboard`. Phones show the buttons only while it is on.
