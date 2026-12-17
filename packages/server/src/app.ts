@@ -19,7 +19,7 @@ import { attachGateway, type Gateway } from "./net/gateway.ts";
 import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
 import { findByToken } from "./room/guests.ts";
-import type { Track } from "@karaoke/shared";
+import { BUMPER_MIN_MS, type Track } from "@karaoke/shared";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
 import { createRoomStore, loadRoom } from "./store/repo.ts";
@@ -138,6 +138,7 @@ export function createParty(options: PartyOptions): Party {
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,
       graceMs: scaledGraceMs(config),
+      bumperMinMs: Math.round(BUMPER_MIN_MS * config.timeScale),
       roomCode: config.roomCode,
     },
     loadRoom(db)

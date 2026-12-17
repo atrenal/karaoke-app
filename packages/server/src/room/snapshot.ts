@@ -119,6 +119,7 @@ export function buildSnapshot(
       approvalRequired: state.approvalRequired,
       videoFallback: ytdlpSetting(deps, state.videoFallback),
       videoCacheBytes: deps.videos?.bytes ?? 0,
+      videoCacheSongs: state.videoCacheSongs,
       keylessSearch: ytdlpSetting(deps, state.keylessSearch),
       forceYtdlp: ytdlpSetting(deps, state.forceYtdlp),
       autoplay: state.autoplay,

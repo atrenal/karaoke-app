@@ -251,6 +251,13 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   failed or cancelled download leaves no file behind.
 - `download` is only ever about the song on stage (from its bumper with force
   yt-dlp), and null otherwise: `url` is null while `fetching` and set once `ready`.
+  While `fetching`, `progress` (0 to 1, optional) says how far yt-dlp has got; it
+  moves in steps of at least 2%. The TV shows it as a progress bar on the bumper and
+  on its waiting screen.
+- `set-video-cache-songs` (host only, `{ songs }`, 1 to 50, stored in SQLite; 5 by
+  default, shown as `rules.videoCacheSongs`): the cache keeps that many of the most
+  recently played copies, besides the song on stage and the next one, and deletes
+  the rest after each download.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
@@ -264,6 +271,11 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   YouTube's embedded player from 0; an `error` from that player fails it. It works
   whether or not `videoFallback` is on. Switching it on during a YouTube song's
   bumper fetches that song; a song already singing keeps playing as it is.
+- **Next-song prefetch.** With force yt-dlp on, once the song on stage has its copy
+  (or needs none), during `song` and `score` the server fetches the next pending
+  YouTube song, so its bumper finds the copy ready. It never runs while the song on
+  stage waits for its own download, and a failed prefetch is only logged: the
+  song's bumper tries again.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 
@@ -362,6 +374,12 @@ any phase → stopped (host stop) → bumper (host play)
   `durations.scoreMs`) and `endsAt` set. A length of 0 skips that phase: the next song
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
+- **The bumper ends once the video is ready.** `durations.bumperMs` is the longest it
+  lasts. A song that needs no download (mock, embedded YouTube, a copy already
+  fetched) starts after `BUMPER_MIN_MS` (3 s, scaled by `KARAOKE_TIME_SCALE`); a song
+  whose copy is still `fetching` waits the full length, and starts as soon as the copy
+  becomes `ready` (after that minimum). `endsAt` always shows the bumper's real end,
+  so the TV's countdown matches.
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
   `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 5 s for
   the bumper and 6 s for the score). They apply from the next phase on; the one running keeps its `endsAt`. They
@@ -376,7 +394,10 @@ any phase → stopped (host stop) → bumper (host play)
   `pending`, and the song that was on stage is first, at position 1. Nothing plays
   until the host presses play, which starts that song's bumper.
 - Play, pause, seek and restart re-anchor the clock. Seeks are clamped to
-  `[0, duration − 1]` (`clampSeek`) and keep the play/pause state.
+  `[0, duration − 1]` (`clampSeek`) and keep the play/pause state. `play` while the
+  song already plays re-anchors at the current position too: the new clock makes
+  every TV try to start its video again, so the host's phone can start a video the
+  TV's browser didn't.
 - **ETAs** (`etaAt` in `add-song` replies and in `mine`) are null while the room is
   stopped or the song on stage is paused, because any estimate would be wrong.
 

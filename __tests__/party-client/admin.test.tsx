@@ -313,6 +313,7 @@ describe("host helpers", () => {
         approvalRequired: true,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        videoCacheSongs: 5,
         keylessSearch: "unavailable",
         forceYtdlp: "unavailable",
         autoplay: true,

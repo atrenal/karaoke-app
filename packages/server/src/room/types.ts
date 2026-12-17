@@ -35,6 +35,8 @@ export type RoomState = {
   keylessSearch: boolean;
   /** The host chose to play every YouTube song from a yt-dlp copy (fallback.ts). */
   forceYtdlp: boolean;
+  /** Played videos the yt-dlp cache keeps (prefetch.ts). */
+  videoCacheSongs: number;
   /** A forced song yt-dlp couldn't give us, now in the embedded player. Memory only. */
   embedBackupItemId: string | null;
   /** The fallback's work on the song on stage. Memory only. */
@@ -97,6 +99,7 @@ export const META_KEYS = {
   videoFallback: "video_fallback",
   keylessSearch: "keyless_search",
   forceYtdlp: "force_ytdlp",
+  videoCacheSongs: "video_cache_songs",
   autoplay: "autoplay",
   heldByHost: "held_by_host",
 } as const;
@@ -118,6 +121,8 @@ export type RoomDeps = {
   bumperMs: number;
   scoreMs: number;
   graceMs: number;
+  /** Shortest "up next" screen once the video is ready (scaled in tests). */
+  bumperMinMs?: number;
   /** From ROOM_CODE: replaces the stored room code. */
   roomCode?: string | null;
 };

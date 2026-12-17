@@ -11,7 +11,7 @@ import {
 import { AvatarInputSchema, GuestNameSchema } from "./guest.ts";
 import { TrackIdSchema } from "./track.ts";
 import { SCREENS } from "./snapshot.ts";
-import { PHASE_DURATIONS_MS } from "./config.ts";
+import { PHASE_DURATIONS_MS, VIDEO_CACHE_SONGS } from "./config.ts";
 
 // Client -> server payloads. Every one is acked ({ok,data} | {ok:false,code,message})
 // except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
@@ -116,6 +116,15 @@ export const SetAutoplaySchema = z.object({
 
 /** Host only. Deletes every video the fallback fetched. */
 export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
+
+/**
+ * Host only. How many played videos the yt-dlp cache keeps (oldest go first),
+ * besides the song on stage and the next one. 5 by default.
+ */
+export const SetVideoCacheSongsSchema = z.object({
+  actionId: ActionIdSchema,
+  songs: z.number().int().min(VIDEO_CACHE_SONGS.min).max(VIDEO_CACHE_SONGS.max),
+});
 
 /**
  * Host only. On: with no YouTube API key, guests search YouTube by name through
@@ -263,6 +272,7 @@ export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
 export type SetForceYtdlp = z.infer<typeof SetForceYtdlpSchema>;
+export type SetVideoCacheSongs = z.infer<typeof SetVideoCacheSongsSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;

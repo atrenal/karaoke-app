@@ -15,6 +15,7 @@ import type { LoadedRoom } from "../store/load.ts";
 import { autoplayResume, holdForHost } from "./autoplay.ts";
 import { bootState } from "./boot.ts";
 import { fetchIfForced } from "./fallback.ts";
+import { bumperDeadline, prefetchNext, trimCache } from "./prefetch.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
@@ -86,6 +87,8 @@ export class Room {
       bumperMs: deps.bumperMs,
       scoreMs: deps.scoreMs,
     });
+    // The next song's video downloads while this one plays (yt-dlp first).
+    this.onChange(() => prefetchNext(this));
   }
 
   now(): number {
@@ -154,6 +157,7 @@ export class Room {
       endsAt: this.now() + this.state.durations.bumperMs,
     });
     fetchIfForced(this, onStage);
+    trimCache(this);
   }
 
   startSong(): void {
@@ -229,6 +233,7 @@ export class Room {
 
   private deadline(): number | null {
     const { phase, endsAt } = this.state.phase;
+    if (phase === "bumper") return bumperDeadline(this);
     if (phase !== "song" || endsAt === null) return endsAt;
     const mock = this.current()?.track.source === "mock";
     if (mock) return endsAt;
@@ -244,6 +249,8 @@ export class Room {
     this.phaseTimer = null;
     const at = this.deadline();
     if (at === null) return;
+    // The TV's countdown follows the bumper's real end (prefetch.ts).
+    if (this.state.phase.phase === "bumper") this.state.phase.endsAt = at;
     const delay = Math.max(0, at - this.now());
     this.phaseTimer = this.deps.clock.setTimeout(
       () => this.deps.store.atomic(() => this.onDeadline()),

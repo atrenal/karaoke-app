@@ -11,6 +11,7 @@
 // of party).
 import { ok, type Ack, type QueueItem } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import { trimCache, watchProgress } from "./prefetch.ts";
 import { META_KEYS } from "./types.ts";
 
 /** The song on stage is still this item, singing. */
@@ -57,6 +58,7 @@ function giveUp(room: Room, itemId: string, forced: boolean, error: Error) {
   room.deps.log?.("[videos] Playing it in YouTube's player instead");
   room.state.download = null;
   room.state.embedBackupItemId = itemId;
+  room.schedule();
   room.changed();
   playFromStart(room, itemId);
 }
@@ -76,7 +78,10 @@ function ready(room: Room, itemId: string, forced: boolean, file: string) {
     status: "ready",
     url: `/media/video/${file}`,
   };
+  // A song in its bumper can start now (prefetch.ts, bumperDeadline).
+  room.schedule();
   room.changed();
+  trimCache(room);
   playFromStart(room, itemId);
 }
 
@@ -88,7 +93,15 @@ function holdAtStart(room: Room, itemId: string): void {
 
 function startFetch(room: Room, item: QueueItem, forced: boolean): void {
   const videos = room.deps.videos!;
-  room.state.download = { queueItemId: item.id, status: "fetching", url: null };
+  const progress = videos.progressOf?.(item.track.sourceId) ?? 0;
+  room.state.download = {
+    queueItemId: item.id,
+    status: "fetching",
+    url: null,
+    progress,
+  };
+  watchProgress(room);
+  room.schedule();
   room.changed();
   holdAtStart(room, item.id);
   // Once the song leaves the stage, its download is no use: stop it.

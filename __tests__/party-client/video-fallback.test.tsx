@@ -28,6 +28,7 @@ describe("VideoFallback", () => {
             videoFallback: "off",
             forceYtdlp: "off",
             videoCacheBytes: 300 * 1024 * 1024,
+            videoCacheSongs: 5,
           },
         })}
       />
@@ -42,6 +43,12 @@ describe("VideoFallback", () => {
     fireEvent.click(screen.getByTestId("force-ytdlp-toggle"));
     expect(connection.act).toHaveBeenLastCalledWith("set-force-ytdlp", {
       on: true,
+    });
+    fireEvent.change(screen.getByTestId("video-cache-songs"), {
+      target: { value: "10" },
+    });
+    expect(connection.act).toHaveBeenLastCalledWith("set-video-cache-songs", {
+      songs: 10,
     });
     expect(formatBytes(0)).toBe("0 B");
     expect(formatBytes(1000)).toBe("under 1 MB");
@@ -74,6 +81,54 @@ describe("LocalVideoLayer", () => {
       />
     );
     expect(screen.getByTestId("local-video-fetching")).toBeVisible();
+    // No progress from yt-dlp yet: the bar slides.
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute(
+      "aria-valuenow"
+    );
+  });
+
+  it("fills the progress bar as the copy downloads", () => {
+    const snap = withDownload(null);
+    snap.download = { ...snap.download!, status: "fetching", progress: 0.42 };
+    render(
+      <LocalVideoLayer snapshot={snap} serverNow={NOW} report={vi.fn()} />
+    );
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "42"
+    );
+    expect(screen.getByTestId("local-video-fetching")).toHaveTextContent("42%");
+  });
+
+  it("starts muted with a hint, without a tap, until sound is allowed", async () => {
+    Object.defineProperty(navigator, "userActivation", {
+      value: { hasBeenActive: false },
+      configurable: true,
+    });
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
+    try {
+      render(
+        <LocalVideoLayer
+          snapshot={withDownload("/media/video/dQw4w9WgXcQ.mp4")}
+          serverNow={NOW}
+          report={vi.fn()}
+        />
+      );
+      await act(async () => {});
+      const video = screen.getByTestId("local-video") as HTMLVideoElement;
+      expect(play).toHaveBeenCalled();
+      expect(video.muted).toBe(true);
+      expect(screen.getByTestId("youtube-sound-hint")).toBeVisible();
+      expect(screen.queryByTestId("local-video-unblock")).toBeNull();
+      fireEvent.keyDown(window, { key: "Enter" });
+      expect(screen.queryByTestId("youtube-sound-hint")).toBeNull();
+      expect(video.muted).toBe(false);
+    } finally {
+      play.mockRestore();
+      delete (navigator as { userActivation?: unknown }).userActivation;
+    }
   });
 
   it("plays the copy on the clock and reports its end and failures", async () => {
