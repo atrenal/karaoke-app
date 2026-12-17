@@ -35,7 +35,7 @@ import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
-import { voteSkip } from "../room/vote-skip.ts";
+import { hostAgreeSkip, voteSkip } from "../room/vote-skip.ts";
 import type { SlidingWindow } from "./limits.ts";
 
 /** Per-socket state. */
@@ -194,8 +194,12 @@ export const HANDLERS: Handlers = {
     moveSong(room, p.queueItemId, p.beforeId),
   [CLIENT_EVENTS.playback]: (_ctx, p, { room }) => playback(room, p),
   [CLIENT_EVENTS.skip]: (_ctx, _p, { room }) => hostSkip(room),
-  [CLIENT_EVENTS.voteSkip]: (ctx, p, { room }) =>
-    asGuest(ctx, id => voteSkip(room, id, p.queueItemId)),
+  // A host's vote skips at once; a host screen that isn't a guest agrees directly.
+  [CLIENT_EVENTS.voteSkip]: (ctx, p, { room, isHost }) => {
+    const host = isHost(ctx);
+    if (!ctx.guestId && host) return hostAgreeSkip(room, p.queueItemId);
+    return asGuest(ctx, id => voteSkip(room, id, p.queueItemId, host));
+  },
   // Unacked and lossy: a batch from a TV or admin screen, or one over the guest's
   // rate limit, is dropped silently.
   [CLIENT_EVENTS.cheer]: (ctx, p, { room }) => {
