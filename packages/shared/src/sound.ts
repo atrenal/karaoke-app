@@ -1,9 +1,20 @@
-// The soundboard: guests play short sounds on the main TV. Off until the host turns
+// The soundboard: guests play short recorded sounds on the main TV. Off until the host turns
 // it on; lossy and rate-limited like cheering.
 import { z } from "zod";
 import { ActionIdSchema, GuestIdSchema } from "./ids.ts";
 
-export const SOUNDS = ["applause", "airhorn", "drumroll", "rimshot"] as const;
+export const SOUNDS = [
+  "applause",
+  "cheer",
+  "airhorn",
+  "drumroll",
+  "rimshot",
+  "scratch",
+  "laugh",
+  "ooh",
+  "tada",
+  "trombone",
+] as const;
 export type Sound = (typeof SOUNDS)[number];
 
 /** Button label and icon for each sound, shared by the phone and the TV. */
@@ -11,9 +22,15 @@ export const SOUND_LABELS: Readonly<
   Record<Sound, { icon: string; name: string }>
 > = {
   applause: { icon: "👏", name: "Applause" },
+  cheer: { icon: "🙌", name: "Cheer" },
   airhorn: { icon: "📯", name: "Air horn" },
   drumroll: { icon: "🥁", name: "Drum roll" },
   rimshot: { icon: "🎭", name: "Ba-dum-tss" },
+  scratch: { icon: "💿", name: "Scratch" },
+  laugh: { icon: "😂", name: "Laugh" },
+  ooh: { icon: "😮", name: "Oooh" },
+  tada: { icon: "🎉", name: "Ta-da" },
+  trombone: { icon: "🎺", name: "Sad trombone" },
 };
 
 export const SOUNDBOARD_RULES = {
