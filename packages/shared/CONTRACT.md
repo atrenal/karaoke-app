@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **12** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **16** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -383,7 +383,7 @@ any phase → stopped (host stop) → bumper (host play)
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
 - **The bumper ends once the video is ready.** `durations.bumperMs` is the longest it
-  lasts. A song that needs no download (mock, embedded YouTube, a copy already
+  lasts. A song that needs no download (mock, local, embedded YouTube, a copy already
   fetched) starts after `BUMPER_MIN_MS` (3 s, scaled by `KARAOKE_TIME_SCALE`); a song
   whose copy is still `fetching` waits the full length, and starts as soon as the copy
   becomes `ready` (after that minimum). `endsAt` always shows the bumper's real end,

@@ -235,6 +235,7 @@ describe("getting the next video ready", () => {
     hostSkip(room);
     expect(videos.cancel.mock.calls).toContainEqual(["abc123"]);
     expect(videos.cancel.mock.calls.every(c => c[0] !== undefined)).toBe(true);
+    expect(videos.cancel.mock.calls).not.toContainEqual(["def456"]);
   });
 
   it("a Clear before any prefetch started isn't undone by one", async () => {
