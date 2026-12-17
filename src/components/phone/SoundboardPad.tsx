@@ -45,7 +45,7 @@ export function SoundboardPad({
       <h2 className="mb-1 text-xs uppercase tracking-wide text-gray-400">
         Sounds on the TV
       </h2>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-2">
         {SOUNDS.map(sound => (
           <button
             key={sound}
@@ -53,7 +53,7 @@ export function SoundboardPad({
             data-testid="sound-button"
             onClick={() => play(sound)}
             disabled={resting}
-            className="flex touch-manipulation select-none flex-col items-center rounded-xl bg-white/10 py-1 text-xs transition-opacity disabled:opacity-40 focus:ring-2 focus:ring-purple-400"
+            className="flex touch-manipulation select-none flex-col items-center rounded-xl bg-white/10 px-0.5 py-1 text-center text-xs leading-tight transition-opacity disabled:opacity-40 focus:ring-2 focus:ring-purple-400"
           >
             <span aria-hidden className="text-xl">
               {SOUND_LABELS[sound].icon}
