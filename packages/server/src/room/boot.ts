@@ -51,6 +51,7 @@ export function bootState(
     embedBackupItemId: null,
     autoplay: meta.autoplay,
     heldByHost: meta.heldByHost,
+    autoDj: meta.autoDj,
     soundboard: meta.soundboard,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,

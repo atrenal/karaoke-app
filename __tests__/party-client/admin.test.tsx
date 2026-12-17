@@ -318,6 +318,7 @@ describe("host helpers", () => {
         keylessSearch: "unavailable",
         forceYtdlp: "unavailable",
         autoplay: true,
+        autoDj: true,
       },
     });
     act(() => setParty({ status: "joined", snapshot: waiting }, connection));

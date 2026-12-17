@@ -83,6 +83,12 @@ export const MIGRATIONS: readonly string[] = [
      times INTEGER NOT NULL,
      last_added_at INTEGER NOT NULL
    );`,
+  // v7: the Party DJ (room/auto-dj.ts) sings songs nobody queued. Its row exists
+  // for the queue's and history's foreign keys; it has left, so it never loads as
+  // a guest, and its token hash matches no token.
+  `INSERT OR IGNORE INTO guests
+     (id, token_hash, name, avatar, color, joined_at, last_seen_at, left_at)
+   VALUES ('g_party-dj', 'party-dj', 'Party DJ', '🌟', '#0d9488', 0, 0, 0);`,
 ];
 
 export type Db = DatabaseSync;

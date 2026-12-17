@@ -291,6 +291,7 @@ describe("PhoneApp", () => {
         videoCacheSongs: 5,
         keylessSearch: "unavailable",
         autoplay: true,
+        autoDj: true,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);

@@ -12,7 +12,7 @@ import {
 import { AvatarInputSchema, GuestNameSchema } from "./guest.ts";
 import { TrackIdSchema } from "./track.ts";
 import { SCREENS } from "./snapshot.ts";
-import { PHASE_DURATIONS_MS, VIDEO_CACHE_SONGS } from "./config.ts";
+import { PHASE_DURATIONS_MS } from "./config.ts";
 
 // Client -> server payloads. Every one is acked ({ok,data} | {ok:false,code,message})
 // except cheer. Mutating intents carry an actionId; a repeat gets the first answer.
@@ -98,15 +98,6 @@ export const SetApprovalSchema = z.object({
 });
 
 /**
- * Host only. On: a YouTube video that refuses to play embedded is fetched with
- * yt-dlp and played from the server instead of failing. Off by default.
- */
-export const SetVideoFallbackSchema = z.object({
-  actionId: ActionIdSchema,
-  on: z.boolean(),
-});
-
-/**
  * Host only. Autoplay on: songs never wait for the host. A server restart, or a
  * song added while stopped, starts the next song by itself.
  */
@@ -115,33 +106,11 @@ export const SetAutoplaySchema = z.object({
   on: z.boolean(),
 });
 
-/** Host only. Deletes every video the fallback fetched. */
-export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
-
 /**
- * Host only. How many played videos the yt-dlp cache keeps (oldest go first),
- * besides the song on stage and the next one. 5 by default.
+ * Host only. Party DJ on: when the queue runs out after a song, the server plays a
+ * song related to it (same artist first) until a guest adds one.
  */
-export const SetVideoCacheSongsSchema = z.object({
-  actionId: ActionIdSchema,
-  songs: z.number().int().min(VIDEO_CACHE_SONGS.min).max(VIDEO_CACHE_SONGS.max),
-});
-
-/**
- * Host only. On: with no YouTube API key, guests search YouTube by name through
- * yt-dlp. Off by default.
- */
-export const SetKeylessSearchSchema = z.object({
-  actionId: ActionIdSchema,
-  on: z.boolean(),
-});
-
-/**
- * Host only. On ("yt-dlp first"): every YouTube song is fetched with yt-dlp as its
- * bumper starts and plays from the server's copy; YouTube's embedded player is the
- * backup when yt-dlp or the copy fails. Off by default.
- */
-export const SetForceYtdlpSchema = z.object({
+export const SetAutoDjSchema = z.object({
   actionId: ActionIdSchema,
   on: z.boolean(),
 });
@@ -277,10 +246,8 @@ export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
-export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
-export type SetForceYtdlp = z.infer<typeof SetForceYtdlpSchema>;
-export type SetVideoCacheSongs = z.infer<typeof SetVideoCacheSongsSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
+export type SetAutoDj = z.infer<typeof SetAutoDjSchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;

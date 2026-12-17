@@ -9,6 +9,7 @@ import {
   createRemoteSearch,
   type RemoteSearch,
 } from "./catalog/remote-search.ts";
+import { createRelatedFinder } from "./catalog/related.ts";
 import { Songbook } from "./catalog/songbook.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
 import { createYtDlpSearch } from "./catalog/ytdlp-search.ts";
@@ -134,6 +135,11 @@ export function createParty(options: PartyOptions): Party {
       videos,
       log: message => console.warn(message),
       onQueued: catalog.queued,
+      findRelated: createRelatedFinder({
+        youtube,
+        songbook,
+        log: message => console.warn(message),
+      }),
       perSingerLimit: config.perSingerLimit,
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,

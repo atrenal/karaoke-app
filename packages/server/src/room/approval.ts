@@ -8,6 +8,7 @@ import {
   type Ack,
   type QueueItem,
 } from "@karaoke/shared";
+import { makeWayForGuests } from "./auto-dj.ts";
 import { autoplayResume, holdForHost } from "./autoplay.ts";
 import type { Room } from "./core.ts";
 import { insertPending } from "./queue-ops.ts";
@@ -26,12 +27,13 @@ export function enqueue(room: Room, item: QueueItem): void {
 }
 
 /**
- * After songs join the queue: an idle room starts the first one. A stopped one
- * drops the host's hold and, with autoplay on, starts once a main TV is there.
+ * After songs join the queue: an idle room starts the first one, and so does one
+ * playing a Party DJ song, which gives way. A stopped one drops the host's hold
+ * and, with autoplay on, starts once a main TV is there.
  */
 export function queued(room: Room): void {
   const { phase } = room.state.phase;
-  if (phase === "lobby") return room.startNext();
+  if (makeWayForGuests(room) || phase === "lobby") return room.startNext();
   if (phase === "stopped") holdForHost(room, false);
   if (!autoplayResume(room)) room.changed();
 }

@@ -286,6 +286,7 @@ describe("snapshots", () => {
         keylessSearch: "unavailable",
         forceYtdlp: "unavailable",
         autoplay: true,
+        autoDj: true,
         soundboard: false,
       },
     };

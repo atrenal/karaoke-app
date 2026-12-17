@@ -45,6 +45,8 @@ export type RoomState = {
   autoplay: boolean;
   /** The host pressed Stop: autoplay waits until a song is added. Stored. */
   heldByHost: boolean;
+  /** Party DJ: a related song plays when the queue runs out (auto-dj.ts). */
+  autoDj: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
   lastScore: LastScore | null;
@@ -68,6 +70,15 @@ export const realClock: Clock = {
 
 /** Looks up a track by id. Mock now; YouTube and local sources plug in later. */
 export type TrackResolver = (trackId: string) => Track | undefined;
+
+/**
+ * A song like `seed` for the Party DJ, or null. `played` are the party's recent
+ * songs, newest last: the answer is none of them.
+ */
+export type FindRelated = (
+  seed: Track,
+  played: readonly Track[]
+) => Promise<Track | null>;
 
 /** Persistence the room writes through. Implemented over SQLite in store/repo.ts. */
 export type RoomStore = {
@@ -102,6 +113,7 @@ export const META_KEYS = {
   videoCacheSongs: "video_cache_songs",
   autoplay: "autoplay",
   heldByHost: "held_by_host",
+  autoDj: "auto_dj",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 
@@ -113,6 +125,8 @@ export type RoomDeps = {
   /** yt-dlp, for videos YouTube won't play embedded (fallback.ts). */
   videos?: VideoFetcher;
   log?: (message: string) => void;
+  /** A song like the seed that hasn't played lately, for the Party DJ (auto-dj.ts). */
+  findRelated?: FindRelated;
   /** A song joined the queue (the songbook keeps YouTube ones). */
   onQueued?: (track: Track) => void;
   /** 0 means no limit. */

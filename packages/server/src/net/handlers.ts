@@ -29,6 +29,7 @@ import {
   setKeylessSearch,
   setVideoFallback,
 } from "../room/fallback.ts";
+import { setAutoDj } from "../room/auto-dj.ts";
 import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
 import { setVideoCacheSongs } from "../room/prefetch.ts";
 import { requeueSong } from "../room/requeue.ts";
@@ -245,6 +246,7 @@ export const HANDLERS: Handlers = {
   [CLIENT_EVENTS.setForceYtdlp]: (_ctx, p, { room }) =>
     setForceYtdlp(room, p.on),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
+  [CLIENT_EVENTS.setAutoDj]: (_ctx, p, { room }) => setAutoDj(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>
