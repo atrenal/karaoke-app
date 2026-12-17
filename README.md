@@ -48,11 +48,20 @@ Three screens, all served by one process:
   often, so update the image (or your own yt-dlp) when copies stop working. Copies
   are deleted when the party ends, or with **Clear downloaded videos**, and never
   take more than `VIDEO_CACHE_MB`.
-- **Sound:** videos start on their own, muted, because browsers only let a page
-  play sound after someone clicks or presses a key on it. The TV shows a hint until
-  then; one click or key press per page load turns the sound on for every song after.
-  For a TV that should never need it, start Chrome with
+- **Sound:** videos (YouTube's player and yt-dlp copies alike) start on their own,
+  muted if they must, so the TV never waits for a tap. If a TV's video still
+  doesn't start, **Start on TV** on the host's phone makes every TV try again. Browsers only let a page play
+  sound after someone clicks or presses a key on it, unless the site is allowed to
+  autoplay sound: the TV checks, and starts with sound when it may. Otherwise it
+  shows a hint until one click or key press turns the sound on for every song after.
+  For a TV that should never need it, allow sound/autoplay for the party's address
+  in the browser's site settings, or start Chrome with
   `--autoplay-policy=no-user-gesture-required` (for example in a kiosk shortcut).
+- **Smooth starts with yt-dlp first:** the next song downloads while the current one
+  plays, and the "up next" screen ends as soon as its video is ready (3 s at least,
+  the host's bumper length at most). While a copy downloads, the TV shows a progress
+  bar. The cache keeps the 5 most recently played copies (the host can change it),
+  besides the song playing and the next one.
 
 ## How it works
 

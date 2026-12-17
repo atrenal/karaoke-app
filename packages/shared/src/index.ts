@@ -15,6 +15,7 @@ export * from "./cheer.ts";
 export * from "./sound.ts";
 export * from "./snapshot.ts";
 export * from "./intents.ts";
+export * from "./video-intents.ts";
 export * from "./events.ts";
 export * from "./rules.ts";
 export * from "./queue-rules.ts";

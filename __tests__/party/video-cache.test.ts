@@ -1,6 +1,13 @@
 // @vitest-environment node
 // The yt-dlp cache: one download at a time, nothing partial left behind.
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,6 +16,7 @@ import {
   runCommand,
   type Run,
 } from "../../packages/server/src/media/video-cache.ts";
+import { progressTracker } from "../../packages/server/src/media/run.ts";
 
 const ID = "dQw4w9WgXcQ";
 const OTHER = "AAAAAAAAAAA";
@@ -44,6 +52,8 @@ function cache(mode: Mode = "ok", maxBytes = 1e9) {
     cache: new YtDlpCache({ dir, bin: "yt-dlp", maxBytes, run: yt.run }),
   };
 }
+
+const statMtime = (path: string) => statSync(path).mtimeMs;
 
 const listing = (dir: string) => readdirSync(dir).filter(n => n !== ".partial");
 
@@ -162,5 +172,93 @@ describe("YtDlpCache", () => {
     setTimeout(() => abort.abort(), 50);
     expect((await running).code).not.toBe(0);
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("keeps the most recently used copies, the ones in use and the download", () => {
+    const { dir, cache: c } = cache();
+    const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
+    ids.forEach((id, i) => {
+      writeFileSync(join(dir, `${id}.mp4`), Buffer.alloc(10));
+      utimesSync(join(dir, `${id}.mp4`), 1000 + i, 1000 + i);
+    });
+    c.trim(1, ["aaaaaaaaaaa"]);
+    expect(listing(dir).sort()).toEqual(["aaaaaaaaaaa.mp4", "ddddddddddd.mp4"]);
+  });
+
+  it("reports progress from yt-dlp's lines, and plays a cached copy as recent", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "videos-"));
+    const run: Run = async (bin, args, _t, _s, onLine) => {
+      if (bin === "ffmpeg") return { code: 1, stderr: "" };
+      if (args.includes("--version")) return { code: 0, stderr: "" };
+      onLine?.("[download]  50.0% of 10.00MiB at 1.00MiB/s ETA 00:05");
+      const out = args[args.indexOf("-o") + 1].replace("%(ext)s", "mp4");
+      writeFileSync(out, Buffer.alloc(10));
+      return { code: 0, stderr: "" };
+    };
+    const c = new YtDlpCache({ dir, bin: "yt-dlp", maxBytes: 1e9, run });
+    await c.probe();
+    const seen: [string, number][] = [];
+    c.onProgress((id, f) => seen.push([id, f]));
+    const job = c.fetch(ID);
+    expect(c.progressOf(ID)).toBe(0.5);
+    expect(c.progressOf(OTHER)).toBeNull();
+    await job;
+    expect(seen).toEqual([[ID, 0.5]]);
+    utimesSync(join(dir, `${ID}.mp4`), 1000, 1000);
+    await c.fetch(ID);
+    expect(Date.now() - statMtime(join(dir, `${ID}.mp4`))).toBeLessThan(60_000);
+  });
+});
+
+describe("YtDlpCache in use", () => {
+  it("never lets the size cap delete a copy in use, and rate-limits prefetches", async () => {
+    const { dir, yt, cache: c } = cache("ok", 1500);
+    await c.probe();
+    writeFileSync(join(dir, `${OTHER}.mp4`), Buffer.alloc(1000));
+    utimesSync(join(dir, `${OTHER}.mp4`), 1000, 1000);
+    await c.fetch(ID, { keep: [OTHER], background: true });
+    expect(listing(dir).sort()).toEqual([`${OTHER}.mp4`, `${ID}.mp4`].sort());
+    const args = yt.calls.at(-1)!;
+    expect(args).toContain("--limit-rate");
+    // Without the keep list, the oldest copy goes to make room.
+    const third = "CCCCCCCCCCC";
+    await c.fetch(third);
+    expect(listing(dir)).not.toContain(`${OTHER}.mp4`);
+    expect(yt.calls.at(-1)).not.toContain("--limit-rate");
+  });
+
+  it("cancels only the named download", async () => {
+    const { cache: c } = cache("hang");
+    await c.probe();
+    const job = c.fetch(ID);
+    c.cancel(OTHER);
+    expect(c.progressOf(ID)).toBe(0);
+    c.cancel(ID);
+    await expect(job).rejects.toThrow("cancelled");
+  });
+});
+
+describe("progressTracker", () => {
+  it("weighs the picture and the sound, and never goes back", () => {
+    const seen: number[] = [];
+    const track = progressTracker(true, f => seen.push(f));
+    for (const line of [
+      "[youtube] dQw4w9WgXcQ: Downloading webpage",
+      "[download]  10.0% of 50MiB",
+      "[download]  10.0% of 50MiB",
+      "[download] 100% of 50MiB",
+      "[download]   0.0% of 5MiB",
+      "[download]  50.0% of 5MiB",
+      "[download] 100.0% of 5MiB",
+    ])
+      track(line);
+    expect(seen).toEqual([0.09, 0.9, 0.95, 1]);
+  });
+
+  it("counts a single file as the whole download", () => {
+    const seen: number[] = [];
+    const track = progressTracker(false, f => seen.push(f));
+    track("[download]  42.7% of ~ 3.00MiB at 1MiB/s");
+    expect(seen).toEqual([0.42]);
   });
 });

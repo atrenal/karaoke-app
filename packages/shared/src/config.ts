@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 15;
+export const CONTRACT_VERSION = 16;
 
 export const AVATARS = [
   "🎤",
@@ -130,3 +130,9 @@ export const CHEER_RULES = {
   /** At this level the hype meter blows up into the TV's full-screen VFX and empties. */
   hypeBlastLevel: 0.95,
 } as const;
+
+/** How many played videos the yt-dlp cache keeps, besides the song on stage and the next. */
+export const VIDEO_CACHE_SONGS = { default: 5, min: 1, max: 50 } as const;
+
+/** The shortest "up next" screen once the next song's video is ready, in ms. */
+export const BUMPER_MIN_MS = 3_000;

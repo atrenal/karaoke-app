@@ -98,15 +98,6 @@ export const SetApprovalSchema = z.object({
 });
 
 /**
- * Host only. On: a YouTube video that refuses to play embedded is fetched with
- * yt-dlp and played from the server instead of failing. Off by default.
- */
-export const SetVideoFallbackSchema = z.object({
-  actionId: ActionIdSchema,
-  on: z.boolean(),
-});
-
-/**
  * Host only. Autoplay on: songs never wait for the host. A server restart, or a
  * song added while stopped, starts the next song by itself.
  */
@@ -120,28 +111,6 @@ export const SetAutoplaySchema = z.object({
  * song related to it (same artist first) until a guest adds one.
  */
 export const SetAutoDjSchema = z.object({
-  actionId: ActionIdSchema,
-  on: z.boolean(),
-});
-
-/** Host only. Deletes every video the fallback fetched. */
-export const ClearVideoCacheSchema = z.object({ actionId: ActionIdSchema });
-
-/**
- * Host only. On: with no YouTube API key, guests search YouTube by name through
- * yt-dlp. Off by default.
- */
-export const SetKeylessSearchSchema = z.object({
-  actionId: ActionIdSchema,
-  on: z.boolean(),
-});
-
-/**
- * Host only. On ("yt-dlp first"): every YouTube song is fetched with yt-dlp as its
- * bumper starts and plays from the server's copy; YouTube's embedded player is the
- * backup when yt-dlp or the copy fails. Off by default.
- */
-export const SetForceYtdlpSchema = z.object({
   actionId: ActionIdSchema,
   on: z.boolean(),
 });
@@ -277,8 +246,6 @@ export type RemoveSong = z.infer<typeof RemoveSongSchema>;
 export type MoveSong = z.infer<typeof MoveSongSchema>;
 export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
-export type SetVideoFallback = z.infer<typeof SetVideoFallbackSchema>;
-export type SetForceYtdlp = z.infer<typeof SetForceYtdlpSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type SetAutoDj = z.infer<typeof SetAutoDjSchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;

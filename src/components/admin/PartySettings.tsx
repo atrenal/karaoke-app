@@ -70,10 +70,14 @@ export function SongGap({ connection, snapshot }: Props) {
       <h2 className="font-semibold">Between songs</h2>
       <SecondsSelect
         id="bumper-seconds"
-        label="Up next screen"
+        label="Up next screen (at most)"
         valueMs={bumperMs}
         onChange={ms => send({ bumperMs: ms, scoreMs: capped(scoreMs) })}
       />
+      <p className="text-sm text-gray-600">
+        The next song starts as soon as its video is ready, after 3 seconds at
+        least.
+      </p>
       <SecondsSelect
         id="score-seconds"
         label="Score screen"

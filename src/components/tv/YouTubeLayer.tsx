@@ -20,6 +20,7 @@ import {
   useSoundAllowed,
   useStall,
 } from "./YouTubeWaiting";
+import { VideoWaiting } from "./VideoProgress";
 
 export { STALL_LIMIT_MS } from "./YouTubeWaiting";
 
@@ -258,12 +259,10 @@ export function YouTubeLayer({
           <div ref={host} className="h-full w-full" />
         </div>
         {playing && clock.rate === 1 && state !== YT_STATE.playing && (
-          <div
-            data-testid="youtube-buffering"
-            className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-purple-950 to-black text-3xl text-gray-300"
-          >
-            {(leader && error) || "Getting the video ready…"}
-          </div>
+          <VideoWaiting
+            testId="youtube-buffering"
+            error={leader ? error : null}
+          />
         )}
       </div>
       {playing && leader && !soundAllowed && !snapshot.phase.muted && (

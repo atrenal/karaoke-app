@@ -65,6 +65,8 @@ export const DownloadSchema = z.discriminatedUnion("status", [
     queueItemId: QueueItemIdSchema,
     status: z.literal("fetching"),
     url: z.null(),
+    /** How far yt-dlp has got, 0 to 1; absent until it says. */
+    progress: z.number().min(0).max(1).optional(),
   }),
   z.object({
     queueItemId: QueueItemIdSchema,
@@ -121,6 +123,8 @@ export const RoomSnapshotSchema = z.object({
     videoFallback: z.enum(VIDEO_FALLBACK),
     /** Space the fetched videos take on the server. */
     videoCacheBytes: z.number().int().nonnegative(),
+    /** Played videos the cache keeps, besides the song on stage and the next one. */
+    videoCacheSongs: z.number().int().positive(),
     /** YouTube search by name with yt-dlp when there's no API key; "unavailable" without yt-dlp. */
     keylessSearch: z.enum(VIDEO_FALLBACK),
     /** yt-dlp first: YouTube songs play from a copy, the embed as backup; "unavailable" without yt-dlp. */

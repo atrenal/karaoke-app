@@ -10,10 +10,6 @@ import {
   RemoveSongSchema,
   ResyncSchema,
   SetApprovalSchema,
-  SetVideoFallbackSchema,
-  ClearVideoCacheSchema,
-  SetKeylessSearchSchema,
-  SetForceYtdlpSchema,
   SetAutoplaySchema,
   SetAutoDjSchema,
   RequeueSongSchema,
@@ -25,6 +21,13 @@ import {
   UpdateProfileSchema,
   VoteSkipSchema,
 } from "./intents.ts";
+import {
+  ClearVideoCacheSchema,
+  SetForceYtdlpSchema,
+  SetKeylessSearchSchema,
+  SetVideoCacheSongsSchema,
+  SetVideoFallbackSchema,
+} from "./video-intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
 import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
 
@@ -51,6 +54,7 @@ export const CLIENT_EVENTS = {
   approveSong: "approve-song",
   setVideoFallback: "set-video-fallback",
   clearVideoCache: "clear-video-cache",
+  setVideoCacheSongs: "set-video-cache-songs",
   setKeylessSearch: "set-keyless-search",
   setForceYtdlp: "set-force-ytdlp",
   setAutoplay: "set-autoplay",
@@ -97,6 +101,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.approveSong]: ApproveSongSchema,
   [CLIENT_EVENTS.setVideoFallback]: SetVideoFallbackSchema,
   [CLIENT_EVENTS.clearVideoCache]: ClearVideoCacheSchema,
+  [CLIENT_EVENTS.setVideoCacheSongs]: SetVideoCacheSongsSchema,
   [CLIENT_EVENTS.setKeylessSearch]: SetKeylessSearchSchema,
   [CLIENT_EVENTS.setForceYtdlp]: SetForceYtdlpSchema,
   [CLIENT_EVENTS.setAutoplay]: SetAutoplaySchema,
@@ -118,6 +123,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.approveSong,
   CLIENT_EVENTS.setVideoFallback,
   CLIENT_EVENTS.clearVideoCache,
+  CLIENT_EVENTS.setVideoCacheSongs,
   CLIENT_EVENTS.setKeylessSearch,
   CLIENT_EVENTS.setForceYtdlp,
   CLIENT_EVENTS.setAutoplay,

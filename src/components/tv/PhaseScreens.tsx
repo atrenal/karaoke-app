@@ -4,6 +4,7 @@ import type { QueueItem, RoomSnapshot } from "@karaoke/shared";
 import { secondsUntil } from "@/party/format";
 import { useJoinLink } from "@/party/joinAddress";
 import { QRCode } from "./QRCode";
+import { ProgressBar } from "./VideoProgress";
 
 /** The pending songs after the one on stage, in order (the TV sees the full queue). */
 export function nextItems(snapshot: RoomSnapshot): QueueItem[] {
@@ -90,6 +91,15 @@ export function BumperScreen({
       >
         {secondsUntil(snapshot.phase.endsAt, serverNow)}
       </p>
+      {snapshot.download?.status === "fetching" && (
+        <div
+          data-testid="bumper-video-progress"
+          className="flex w-full flex-col items-center gap-3 text-xl text-gray-400"
+        >
+          <p>Getting the video ready…</p>
+          <ProgressBar progress={snapshot.download.progress} />
+        </div>
+      )}
     </section>
   );
 }

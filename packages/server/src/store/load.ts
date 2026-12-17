@@ -8,6 +8,7 @@ import {
   GuestIdSchema,
   LastScoreSchema,
   PHASE_DURATIONS_MS,
+  VIDEO_CACHE_SONGS,
   QueueItemSchema,
   RoomCodeSchema,
   normalizeAvatar,
@@ -31,6 +32,7 @@ export type RoomMeta = {
   videoFallback: boolean;
   keylessSearch: boolean;
   forceYtdlp: boolean;
+  videoCacheSongs: number;
   /** On unless the host turned it off. */
   autoplay: boolean;
   /** The host pressed Stop and nothing has played since. */
@@ -88,11 +90,21 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     videoFallback: raw.get(META_KEYS.videoFallback) === "true",
     keylessSearch: raw.get(META_KEYS.keylessSearch) === "true",
     forceYtdlp: raw.get(META_KEYS.forceYtdlp) === "true",
+    videoCacheSongs: cacheSongs(raw.get(META_KEYS.videoCacheSongs)),
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",
     autoDj: raw.get(META_KEYS.autoDj) !== "false",
   };
+}
+
+/** The stored number of cached videos, or the default when unset or damaged. */
+function cacheSongs(value: string | undefined): number {
+  const n = finite(value);
+  const { min, max } = VIDEO_CACHE_SONGS;
+  if (n === null || !Number.isInteger(n) || n < min || n > max)
+    return VIDEO_CACHE_SONGS.default;
+  return n;
 }
 
 /** A stored phase length in range, or null (unset, cleared or damaged). */

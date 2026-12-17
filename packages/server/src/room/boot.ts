@@ -46,6 +46,7 @@ export function bootState(
     videoFallback: meta.videoFallback,
     keylessSearch: meta.keylessSearch,
     forceYtdlp: meta.forceYtdlp,
+    videoCacheSongs: meta.videoCacheSongs,
     download: null,
     embedBackupItemId: null,
     autoplay: meta.autoplay,
