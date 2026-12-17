@@ -17,6 +17,12 @@ type CheerPadProps = {
   onCheer(emoji: CheerEmoji): void;
 };
 
+// A host's vote skips at once, so the host phone says so.
+function voteLabel(voted: boolean, host: boolean): string {
+  if (voted) return "You voted to skip";
+  return host ? "Skip now (host)" : "Vote to skip";
+}
+
 function VoteSkip({ connection, snapshot }: Omit<CheerPadProps, "onCheer">) {
   const [error, setError] = useState<string | null>(null);
   const vote = snapshot.skipVote;
@@ -36,7 +42,7 @@ function VoteSkip({ connection, snapshot }: Omit<CheerPadProps, "onCheer">) {
         disabled={vote.youVoted}
         className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 focus:ring-2 focus:ring-purple-400"
       >
-        {vote.youVoted ? "You voted to skip" : "Vote to skip"}
+        {voteLabel(vote.youVoted, snapshot.you.isHost)}
       </button>
       <span data-testid="skip-votes" className="text-sm text-purple-100">
         {vote.votes} of {vote.needed} votes
