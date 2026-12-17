@@ -9,8 +9,10 @@ import {
 } from "@karaoke/shared";
 import {
   DJ_MAX_FAILURES,
+  DJ_MAX_IN_A_ROW,
   setAutoDj,
 } from "../../packages/server/src/room/auto-dj.ts";
+import { setAutoplay } from "../../packages/server/src/room/autoplay.ts";
 import { playback } from "../../packages/server/src/room/playback.ts";
 import { endParty } from "../../packages/server/src/room/party-commands.ts";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
@@ -165,6 +167,50 @@ describe("Party DJ", () => {
     setAutoDj(ctx.room, true); // the host can try again
     await flush();
     expect(ctx.room.state.phase.phase).toBe("bumper");
+  });
+
+  it(`rests after ${DJ_MAX_IN_A_ROW} of its songs with no guest song`, async () => {
+    const ctx = party();
+    await aliceSings(ctx);
+    for (let i = 0; i < DJ_MAX_IN_A_ROW; i++) {
+      expect(ctx.room.state.phase.phase).toBe("bumper");
+      ctx.room.deps.store.atomic(() => ctx.room.finishCurrent("completed"));
+      await flush();
+    }
+    expect(ctx.room.state.phase.phase).toBe("lobby");
+    expect(ctx.findRelated).toHaveBeenCalledTimes(DJ_MAX_IN_A_ROW);
+    await aliceSings(ctx); // a guest song gives it a full run again
+    expect(ctx.room.current()?.guestId).toBe(PARTY_DJ.guestId);
+  });
+
+  it("waits for the host with autoplay off", async () => {
+    const ctx = party();
+    setAutoplay(ctx.room, false);
+    await aliceSings(ctx);
+    expect(ctx.room.state.phase.phase).toBe("lobby");
+    expect(ctx.findRelated).not.toHaveBeenCalled();
+  });
+
+  it("ends its song on stage when the host turns it off", async () => {
+    const ctx = party();
+    await aliceSings(ctx);
+    const djItem = ctx.room.current()!;
+    setAutoDj(ctx.room, false);
+    await flush();
+    expect(ctx.room.state.phase.phase).toBe("lobby");
+    expect(ctx.room.state.queue).toEqual([]);
+    expect(ctx.room.deps.store.findHistory(djItem.id)?.status).toBe(
+      "host-skipped"
+    );
+  });
+
+  it("drops its song waiting behind the host's Stop when turned off", async () => {
+    const ctx = party();
+    await aliceSings(ctx);
+    playback(ctx.room, { actionId: actionId(), action: "stop" });
+    setAutoDj(ctx.room, false);
+    expect(ctx.room.state.phase.phase).toBe("lobby");
+    expect(ctx.room.state.queue).toEqual([]);
   });
 
   it("forgets the party when it ends", async () => {

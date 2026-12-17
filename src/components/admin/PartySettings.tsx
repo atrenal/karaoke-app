@@ -100,8 +100,8 @@ export function SongGap({ connection, snapshot }: Props) {
         <span>
           Party DJ
           <span className="block text-sm text-gray-500">
-            When the queue runs out, a YouTube song like the last one plays
-            until someone adds a song
+            With autoplay on, when the queue runs out a YouTube song like the
+            last one plays until someone adds a song (up to 10 in a row)
           </span>
         </span>
         <input

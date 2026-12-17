@@ -301,13 +301,18 @@ With it off, a stopped room waits for the host's play, as before.
   It plays like any song (bumper, song, `playback-report`, skips, votes), but isn't
   scored: when it ends the next song starts with no score screen. Its history row has
   no rating. The next pick follows it, so the music keeps going.
-- It plays only while the room is still `lobby` with an empty queue when the search
-  answers, a main TV is there, and the host's Stop isn't holding the party.
+- It plays only while autoplay is on (`rules.autoplay`: with it off, the host runs
+  playback by hand and the DJ waits too), the room is still `lobby` with an empty
+  queue when the search answers, a main TV is there, and the host's Stop isn't
+  holding the party.
 - A guest's song that joins the queue (added, approved, re-queued) takes the stage at
   once: the Party DJ's songs, on stage or pending, leave the queue unplayed and with no
   history row.
-- After three of its songs fail in a row it stops until the host turns it on again.
-  Turning it on in a quiet lobby plays a song like the last one at once.
+- It rests after three of its songs fail in a row, or after ten of its songs with no
+  guest song in between (so a TV left on in an empty room doesn't search forever),
+  until a guest's song plays or the host turns it on again. Turning it on in a quiet
+  lobby plays a song like the last one at once. Turning it off ends a DJ song on
+  stage (recorded `host-skipped`) and drops one waiting behind the host's Stop.
 - What it remembers (the last song, recent songs, failures) is in memory only, and
   ending the party forgets it.
 
