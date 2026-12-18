@@ -56,6 +56,14 @@ export class Soundboard {
   }
 }
 
+/** Host only. Guests browse the song catalog; remembered, on by default. */
+export function setSongCatalog(room: Room, on: boolean): Ack<null> {
+  room.state.songCatalog = on;
+  room.deps.store.saveMeta(META_KEYS.songCatalog, String(on));
+  room.changed();
+  return ok(null);
+}
+
 /** Host only. Remembered for the room; off by default. */
 export function setSoundboard(room: Room, enabled: boolean): Ack<null> {
   room.state.soundboard = enabled;

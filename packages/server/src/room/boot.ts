@@ -54,6 +54,7 @@ export function bootState(
     autoDj: meta.autoDj,
     gapMusic: meta.gapMusic,
     soundboard: meta.soundboard,
+    songCatalog: meta.songCatalog,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {
