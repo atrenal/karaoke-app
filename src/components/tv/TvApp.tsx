@@ -19,6 +19,7 @@ import {
   StoppedScreen,
 } from "./PhaseScreens";
 import { CrowdLayer } from "./CrowdLayer";
+import { GapMusicPlayer } from "./GapMusic";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { SoundboardPlayer } from "./SoundboardPlayer";
@@ -179,6 +180,7 @@ export function TvApp() {
       </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       <SoundboardPlayer sounds={connection.sounds} snapshot={snapshot} />
+      <GapMusicPlayer snapshot={snapshot} serverNow={serverNow} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {/* Hidden until focused: a remote's arrow keys reach it, then OK opens the panel. */}
       <button

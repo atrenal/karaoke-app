@@ -10,6 +10,7 @@ import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import { TvScreens } from "@/components/host/TvScreens";
 import type { PartyConnection } from "@/party/connection";
+import { useGapMusicSetting } from "@/party/gap-music/setting";
 import { YouTubeAccount } from "./YouTubeAccount";
 
 type Props = {
@@ -18,6 +19,32 @@ type Props = {
   serverNow: number;
   onClose(): void;
 };
+
+/** This TV's music between songs, on by default. */
+function GapMusicSwitch() {
+  const [on, setOn] = useGapMusicSetting();
+  return (
+    <label
+      data-testid="gap-music-settings"
+      className="flex items-center justify-between gap-3 rounded-lg bg-white p-4 text-gray-900"
+    >
+      <span>
+        <span className="block font-semibold">Music between songs</span>
+        <span className="block text-sm text-gray-600">
+          A DJ groove fills the score and &quot;next up&quot; screens, then
+          sweeps into the next song
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        data-testid="gap-music-toggle"
+        checked={on}
+        onChange={e => setOn(e.target.checked)}
+        className="h-5 w-5 shrink-0 accent-purple-600"
+      />
+    </label>
+  );
+}
 
 /**
  * Press H (or a remote's menu key, or the hidden gear in the corner) on the TV: the admin page's controls (scrub, queue, gap between songs),
@@ -58,6 +85,7 @@ export function TvHostPanel({
           <AdminQueue connection={connection} snapshot={snapshot} />
           <SongGap connection={connection} snapshot={snapshot} />
           <SoundboardSwitch connection={connection} snapshot={snapshot} />
+          <GapMusicSwitch />
           <TvScreens connection={connection} snapshot={snapshot} />
           <YouTubeAccount />
           <CopyLogs dark />
