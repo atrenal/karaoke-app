@@ -1,4 +1,4 @@
-// Soundboard sounds: short CC0 / CC BY recordings in public/sounds/ (credits in
+// Soundboard sounds: short CC0 recordings in public/sounds/ (credits in
 // public/sounds/CREDITS.md). The TV fetches and decodes each one once, then plays it
 // through the Web Audio API. Up to ~4 clips can overlap (they run 0.8-5.8 s and the
 // room lets one start every 1.5 s), so every sound goes through one shared master
