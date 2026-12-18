@@ -82,7 +82,7 @@ in, so type your name and tap **Join the party**:
 
 You land on the song list, the same screen every guest gets:
 
-![The phone's Search tab with the demo song button and a list of artists](images/hosting/phone-home.png)
+![The phone's Search tab with the demo song button and a list of popular songs, filtered by language and decade](images/hosting/phone-home.png)
 
 Now make this phone your remote. Tap **Host** in the top-right corner, type your PIN
 and tap **Unlock host controls**:
@@ -121,9 +121,13 @@ on the TV.
 
 Once they're in, guests can:
 
-- **Pick from the list.** Tap an artist, then the **+** next to a song:
+- **Pick a popular song.** The Search tab lists popular songs, which they can narrow
+  by language and decade, or find by typing a title or artist. Tapping one looks for a
+  karaoke video of it. If the server has a `YOUTUBE_API_KEY`, they pick a video from
+  the results and it's queued. Without one, **Search YouTube for this song** opens
+  YouTube's search, and they copy a karaoke video's link back into the search box:
 
-  ![A guest's phone showing three songs by one artist, each with a plus button](images/hosting/phone-artist.png)
+  ![A guest's phone after tapping Mr. Brightside, with a button to search YouTube for it](images/hosting/phone-pick-song.png)
 
 - **Sing anything on YouTube.** In the YouTube app, find a karaoke version of the song
   (one with the lyrics on screen), tap **Share**, copy the link, paste it into the
