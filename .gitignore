@@ -48,3 +48,6 @@ next-env.d.ts
 /data/
 /.e2e/
 .update.lock
+# Song catalog build (scripts/song-catalog/build_catalog.py)
+.song-catalog-work/
+__pycache__/

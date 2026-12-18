@@ -53,6 +53,9 @@ describe("config", () => {
       ytdlpPath: "yt-dlp",
       videoDir: "data/videos",
       videoCacheBytes: 2048 * 1024 * 1024,
+      // The starter catalog ships with the app (a full one in data/ wins).
+      songCatalog: readConfig({}).songCatalog,
+      songCatalogIndex: "data/song-catalog.db",
     });
     expect(
       readConfig({
