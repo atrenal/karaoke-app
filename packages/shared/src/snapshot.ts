@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { SONG_CATALOG_RULE } from "./songlist.ts";
 import { CONTRACT_VERSION } from "./config.ts";
-import { GuestIdSchema, QueueItemIdSchema, RoomCodeSchema } from "./ids.ts";
+import {
+  GuestIdSchema,
+  QueueItemIdSchema,
+  RoomCodeSchema,
+  TvIdSchema,
+} from "./ids.ts";
 import { PublicGuestSchema } from "./guest.ts";
 import { QueueItemSchema, QueueViewSchema } from "./queue.ts";
 import { PhaseStateSchema } from "./phase.ts";
@@ -12,6 +17,19 @@ export type Screen = (typeof SCREENS)[number];
 
 export const TV_ROLES = ["main", "mirror"] as const;
 export type TvRole = (typeof TV_ROLES)[number];
+
+/**
+ * A connected TV. number is its label ("TV 2"): the lowest one free when it joined,
+ * shown on the screen itself so the host can tell the TVs apart.
+ */
+export const TvScreenSchema = z.object({
+  id: TvIdSchema,
+  number: z.number().int().positive(),
+  role: z.enum(TV_ROLES),
+  /** The TV this snapshot is for. */
+  you: z.boolean(),
+});
+export type TvScreen = z.infer<typeof TvScreenSchema>;
 
 export const SkipVoteSchema = z.object({
   queueItemId: QueueItemIdSchema,
@@ -48,6 +66,8 @@ export const DownloadSchema = z.discriminatedUnion("status", [
     queueItemId: QueueItemIdSchema,
     status: z.literal("fetching"),
     url: z.null(),
+    /** How far yt-dlp has got, 0 to 1; absent until it says. */
+    progress: z.number().min(0).max(1).optional(),
   }),
   z.object({
     queueItemId: QueueItemIdSchema,
@@ -79,6 +99,10 @@ export const RoomSnapshotSchema = z.object({
   scoresVersion: z.number().int().nonnegative(),
   /** Only for the song on stage, and only while the fallback handles it. */
   download: DownloadSchema.nullable(),
+  /**
+   * Connected TVs by number. Hosts see every one, a TV only itself, a phone none.
+   */
+  tvs: z.array(TvScreenSchema),
   you: z.object({
     guestId: GuestIdSchema.nullable(),
     screen: z.enum(SCREENS),
@@ -100,12 +124,16 @@ export const RoomSnapshotSchema = z.object({
     videoFallback: z.enum(VIDEO_FALLBACK),
     /** Space the fetched videos take on the server. */
     videoCacheBytes: z.number().int().nonnegative(),
+    /** Played videos the cache keeps, besides the song on stage and the next one. */
+    videoCacheSongs: z.number().int().positive(),
     /** YouTube search by name with yt-dlp when there's no API key; "unavailable" without yt-dlp. */
     keylessSearch: z.enum(VIDEO_FALLBACK),
     /** yt-dlp first: YouTube songs play from a copy, the embed as backup; "unavailable" without yt-dlp. */
     forceYtdlp: z.enum(VIDEO_FALLBACK),
     /** Songs never wait for the host: a restart or a song added while stopped plays on. */
     autoplay: z.boolean(),
+    /** Party DJ: a related song plays when the queue runs out after a song. */
+    autoDj: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
     /** Guests browse the song catalog; "unavailable" when the server has no catalog file. */

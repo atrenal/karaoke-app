@@ -40,8 +40,13 @@ function hostMoved(room: Room, clock: PlaybackClock) {
 function play(room: Room): Ack<null> {
   const { phase, clock } = room.state.phase;
   if (phase === "bumper") room.startSong();
-  else if (phase === "song" && clock?.rate === 0) {
-    hostMoved(room, { ...clock, anchorServerMs: room.now(), rate: 1 });
+  else if (phase === "song" && clock) {
+    // Also while playing: a new clock makes every TV start its video again, so
+    // the host's phone can start one the TV's browser didn't.
+    const item = room.current()!;
+    const now = room.now();
+    const at = positionAt(clock, now, item.track.durationSec);
+    hostMoved(room, { anchorServerMs: now, anchorPositionSec: at, rate: 1 });
   } else if (phase === "lobby" || phase === "stopped") {
     if (pendingItems(room.state.queue).length === 0) {
       return fail(ERROR_CODES.INVALID_PHASE, "The queue is empty");

@@ -105,6 +105,7 @@ export function buildSnapshot(
       state.download?.queueItemId === state.phase.currentItemId
         ? state.download
         : null,
+    tvs: room.tv.list(viewer.clientId).filter(t => viewer.isHost || t.you),
     you: {
       guestId: viewer.guestId,
       screen: viewer.screen,
@@ -119,9 +120,11 @@ export function buildSnapshot(
       approvalRequired: state.approvalRequired,
       videoFallback: ytdlpSetting(deps, state.videoFallback),
       videoCacheBytes: deps.videos?.bytes ?? 0,
+      videoCacheSongs: state.videoCacheSongs,
       keylessSearch: ytdlpSetting(deps, state.keylessSearch),
       forceYtdlp: ytdlpSetting(deps, state.forceYtdlp),
       autoplay: state.autoplay,
+      autoDj: state.autoDj,
       soundboard: state.soundboard,
       songCatalog: !deps.songList?.available
         ? "unavailable"

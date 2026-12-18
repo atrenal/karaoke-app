@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CLIENT_EVENTS,
+  VIDEO_CACHE_SONGS,
   type ClientEvent,
   type RoomSnapshot,
 } from "@karaoke/shared";
@@ -17,13 +18,20 @@ export function formatBytes(bytes: number): string {
   return mb < 1024 ? `${Math.round(mb)} MB` : `${(mb / 1024).toFixed(1)} GB`;
 }
 
+/** Choices for how many played videos to keep, plus the current one. */
+function keepChoices(current: number): number[] {
+  const choices = [1, 2, 3, 5, 10, 20, VIDEO_CACHE_SONGS.max];
+  return [...new Set([...choices, current])].sort((a, b) => a - b);
+}
+
 /**
  * The yt-dlp fallback: off by default, and only offered when the server has
  * yt-dlp. Fetched videos are deleted when the party ends, or here.
  */
 export function VideoFallback({ connection, snapshot }: Props) {
   const [error, setError] = useState<string | null>(null);
-  const { videoFallback, videoCacheBytes, forceYtdlp } = snapshot.rules;
+  const { videoFallback, videoCacheBytes, videoCacheSongs, forceYtdlp } =
+    snapshot.rules;
   const run = async (event: ClientEvent, payload: object) => {
     const reply = await connection.act(event, payload);
     setError(reply.ok ? null : reply.message);
@@ -75,9 +83,32 @@ export function VideoFallback({ connection, snapshot }: Props) {
             />
           </label>
           <p className="text-sm text-gray-600">
-            Every YouTube song downloads during its intro and the TV plays the
-            copy. If yt-dlp can&rsquo;t get one, YouTube&rsquo;s player plays it
-            instead.
+            Every YouTube song downloads while the song before it plays, and the
+            TV plays the copy. If yt-dlp can&rsquo;t get one, YouTube&rsquo;s
+            player plays it instead.
+          </p>
+          <label className="flex items-center justify-between gap-3">
+            <span>Played videos to keep</span>
+            <select
+              data-testid="video-cache-songs"
+              value={videoCacheSongs}
+              onChange={e =>
+                run(CLIENT_EVENTS.setVideoCacheSongs, {
+                  songs: Number(e.target.value),
+                })
+              }
+              className="rounded-lg border border-gray-300 px-2 py-1"
+            >
+              {keepChoices(videoCacheSongs).map(n => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-sm text-gray-600">
+            Older copies are deleted, but never the song playing or the next
+            one.
           </p>
           <div className="flex items-center justify-between gap-3">
             <span

@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   positionAt,
+  type Download,
   type PlaybackReport,
   type RoomSnapshot,
 } from "@karaoke/shared";
 import { REPORT_EVERY_MS } from "./YouTubeLayer";
+import { SoundHint, useSoundAllowed } from "./YouTubeWaiting";
+import { VideoWaiting } from "./VideoProgress";
 
 /** Re-seek the video when it drifts this far from the server clock. */
 const DRIFT_SEC = 1;
@@ -17,17 +20,22 @@ type Props = {
   report(report: PlaybackReport): void;
 };
 
-/** On the server clock: playing or paused, at the right second, at the host's volume. */
+/**
+ * On the server clock: playing or paused, at the right second, at the host's
+ * volume. Muted until the browser lets the page play sound: every browser plays a
+ * muted video on its own, so the TV never waits for a tap.
+ */
 function follow(
   video: HTMLVideoElement,
   snapshot: RoomSnapshot,
   serverNow: number,
+  soundAllowed: boolean,
   onBlocked: () => void
 ) {
   const { clock, volume, muted } = snapshot.phase;
   if (!clock) return;
   const leader = snapshot.you.tvRole === "main";
-  video.muted = muted || !leader;
+  video.muted = muted || !leader || !soundAllowed;
   video.volume = volume;
   const duration = snapshot.currentItem!.track.durationSec;
   const target = positionAt(clock, serverNow, duration);
@@ -49,6 +57,36 @@ export function realLength(video: { duration: number }): {
   return Number.isFinite(d) && d > 0 ? { durationSec: d } : {};
 }
 
+/** How far the download has got, while it runs. */
+function fetched(download: Download): number | undefined {
+  return download.status === "fetching" ? download.progress : undefined;
+}
+
+type Live = { current: { leader: boolean; report(r: PlaybackReport): void } };
+
+/** The main TV reports where the copy is every few seconds while it plays. */
+function useProgressReports(
+  ref: { current: HTMLVideoElement | null },
+  live: Live,
+  url: string | null,
+  itemId: string
+) {
+  useEffect(() => {
+    if (!url) return;
+    const every = setInterval(() => {
+      const video = ref.current;
+      if (!video || !live.current.leader || video.paused) return;
+      live.current.report({
+        kind: "progress",
+        queueItemId: itemId,
+        positionSec: video.currentTime,
+        ...realLength(video),
+      });
+    }, REPORT_EVERY_MS);
+    return () => clearInterval(every);
+  }, [url, itemId]);
+}
+
 /**
  * A YouTube song played from the copy the server fetched with yt-dlp: one YouTube
  * refused to play embedded, or any song with yt-dlp first on (both opt-in). While it downloads, a waiting
@@ -63,27 +101,17 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
   const leader = snapshot.you.tvRole === "main";
   const live = useRef({ leader, report });
   live.current = { leader, report };
+  const soundAllowed = useSoundAllowed();
 
   useEffect(() => {
     if (ref.current && download.url) {
-      follow(ref.current, snapshot, serverNow, () => setBlocked(true));
+      follow(ref.current, snapshot, serverNow, soundAllowed, () =>
+        setBlocked(true)
+      );
     }
   });
 
-  useEffect(() => {
-    if (!download.url) return;
-    const every = setInterval(() => {
-      const video = ref.current;
-      if (!video || !live.current.leader || video.paused) return;
-      live.current.report({
-        kind: "progress",
-        queueItemId: itemId,
-        positionSec: video.currentTime,
-        ...realLength(video),
-      });
-    }, REPORT_EVERY_MS);
-    return () => clearInterval(every);
-  }, [download.url, itemId]);
+  useProgressReports(ref, live, download.url, itemId);
 
   const send = (r: PlaybackReport) => live.current.leader && report(r);
   const failed: PlaybackReport = {
@@ -114,12 +142,13 @@ export function LocalVideoLayer({ snapshot, serverNow, report }: Props) {
           onError={() => send(failed)}
         />
       ) : (
-        <div
-          data-testid="local-video-fetching"
-          className="flex h-full items-center justify-center bg-gradient-to-b from-purple-950 to-black text-3xl text-gray-300"
-        >
-          Getting the video ready…
-        </div>
+        <VideoWaiting
+          testId="local-video-fetching"
+          progress={fetched(download)}
+        />
+      )}
+      {download.url && leader && !soundAllowed && !snapshot.phase.muted && (
+        <SoundHint />
       )}
       {blocked && leader && (
         <div className="absolute inset-x-0 bottom-40 z-30 flex justify-center">

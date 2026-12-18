@@ -148,6 +148,16 @@ describe("party tab", () => {
     });
   });
 
+  it("turns the Party DJ off", () => {
+    showAdmin({}, "status");
+    const toggle = screen.getByTestId("auto-dj-toggle");
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(connection.act).toHaveBeenLastCalledWith("set-auto-dj", {
+      on: false,
+    });
+  });
+
   it("offers the current gap even when it isn't a usual choice", () => {
     expect(secondChoices(2_000)).toContain(2);
     expect(secondChoices(60_000)).toContain(60);

@@ -1,13 +1,14 @@
 "use client";
 
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
+import type { RoomSnapshot } from "@karaoke/shared";
 import { Seek } from "@/components/admin/AdminPlayback";
 import { AdminQueue } from "@/components/admin/AdminQueue";
 import { SongGap, SoundboardSwitch } from "@/components/admin/PartySettings";
 import { CopyLogs } from "@/components/host/CopyLogs";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
+import { TvScreens } from "@/components/host/TvScreens";
 import type { PartyConnection } from "@/party/connection";
 import { YouTubeAccount } from "./YouTubeAccount";
 
@@ -28,7 +29,6 @@ export function TvHostPanel({
   serverNow,
   onClose,
 }: Props) {
-  const mirror = snapshot.you.tvRole === "mirror";
   return (
     <div
       data-testid="host-controls"
@@ -58,16 +58,7 @@ export function TvHostPanel({
           <AdminQueue connection={connection} snapshot={snapshot} />
           <SongGap connection={connection} snapshot={snapshot} />
           <SoundboardSwitch connection={connection} snapshot={snapshot} />
-          {mirror && (
-            <button
-              type="button"
-              data-testid="tv-claim-button"
-              onClick={() => connection.act(CLIENT_EVENTS.tvClaim)}
-              className="w-full rounded-lg bg-purple-600 py-3 font-semibold focus:ring-2 focus:ring-purple-400"
-            >
-              Take over as main TV
-            </button>
-          )}
+          <TvScreens connection={connection} snapshot={snapshot} />
           <YouTubeAccount />
           <CopyLogs dark />
         </>

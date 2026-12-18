@@ -288,8 +288,10 @@ describe("PhoneApp", () => {
         approvalRequired: true,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        videoCacheSongs: 5,
         keylessSearch: "unavailable",
         autoplay: true,
+        autoDj: true,
       },
     });
     setParty({ status: "joined", snapshot: snap }, connection);

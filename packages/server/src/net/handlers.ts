@@ -29,12 +29,15 @@ import {
   setKeylessSearch,
   setVideoFallback,
 } from "../room/fallback.ts";
+import { setAutoDj } from "../room/auto-dj.ts";
 import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
+import { setVideoCacheSongs } from "../room/prefetch.ts";
 import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSongCatalog, setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
+import { tvClaim } from "../room/tv-commands.ts";
 import { hostAgreeSkip, voteSkip } from "../room/vote-skip.ts";
 import type { SlidingWindow } from "./limits.ts";
 
@@ -228,17 +231,7 @@ export const HANDLERS: Handlers = {
       room,
       await auth.setPin(p.pin, p.currentPin, ctx.address, room.now())
     ),
-  [CLIENT_EVENTS.tvClaim]: (ctx, _p, { room }) => {
-    if (ctx.screen !== "tv") {
-      return fail(
-        ERROR_CODES.INVALID_PAYLOAD,
-        "Only a TV can become the main TV"
-      );
-    }
-    room.tv.claim(ctx.clientId);
-    autoplayResume(room);
-    return ok(null);
-  },
+  [CLIENT_EVENTS.tvClaim]: (ctx, p, { room }) => tvClaim(room, ctx, p.tvId),
   [CLIENT_EVENTS.setDurations]: (_ctx, p, { room }) => setDurations(room, p),
   [CLIENT_EVENTS.setApproval]: (_ctx, p, { room }) =>
     setApproval(room, p.required),
@@ -246,11 +239,14 @@ export const HANDLERS: Handlers = {
     setVideoFallback(room, p.on),
   [CLIENT_EVENTS.clearVideoCache]: (_ctx, _p, { room }) =>
     clearVideoCache(room),
+  [CLIENT_EVENTS.setVideoCacheSongs]: (_ctx, p, { room }) =>
+    setVideoCacheSongs(room, p.songs),
   [CLIENT_EVENTS.setKeylessSearch]: (_ctx, p, { room }) =>
     setKeylessSearch(room, p.on),
   [CLIENT_EVENTS.setForceYtdlp]: (_ctx, p, { room }) =>
     setForceYtdlp(room, p.on),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
+  [CLIENT_EVENTS.setAutoDj]: (_ctx, p, { room }) => setAutoDj(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>

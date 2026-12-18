@@ -70,6 +70,29 @@ describe("TvApp", () => {
     expect(screen.getByText("KRAZ")).toBeInTheDocument();
   });
 
+  it("shows the video's download progress during the bumper", () => {
+    const current = item(1, undefined, "on-stage");
+    show(
+      snapshot({
+        currentItem: current,
+        phase: {
+          phase: "bumper",
+          endsAt: NOW + 4200,
+          currentItemId: current.id,
+        },
+        download: {
+          queueItemId: current.id,
+          status: "fetching",
+          url: null,
+          progress: 0.3,
+        },
+      })
+    );
+    expect(screen.getByTestId("bumper-video-progress")).toHaveTextContent(
+      "30%"
+    );
+  });
+
   it("warns under the corner QR when phones can't open the TV's address", async () => {
     forgetJoinAddress();
     vi.stubGlobal(
@@ -184,12 +207,21 @@ describe("TvApp", () => {
 
     act(() =>
       setParty({
-        snapshot: snapshot({ you: { isHost: true, tvRole: "mirror" } }),
+        snapshot: snapshot({
+          you: { isHost: true, tvRole: "mirror" },
+          tvs: [
+            { id: "tv_main0001", number: 1, role: "main", you: false },
+            { id: "tv_self0001", number: 2, role: "mirror", you: true },
+          ],
+        }),
       })
     );
+    expect(screen.getByTestId("tv-number")).toHaveTextContent("TV 2");
     fireEvent.keyDown(window, { key: "h" });
     fireEvent.click(screen.getByTestId("tv-claim-button"));
-    expect(connection.act).toHaveBeenCalledWith("tv-claim");
+    expect(connection.act).toHaveBeenCalledWith("tv-claim", {
+      tvId: "tv_self0001",
+    });
     fireEvent.click(screen.getByTestId("skip-button"));
     expect(connection.act).toHaveBeenCalledWith("skip");
   });

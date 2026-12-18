@@ -106,6 +106,7 @@ describe("AdminApp", () => {
     expect(screen.getByTestId("play-pause-button")).toHaveTextContent("Pause");
     for (const id of [
       "play-pause-button",
+      "tv-start-button",
       "restart-song-button",
       "emergency-stop-button",
     ]) {
@@ -115,7 +116,7 @@ describe("AdminApp", () => {
       connection.act.mock.calls.map(
         ([, p]) => (p as { action?: string }).action
       );
-    expect(actions()).toEqual(["pause", "restart", "stop"]);
+    expect(actions()).toEqual(["pause", "play", "restart", "stop"]);
 
     const seek = screen.getByTestId("seek-slider");
     expect(seek).toHaveValue("30");
@@ -124,13 +125,13 @@ describe("AdminApp", () => {
     expect(screen.getByTestId("playback-current-time")).toHaveTextContent(
       "1:00"
     );
-    expect(connection.act).toHaveBeenCalledTimes(3);
+    expect(connection.act).toHaveBeenCalledTimes(4);
     fireEvent.change(seek, { target: { value: "60" } });
     expect(connection.act).toHaveBeenLastCalledWith("playback", {
       action: "seek",
       positionSec: 60,
     });
-    expect(connection.act).toHaveBeenCalledTimes(4);
+    expect(connection.act).toHaveBeenCalledTimes(5);
     // Until the server's clock moves, the thumb stays where it was let go.
     expect(seek).toHaveValue("60");
 
@@ -313,9 +314,11 @@ describe("host helpers", () => {
         approvalRequired: true,
         videoFallback: "unavailable",
         videoCacheBytes: 0,
+        videoCacheSongs: 5,
         keylessSearch: "unavailable",
         forceYtdlp: "unavailable",
         autoplay: true,
+        autoDj: true,
       },
     });
     act(() => setParty({ status: "joined", snapshot: waiting }, connection));

@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   CLIENT_EVENTS,
   PHASE_DURATIONS_MS,
+  type ClientEvent,
   type RoomSnapshot,
 } from "@karaoke/shared";
 import type { PartyConnection } from "@/party/connection";
@@ -57,8 +58,8 @@ export function SongGap({ connection, snapshot }: Props) {
     const reply = await connection.act(CLIENT_EVENTS.setDurations, next);
     setError(reply.ok ? null : reply.message);
   };
-  const setAutoplay = async (on: boolean) => {
-    const reply = await connection.act(CLIENT_EVENTS.setAutoplay, { on });
+  const toggle = async (event: ClientEvent, on: boolean) => {
+    const reply = await connection.act(event, { on });
     setError(reply.ok ? null : reply.message);
   };
   return (
@@ -69,10 +70,14 @@ export function SongGap({ connection, snapshot }: Props) {
       <h2 className="font-semibold">Between songs</h2>
       <SecondsSelect
         id="bumper-seconds"
-        label="Up next screen"
+        label="Up next screen (at most)"
         valueMs={bumperMs}
         onChange={ms => send({ bumperMs: ms, scoreMs: capped(scoreMs) })}
       />
+      <p className="text-sm text-gray-600">
+        The next song starts as soon as its video is ready, after 3 seconds at
+        least.
+      </p>
       <SecondsSelect
         id="score-seconds"
         label="Score screen"
@@ -91,7 +96,23 @@ export function SongGap({ connection, snapshot }: Props) {
           type="checkbox"
           data-testid="autoplay-toggle"
           checked={snapshot.rules.autoplay}
-          onChange={e => setAutoplay(e.target.checked)}
+          onChange={e => toggle(CLIENT_EVENTS.setAutoplay, e.target.checked)}
+          className="h-5 w-5 accent-purple-600"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-3 text-gray-700">
+        <span>
+          Party DJ
+          <span className="block text-sm text-gray-500">
+            With autoplay on, when the queue runs out a YouTube song like the
+            last one plays until someone adds a song (up to 10 in a row)
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="auto-dj-toggle"
+          checked={snapshot.rules.autoDj}
+          onChange={e => toggle(CLIENT_EVENTS.setAutoDj, e.target.checked)}
           className="h-5 w-5 accent-purple-600"
         />
       </label>

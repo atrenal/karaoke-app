@@ -3,10 +3,12 @@
 // nothing here may throw: bad rows are dropped with a log line and meta values are
 // clamped to sane defaults. A crash here would boot-loop a container on restart.
 import {
+  PARTY_DJ,
   ColorSchema,
   GuestIdSchema,
   LastScoreSchema,
   PHASE_DURATIONS_MS,
+  VIDEO_CACHE_SONGS,
   QueueItemSchema,
   RoomCodeSchema,
   normalizeAvatar,
@@ -30,11 +32,14 @@ export type RoomMeta = {
   videoFallback: boolean;
   keylessSearch: boolean;
   forceYtdlp: boolean;
+  videoCacheSongs: number;
   /** On unless the host turned it off. */
   autoplay: boolean;
   /** The host pressed Stop and nothing has played since. */
   heldByHost: boolean;
   soundboard: boolean;
+  /** On unless the host turned it off. */
+  autoDj: boolean;
   /** On unless the host turned it off. */
   songCatalog: boolean;
 };
@@ -87,11 +92,22 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     videoFallback: raw.get(META_KEYS.videoFallback) === "true",
     keylessSearch: raw.get(META_KEYS.keylessSearch) === "true",
     forceYtdlp: raw.get(META_KEYS.forceYtdlp) === "true",
+    videoCacheSongs: cacheSongs(raw.get(META_KEYS.videoCacheSongs)),
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",
+    autoDj: raw.get(META_KEYS.autoDj) !== "false",
     songCatalog: raw.get(META_KEYS.songCatalog) !== "false",
   };
+}
+
+/** The stored number of cached videos, or the default when unset or damaged. */
+function cacheSongs(value: string | undefined): number {
+  const n = finite(value);
+  const { min, max } = VIDEO_CACHE_SONGS;
+  if (n === null || !Number.isInteger(n) || n < min || n > max)
+    return VIDEO_CACHE_SONGS.default;
+  return n;
 }
 
 /** A stored phase length in range, or null (unset, cleared or damaged). */
@@ -157,7 +173,8 @@ export function loadRoom(db: Db, warn: Warn = defaultWarn): LoadedRoom {
     warn(`ignored ${guestRows.length - guests.length} damaged guest row(s)`);
   }
 
-  const known = new Set(guests.map(g => g.id));
+  // The Party DJ's songs belong to no guest who loads (room/auto-dj.ts).
+  const known = new Set([PARTY_DJ.guestId, ...guests.map(g => g.id)]);
   const seen = new Set<string>();
   const queueRows = db
     .prepare("SELECT * FROM queue_items ORDER BY pos")

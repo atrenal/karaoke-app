@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **14** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -210,6 +210,9 @@ and the server's tests assert it finds nothing in every snapshot they see:
 - `skipVote` is only present in the `song` phase, for the current item.
 - `you.tvRole` is set exactly on TV screens, and `you.guestId` exactly on phone screens.
   Only TV screens and hosts get the full queue.
+- `tvs` has at most one `main` and unique numbers. A TV screen finds itself in it
+  exactly once (`you: true`, with its `tvRole`); no other screen does. Only hosts see
+  other TVs.
 - Full queue: every item is `pending`, and none is the current item.
 - `requests` is empty while approval is off, holds only the viewer's own on a phone
   without host rights and nothing on a TV without them, and never repeats a song in the
@@ -251,6 +254,14 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   failed or cancelled download leaves no file behind.
 - `download` is only ever about the song on stage (from its bumper with force
   yt-dlp), and null otherwise: `url` is null while `fetching` and set once `ready`.
+  While `fetching`, `progress` (0 to 1, optional) says how far yt-dlp has got; it
+  moves in steps of at least 2%. `1` while still `fetching` means the download is
+  done and yt-dlp is putting the file together (the TV says it's finishing). The TV shows it as a progress bar on the bumper and
+  on its waiting screen.
+- `set-video-cache-songs` (host only, `{ songs }`, 1 to 50, stored in SQLite; 5 by
+  default, shown as `rules.videoCacheSongs`): the cache keeps that many of the most
+  recently played copies, besides the song on stage and the next one, and deletes
+  the rest after each download.
 - `clear-video-cache` (host only) deletes every copy except the one playing.
   `end-party` deletes them all. The oldest copies go before a download so the folder
   stays within `VIDEO_CACHE_MB` (one copy is never bigger than that, nor than 1 GB).
@@ -264,6 +275,18 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   YouTube's embedded player from 0; an `error` from that player fails it. It works
   whether or not `videoFallback` is on. Switching it on during a YouTube song's
   bumper fetches that song; a song already singing keeps playing as it is.
+- **Next-song prefetch.** With force yt-dlp on, once the song on stage has its copy
+  (or needs none), during `song` and `score` the server fetches the next pending
+  YouTube song, so its bumper finds the copy ready. It runs at most 4 MB/s
+  (`--limit-rate`), so the song playing keeps its bandwidth, and never while the song
+  on stage waits for its own download. Each next song is tried once: a failed
+  prefetch is only logged and the song's bumper tries again. Only a prefetch that the
+  stage's own download cut short is tried again, once yt-dlp is free. A prefetch that
+  stops being wanted (the next song changes or leaves the queue, force yt-dlp goes
+  off, the room stops or the party ends) is cancelled, unless that song is now on
+  stage and its bumper is using the download. After `clear-video-cache`, the next
+  song is not fetched again in the background.
+- The size cap never deletes the copy of the song on stage or of the next song.
 - `/media/video/<id>.<ext>` needs no host token, like the rest of the party's pages:
   anyone on the network who knows a video id that was fetched can download the copy.
 
@@ -284,6 +307,37 @@ Opt-in, off by default, because downloading goes against YouTube's terms.
   the host's Stop holds).
 
 With it off, a stopped room waits for the host's play, as before.
+
+### Party DJ
+
+`set-auto-dj` (host only, `{ on }`, stored in SQLite; **on** by default, shown as
+`rules.autoDj`). While it is on, the TV doesn't go quiet when the queue runs out:
+
+- When a song leaves the stage and nothing is pending, the room goes to `lobby` and
+  the server looks for a song like the one that ended: YouTube's karaoke results for
+  its artist (with the API key, or keyless search when that is on), then the party's
+  songbook (same artist, then most added). It skips songs played in the last 50 and
+  anything over 10 minutes. Only a YouTube song has anything to follow: after a mock
+  song the room stays in the lobby.
+- The pick joins the queue as an item sung by the Party DJ (`PARTY_DJ`: guest id
+  `g_party-dj`, `isPartyDjItem`), not a guest: it isn't in `guests` and can't join.
+  It plays like any song (bumper, song, `playback-report`, skips, votes), but isn't
+  scored: when it ends the next song starts with no score screen. Its history row has
+  no rating. The next pick follows it, so the music keeps going.
+- It plays only while autoplay is on (`rules.autoplay`: with it off, the host runs
+  playback by hand and the DJ waits too), the room is still `lobby` with an empty
+  queue when the search answers, a main TV is there, and the host's Stop isn't
+  holding the party.
+- A guest's song that joins the queue (added, approved, re-queued) takes the stage at
+  once: the Party DJ's songs, on stage or pending, leave the queue unplayed and with no
+  history row.
+- It rests after three of its songs fail in a row, or after ten of its songs with no
+  guest song in between (so a TV left on in an empty room doesn't search forever),
+  until a guest's song plays or the host turns it on again. Turning it on in a quiet
+  lobby plays a song like the last one at once. Turning it off ends a DJ song on
+  stage (recorded `host-skipped`) and drops one waiting behind the host's Stop.
+- What it remembers (the last song, recent songs, failures) is in memory only, and
+  ending the party forgets it.
 
 ### Re-queueing from history
 
@@ -362,6 +416,12 @@ any phase → stopped (host stop) → bumper (host play)
   `durations.scoreMs`) and `endsAt` set. A length of 0 skips that phase: the next song
   goes straight to `song`, and a scored song still sets `lastScore` but goes straight to
   the next bumper.
+- **The bumper ends once the video is ready.** `durations.bumperMs` is the longest it
+  lasts. A song that needs no download (mock, local, embedded YouTube, a copy already
+  fetched) starts after `BUMPER_MIN_MS` (3 s, scaled by `KARAOKE_TIME_SCALE`); a song
+  whose copy is still `fetching` waits the full length, and starts as soon as the copy
+  becomes `ready` (after that minimum). `endsAt` always shows the bumper's real end,
+  so the TV's countdown matches.
 - **Gap between songs:** `set-durations` (host only) sets both lengths, each 0 to
   `PHASE_DURATIONS_MS.max` (30 s), or `null` for the server default (env, else 5 s for
   the bumper and 6 s for the score). They apply from the next phase on; the one running keeps its `endsAt`. They
@@ -376,7 +436,10 @@ any phase → stopped (host stop) → bumper (host play)
   `pending`, and the song that was on stage is first, at position 1. Nothing plays
   until the host presses play, which starts that song's bumper.
 - Play, pause, seek and restart re-anchor the clock. Seeks are clamped to
-  `[0, duration − 1]` (`clampSeek`) and keep the play/pause state.
+  `[0, duration − 1]` (`clampSeek`) and keep the play/pause state. `play` while the
+  song already plays re-anchors at the current position too: the new clock makes
+  every TV try to start its video again, so the host's phone can start a video the
+  TV's browser didn't.
 - **ETAs** (`etaAt` in `add-song` replies and in `mine`) are null while the room is
   stopped or the song on stage is paused, because any estimate would be wrong.
 
@@ -417,8 +480,14 @@ returns their median offset. Clients resample every 30 s and on reconnect.
   before its old connection timed out takes over. With no TV left, the room pauses.
   A TV that becomes main (promoted or claimed) reports the end or a failure it saw
   while it was a mirror.
-  A mirror also shows "Take over as main TV", which sends `tv-claim` and needs host
-  rights.
+- Each connected TV gets a number, the lowest one free when it joined, and an id
+  (`tv_…`) that is new on every connection. Snapshots list them in `tvs`: hosts see
+  every TV, a TV only itself (so it can show "TV 2" on screen), phones none.
+- `tv-claim` needs host rights. Without `tvId`, the TV that sends it becomes main
+  (a mirror's "Make this TV main"); from any other screen that is `INVALID_PAYLOAD`.
+  With `tvId`, any host screen (`/admin` or a TV's host panel) makes that TV main and
+  the main TV before it a mirror; an id that isn't connected is `TV_NOT_FOUND`. A
+  stopped party plays on once a main TV is there, as on join.
 
 ### Restart recovery
 

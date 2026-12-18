@@ -9,6 +9,7 @@ import {
   createRemoteSearch,
   type RemoteSearch,
 } from "./catalog/remote-search.ts";
+import { createRelatedFinder } from "./catalog/related.ts";
 import { Songbook } from "./catalog/songbook.ts";
 import { SongList } from "./catalog/songlist.ts";
 import { YouTubeSource } from "./catalog/youtube.ts";
@@ -20,7 +21,7 @@ import { attachGateway, type Gateway } from "./net/gateway.ts";
 import { allowSameOrigin } from "./net/origin.ts";
 import { Room } from "./room/core.ts";
 import { findByToken } from "./room/guests.ts";
-import type { Track } from "@karaoke/shared";
+import { BUMPER_MIN_MS, type Track } from "@karaoke/shared";
 import { realClock, type Clock, type TrackResolver } from "./room/types.ts";
 import { openDb, type Db } from "./store/db.ts";
 import { createRoomStore, loadRoom } from "./store/repo.ts";
@@ -146,10 +147,16 @@ export function createParty(options: PartyOptions): Party {
       videos,
       log: message => console.warn(message),
       onQueued: catalog.queued,
+      findRelated: createRelatedFinder({
+        youtube,
+        songbook,
+        log: message => console.warn(message),
+      }),
       perSingerLimit: config.perSingerLimit,
       bumperMs: config.bumperMs,
       scoreMs: config.scoreMs,
       graceMs: scaledGraceMs(config),
+      bumperMinMs: Math.round(BUMPER_MIN_MS * config.timeScale),
       roomCode: config.roomCode,
       songList,
     },

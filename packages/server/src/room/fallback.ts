@@ -11,6 +11,12 @@
 // of party).
 import { ok, type Ack, type QueueItem } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import {
+  holdPrefetch,
+  keepForFetch,
+  trimCache,
+  watchProgress,
+} from "./prefetch.ts";
 import { META_KEYS } from "./types.ts";
 
 /** The song on stage is still this item, singing. */
@@ -57,6 +63,7 @@ function giveUp(room: Room, itemId: string, forced: boolean, error: Error) {
   room.deps.log?.("[videos] Playing it in YouTube's player instead");
   room.state.download = null;
   room.state.embedBackupItemId = itemId;
+  room.schedule();
   room.changed();
   playFromStart(room, itemId);
 }
@@ -76,7 +83,10 @@ function ready(room: Room, itemId: string, forced: boolean, file: string) {
     status: "ready",
     url: `/media/video/${file}`,
   };
+  // A song in its bumper can start now (prefetch.ts, bumperDeadline).
+  room.schedule();
   room.changed();
+  trimCache(room);
   playFromStart(room, itemId);
 }
 
@@ -88,16 +98,25 @@ function holdAtStart(room: Room, itemId: string): void {
 
 function startFetch(room: Room, item: QueueItem, forced: boolean): void {
   const videos = room.deps.videos!;
-  room.state.download = { queueItemId: item.id, status: "fetching", url: null };
+  const progress = videos.progressOf?.(item.track.sourceId) ?? 0;
+  room.state.download = {
+    queueItemId: item.id,
+    status: "fetching",
+    url: null,
+    progress,
+  };
+  watchProgress(room);
+  room.schedule();
   room.changed();
   holdAtStart(room, item.id);
-  // Once the song leaves the stage, its download is no use: stop it.
+  // Once the song leaves the stage, its download is no use: stop it (only it,
+  // never a prefetch of the next song that has started since).
   const stopWatching = room.onChange(() => {
     if (isUp(room, item.id)) return;
     stopWatching();
-    videos.cancel();
+    videos.cancel(item.track.sourceId);
   });
-  videos.fetch(item.track.sourceId).then(
+  videos.fetch(item.track.sourceId, { keep: keepForFetch(room) }).then(
     file => {
       stopWatching();
       ready(room, item.id, forced, file);
@@ -199,6 +218,8 @@ export function clearVideoCache(room: Room): Ack<null> {
   const { download, phase } = room.state;
   const playing =
     download?.queueItemId === phase.currentItemId ? download?.url : null;
+  // Clearing frees the disk: the next song isn't fetched again behind it.
+  holdPrefetch(room);
   room.deps.videos?.clear(playing?.split("/").at(-1));
   room.changed();
   return ok(null);

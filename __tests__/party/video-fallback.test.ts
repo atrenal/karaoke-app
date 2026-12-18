@@ -99,6 +99,7 @@ describe("the fallback in the room", () => {
       queueItemId: itemId,
       status: "fetching",
       url: null,
+      progress: 0,
     });
     await Promise.resolve();
     expect(room.state.download).toMatchObject({
