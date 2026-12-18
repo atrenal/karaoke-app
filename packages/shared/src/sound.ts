@@ -4,16 +4,18 @@ import { z } from "zod";
 import { ActionIdSchema, GuestIdSchema } from "./ids.ts";
 
 export const SOUNDS = [
-  "applause",
-  "cheer",
   "airhorn",
-  "drumroll",
-  "rimshot",
+  "siren",
+  "drop",
   "scratch",
-  "laugh",
-  "ooh",
+  "cheer",
+  "woo",
+  "applause",
+  "whistle",
+  "partyhorn",
+  "drumroll",
   "tada",
-  "trombone",
+  "rimshot",
 ] as const;
 export type Sound = (typeof SOUNDS)[number];
 
@@ -21,16 +23,18 @@ export type Sound = (typeof SOUNDS)[number];
 export const SOUND_LABELS: Readonly<
   Record<Sound, { icon: string; name: string }>
 > = {
-  applause: { icon: "👏", name: "Applause" },
-  cheer: { icon: "🙌", name: "Cheer" },
   airhorn: { icon: "📯", name: "Air horn" },
-  drumroll: { icon: "🥁", name: "Drum roll" },
-  rimshot: { icon: "🎭", name: "Ba-dum-tss" },
+  siren: { icon: "🚨", name: "Siren" },
+  drop: { icon: "🔊", name: "Bass drop" },
   scratch: { icon: "💿", name: "Scratch" },
-  laugh: { icon: "😂", name: "Laugh" },
-  ooh: { icon: "😮", name: "Oooh" },
+  cheer: { icon: "🏟️", name: "Crowd roar" },
+  woo: { icon: "🙌", name: "Woo!" },
+  applause: { icon: "👏", name: "Ovation" },
+  whistle: { icon: "😘", name: "Wolf whistle" },
+  partyhorn: { icon: "🥳", name: "Party horn" },
+  drumroll: { icon: "🥁", name: "Drum roll" },
   tada: { icon: "🎉", name: "Ta-da" },
-  trombone: { icon: "🎺", name: "Sad trombone" },
+  rimshot: { icon: "🎭", name: "Ba-dum-tss" },
 };
 
 export const SOUNDBOARD_RULES = {

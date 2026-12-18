@@ -269,7 +269,7 @@ describe("soundboard sample player", () => {
     vi.stubGlobal("fetch", fetch);
     const { ac } = fakeAudio();
     const player = createSamplePlayer(ac as unknown as Audio);
-    expect(await player.play("laugh", 1)).toBe(false);
-    expect(fetch).toHaveBeenCalledWith("/sounds/laugh.mp3");
+    expect(await player.play("woo", 1)).toBe(false);
+    expect(fetch).toHaveBeenCalledWith("/sounds/woo.mp3");
   });
 });
