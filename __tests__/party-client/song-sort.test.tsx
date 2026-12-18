@@ -1,10 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CatalogBrowser } from "@/components/phone/CatalogBrowser";
-import {
-  YouTubeSearch,
-  youtubeSearchUrl,
-} from "@/components/phone/YouTubeSearch";
+import { YouTubeSearch } from "@/components/phone/YouTubeSearch";
 import { forgetYouTubeSearchEnabled } from "@/party/catalog";
 import { filterTracks, sortSongs } from "@/party/sort";
 import { track } from "./fixtures";
@@ -194,18 +191,27 @@ describe("no matches goes straight to YouTube", () => {
     render(<YouTubeSearch query="abba" onAdd={vi.fn()} tokens={() => ["t"]} />);
     await act(async () => {});
     const link = screen.getByTestId("youtube-open-link");
-    expect(link).toHaveAttribute("href", youtubeSearchUrl("abba"));
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/results?search_query=abba%20karaoke"
+    );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveTextContent("Search YouTube for “abba”");
     expect(screen.queryByTestId("youtube-search-button")).toBeNull();
   });
 
-  it("asks YouTube for karaoke versions, once", () => {
-    expect(youtubeSearchUrl("abba")).toBe(
-      "https://www.youtube.com/results?search_query=abba+karaoke"
+  it("doesn't ask YouTube for karaoke twice", async () => {
+    render(
+      <YouTubeSearch
+        query="abba karaoke"
+        onAdd={vi.fn()}
+        tokens={() => ["t"]}
+      />
     );
-    expect(youtubeSearchUrl("abba karaoke")).toBe(
-      "https://www.youtube.com/results?search_query=abba+karaoke"
+    await act(async () => {});
+    expect(screen.getByTestId("youtube-open-link")).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/results?search_query=abba%20karaoke"
     );
   });
 });

@@ -2,47 +2,38 @@
 
 import type { Track } from "@karaoke/shared";
 import { TrackRow } from "./TrackRow";
-import { YouTubeSearch } from "./YouTubeSearch";
 
-/**
- * The party's songs matching the query, sorted and filtered, then YouTube. With no
- * match, YouTube is the next thing the guest sees.
- */
+function emptyText(found: number, songCatalog: boolean): string {
+  if (found > 0) return "No songs of that kind match. Try another filter.";
+  return songCatalog
+    ? "No ready-to-play songs match. Try the catalog or YouTube below."
+    : "Not in the party’s songs yet. Try YouTube:";
+}
+
+/** The party's songs matching the query, sorted and filtered. */
 export function SearchResults({
-  query,
   found,
   shown,
   onAdd,
-  keyless,
+  songCatalog,
 }: {
-  query: string;
   /** Every match, before the filter. */
   found: number;
   shown: readonly Track[];
   onAdd(track: Track): void;
-  keyless: boolean;
+  songCatalog: boolean;
 }) {
   return (
-    <>
-      <ul data-testid="search-results">
-        {shown.length === 0 && (
-          <li data-testid="no-results" className="px-4 pt-4 text-gray-500">
-            {found === 0
-              ? "Not in the party’s songs yet. Try YouTube:"
-              : "No songs of that kind match. Try another filter, or YouTube:"}
-          </li>
-        )}
-        {shown.map(t => (
-          <TrackRow key={t.id} track={t} onAdd={onAdd} />
-        ))}
-      </ul>
-      <YouTubeSearch
-        key={query}
-        query={query}
-        onAdd={onAdd}
-        keyless={keyless}
-      />
-    </>
+    <ul data-testid="search-results">
+      {shown.length === 0 && (
+        <li data-testid="no-results" className="px-4 pt-4 text-gray-500">
+          {emptyText(found, songCatalog)}
+        </li>
+      )}
+      {shown.map(t => (
+        <TrackRow key={t.id} track={t} onAdd={onAdd} />
+      ))}
+    </ul>
   );
 }
 
