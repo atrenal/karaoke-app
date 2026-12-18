@@ -176,7 +176,17 @@ describe("set-pin-required", () => {
     await tv.waitFor(s => s.you.isHost);
     const { c: bob, reply: phone } = await join("phone", { name: "Bob" });
     expect(phone.data.isHost).toBe(false);
-    expect((await bob.call("host-unlock", {})).ok).toBe(true);
+    // Only a TV or admin screen in the room skips the PIN: not a phone, and not
+    // a socket that hasn't joined with the room code.
+    expect(await bob.call("host-unlock", {})).toMatchObject({
+      code: "BAD_PIN",
+    });
+    const stranger = await h.client();
+    expect(await stranger.call("host-unlock", {})).toMatchObject({
+      code: "BAD_PIN",
+    });
+    const { c: page } = await join("admin");
+    expect((await page.call("host-unlock", {})).ok).toBe(true);
 
     // Back on: every other device loses host rights.
     expect((await act(admin, "set-pin-required", { required: true })).ok).toBe(
@@ -184,9 +194,25 @@ describe("set-pin-required", () => {
     );
     await tv.waitFor(s => !s.you.isHost && s.rules.pinRequired);
     expect(admin.latest().you.isHost).toBe(true);
-    expect(await bob.call("host-unlock", {})).toMatchObject({
+    expect(await page.call("host-unlock", {})).toMatchObject({
       code: "BAD_PIN",
     });
+  });
+
+  it("goes back on, with last call off, when the party ends", async () => {
+    const { admin } = await hostAdmin();
+    await act(admin, "set-pin-required", { required: false });
+    await act(admin, "set-queue-locked", { locked: true });
+    const { c: tv } = await join("tv");
+    await tv.waitFor(s => s.you.isHost);
+    expect((await act(admin, "end-party", { newRoomCode: false })).ok).toBe(
+      true
+    );
+    const after = await admin.waitFor(
+      s => s.rules.pinRequired && !s.rules.queueLocked
+    );
+    expect(after.you.isHost).toBe(true);
+    await tv.waitFor(s => !s.you.isHost);
   });
 
   it("can't be turned off before a PIN is set", async () => {

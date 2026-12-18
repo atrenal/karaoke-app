@@ -240,8 +240,15 @@ export const HANDLERS: Handlers = {
       : fail(ERROR_CODES.NOT_MAIN_TV, "Only the main TV reports playback"),
   // Async: scrypt runs off the event loop. Neither carries an actionId, so they
   // skip the action cache, and each writes in its own transaction.
-  [CLIENT_EVENTS.hostUnlock]: async (ctx, p, { room, auth }) =>
-    granted(ctx, room, await auth.unlock(p.pin, ctx.address, room.now())),
+  [CLIENT_EVENTS.hostUnlock]: async (ctx, p, { room, auth }) => {
+    const inRoom = ctx.joined && ctx.screen !== "phone";
+    const now = room.now();
+    return granted(
+      ctx,
+      room,
+      await auth.unlock(p.pin, ctx.address, now, inRoom)
+    );
+  },
   [CLIENT_EVENTS.setPin]: async (ctx, p, { room, auth }) =>
     granted(
       ctx,
@@ -270,9 +277,12 @@ export const HANDLERS: Handlers = {
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.setSoundboard]: (_ctx, p, { room }) =>
     setSoundboard(room, p.enabled),
-  [CLIENT_EVENTS.endParty]: (_ctx, p, deps) => {
+  [CLIENT_EVENTS.endParty]: (ctx, p, deps) => {
     const reply = endParty(deps.room, p.newRoomCode);
-    if (reply.ok) deps.partyEnded();
+    if (!reply.ok) return reply;
+    deps.partyEnded();
+    // The PIN goes back on with the next party: hosts made while it was off go.
+    if (!deps.auth.pinRequired()) deps.auth.setPinRequired(true, ctx.hostToken);
     return reply;
   },
   ...ADMIN_HANDLERS,

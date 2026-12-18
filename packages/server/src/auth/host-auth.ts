@@ -60,7 +60,7 @@ export class HostAuth {
 
   /** False only while a PIN is set and the host turned it off. */
   pinRequired(): boolean {
-    if (!this.pinSet()) return true;
+    if (this.envHash || !this.pinSet()) return true;
     const row = this.db
       .prepare("SELECT value FROM meta WHERE key = ?")
       .get(META_KEYS.pinOff) as { value: string } | undefined;
@@ -72,6 +72,12 @@ export class HostAuth {
    * keepToken, the caller's.
    */
   setPinRequired(required: boolean, keepToken: string | null): Ack<null> {
+    if (!required && this.envHash) {
+      return fail(
+        ERROR_CODES.PIN_ALREADY_SET,
+        "The server's ADMIN_PIN_HASH keeps the PIN on"
+      );
+    }
     if (!required && !this.pinSet()) {
       return fail(ERROR_CODES.PIN_NOT_SET, "Set a host PIN first");
     }
@@ -134,12 +140,17 @@ export class HostAuth {
       : fail(ERROR_CODES.BAD_PIN, "That PIN isn't right");
   }
 
+  /**
+   * `screenInRoom`: the socket joined as a TV or admin screen with the room code.
+   * Only such a screen skips the PIN while it is off.
+   */
   async unlock(
     pin: string | undefined,
     client: string,
-    now: number
+    now: number,
+    screenInRoom = false
   ): Promise<Ack<HostGrant>> {
-    const free = this.grantWithoutPin(now);
+    const free = screenInRoom ? this.grantWithoutPin(now) : null;
     if (free) return ok(free);
     if (pin === undefined) {
       return this.pinSet()

@@ -177,16 +177,17 @@ reply and is not applied twice.
   with a token should forget the token. Joining with an invalid host token isn't an
   error; it just doesn't grant host rights.
 - **PIN off** (`set-pin-required`, host only, needs a PIN to be set, else
-  `PIN_NOT_SET`): `rules.pinRequired` goes false. While it is off, every TV and admin
-  screen that joins without a valid host token gets one with its join (the `join`
-  reply's `hostToken`, like the first guest's), and `host-unlock` grants a token with
-  no `pin` (or any `pin`) from any screen. Phones are not made hosts by joining. Turning
-  it back on deletes every host token except the sender's, so screens that were made
-  hosts while it was off lose their rights at once. The setting is stored in SQLite.
-  With `ADMIN_PIN_HASH` set it can still be turned off; the env hash is the PIN again
-  when it is turned back on. `host-unlock` without a `pin` while the PIN is required is
-  `BAD_PIN` (`PIN_NOT_SET` when none is set). Turning the PIN off lets anyone who can
-  reach the server run the party, so it is meant for a home network.
+  `PIN_NOT_SET`; refused with `PIN_ALREADY_SET` while `ADMIN_PIN_HASH` is set):
+  `rules.pinRequired` goes false. While it is off, a TV or admin screen that joins
+  with the room code and no valid host token gets one with its join (the `join`
+  reply's `hostToken`, like the first guest's), and `host-unlock` with no `pin` grants
+  a token, but only to a socket that has joined as a TV or admin screen. Phones, and
+  sockets that haven't joined (so never showed the room code), still need the PIN:
+  without one it is `BAD_PIN` (`PIN_NOT_SET` when none is set). Turning it back on
+  deletes every host token except the sender's, so screens made hosts while it was
+  off lose their rights at once. It is stored in SQLite, and `end-party` turns it back
+  on the same way. Anyone on the network who learns the room code (it is on the TV)
+  can then run the party, so it is meant for a home network.
 - **Host devices:** a host's snapshot lists, in `hosts`, every connected device with
   host rights: one entry per host token, with the screens it has open, the guest's
   name for a phone, the TV numbers, and `you` for the viewer's own. Its `id` is derived
@@ -194,7 +195,9 @@ reply and is not applied twice.
   empty list. `revoke-host` (host only) with an `id` deletes that device's token
   (`HOST_NOT_FOUND` if no connected device has it; `INVALID_PAYLOAD` for the sender's
   own); with `hostId: null` it deletes every token but the sender's, offline ones
-  included. The affected sockets stay joined, now as plain screens. While the PIN is
+  included; the host page offers it even when no other host is connected, for
+  devices that unlocked earlier. The affected sockets stay joined, now as plain
+  screens. While the PIN is
   off a revoked TV or admin screen gets host rights again when it next joins.
 
 ## Snapshots
@@ -555,7 +558,8 @@ All host only.
   it; empty text takes it down. Memory only.
 - **`set-queue-locked`** `{ locked }` is last call: while `rules.queueLocked`, a
   guest's `add-song` is refused with `QUEUE_LOCKED`. A guest who is also host, and
-  `requeue-song`, still add. Songs already waiting still play. Stored in SQLite.
+  `requeue-song`, still add. Songs already waiting still play. Stored in SQLite;
+  `end-party` turns it off, and takes down any announcement.
 
 ## Skipping
 

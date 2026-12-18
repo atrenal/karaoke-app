@@ -151,8 +151,31 @@ describe("Hosts on /admin", () => {
     const toggle = screen.getByTestId("pin-required-toggle");
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
+    expect(connection.act).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pin-off-confirm")).toHaveTextContent(
+      "Anyone on this Wi-Fi"
+    );
+    fireEvent.click(screen.getByTestId("pin-off-yes"));
     expect(connection.act).toHaveBeenCalledWith("set-pin-required", {
       required: false,
+    });
+  });
+
+  it("turns the PIN back on without asking", () => {
+    show("screens", [], { rules: { pinSet: true, pinRequired: false } });
+    fireEvent.click(screen.getByTestId("pin-required-toggle"));
+    expect(connection.act).toHaveBeenCalledWith("set-pin-required", {
+      required: true,
+    });
+  });
+
+  it("can sign out other hosts even when none is connected", () => {
+    show("screens", [], { hosts: [device({ you: true })] });
+    const all = screen.getByTestId("host-revoke-all");
+    fireEvent.click(all);
+    fireEvent.click(all);
+    expect(connection.act).toHaveBeenCalledWith("revoke-host", {
+      hostId: null,
     });
   });
 
