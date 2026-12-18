@@ -600,17 +600,19 @@ guestId }`, not part of the snapshot). Only the main TV plays it, at the room vo
 A song scores by how the crowd reacted, against how this party usually reacts
 (`crowd-score.ts`). Nothing is random: no reaction, no score.
 
-- **Reaction** = `Σ √(counted taps of each guest) / minutes sung` (`crowdReaction`).
-  The square root rewards a room of people cheering over one person hammering the
-  button. Minutes sung come from the server clock's position when the song ends, and a
-  song shorter than 1 minute counts as 1 minute.
+- **Reaction** = `Σ √(counted taps of each guest / minutes sung)` (`crowdReaction`).
+  Cheering at the same rate gives the same reaction however long the song is, and the
+  square root rewards a room of people cheering over one person hammering the button.
+  Minutes sung come from the server clock's position when the song ends, and a song
+  shorter than 1 minute counts as 1 minute, so a short song can't farm a high rate.
 - **Score** = `100 × (1 − 4^(−reaction / baseline))` (`crowdScore`), minus 15 for a vote
   skip, rounded and clamped to 0–100. No reaction scores 0 (an F, with the message "No
   cheers, no score!…"); a reaction at the baseline scores 75, twice the baseline 94,
   half of it 50. The score maps to a grade through `gradeFor`; the message within a
   grade is picked by a hash of the queue item id.
 - **Baseline** (`CrowdBaseline`: `{ songs, level }`, stored in SQLite meta as
-  `crowd_baseline`) starts at 6 for a new party and never drops below 2. After each
+  `crowd_baseline`) starts at 10 for a new party (about two people tapping 25 times a
+  minute each) and never drops below 3. After each
   scored song it moves toward that song's reaction (`crowdBaselineStep`): by
   `1/(songs + 2)` for the first songs, then by a quarter. A song counts as at most 3×
   the baseline. So in a loud party it takes more cheering to score well, in a quiet

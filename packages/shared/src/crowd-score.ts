@@ -7,12 +7,15 @@ import { clamp } from "./rules.ts";
 export const CROWD_SCORE = {
   /** A soundboard sound from a guest counts as this many of their taps. */
   tapsPerSound: 4,
-  /** Reactions are per minute sung, but a song shorter than this counts as this long. */
+  /** Taps are per minute sung, but a song shorter than this counts as this long. */
   minPlayedMs: 60_000,
-  /** Where a new party's baseline starts (reaction per minute). */
-  startBaseline: 6,
+  /**
+   * Where a new party's baseline starts: about two people tapping 25 times a minute
+   * each (2 × √25).
+   */
+  startBaseline: 10,
   /** The baseline never drops below this, so one tap in a silent party isn't an A+. */
-  minBaseline: 2,
+  minBaseline: 3,
   /** One song moves the baseline by at most this share once a party is under way... */
   baselineWeight: 0.25,
   /** ...and counts as at most this many times the baseline when it does. */
@@ -25,7 +28,7 @@ export const CROWD_SCORE = {
 export const CrowdBaselineSchema = z.object({
   /** Scored songs that went into it. */
   songs: z.number().int().nonnegative(),
-  /** Reaction per minute that scores 75. */
+  /** The reaction that scores 75. */
   level: z.number().nonnegative(),
 });
 export type CrowdBaseline = z.infer<typeof CrowdBaselineSchema>;
@@ -36,17 +39,19 @@ export const CROWD_BASELINE_START: Readonly<CrowdBaseline> = Object.freeze({
 });
 
 /**
- * A song's reaction per minute sung: each guest's taps count with diminishing returns
- * (√taps), so a room of people cheering beats one person hammering the button.
+ * A song's reaction: the sum over guests of √(their taps per minute sung). The same
+ * cheering rate gives the same reaction however long the song is, and the square root
+ * means a room of people cheering beats one person hammering the button.
  */
 export function crowdReaction(
   tapsPerGuest: Iterable<number>,
   playedMs: number
 ): number {
-  let sum = 0;
-  for (const taps of tapsPerGuest) sum += Math.sqrt(Math.max(0, taps));
   const minutes = Math.max(playedMs, CROWD_SCORE.minPlayedMs) / 60_000;
-  return sum / minutes;
+  let sum = 0;
+  for (const taps of tapsPerGuest)
+    sum += Math.sqrt(Math.max(0, taps) / minutes);
+  return sum;
 }
 
 /** 0–100 for a reaction against the baseline: 0 → 0, baseline → 75, 2× → 94. */

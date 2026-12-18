@@ -9,14 +9,27 @@ import {
 } from "@karaoke/shared";
 
 describe("crowdReaction", () => {
-  it("adds each guest's taps with diminishing returns, per minute sung", () => {
+  it("adds √(taps per minute sung) over the guests", () => {
     expect(crowdReaction([], 120_000)).toBe(0);
-    expect(crowdReaction([16, 9], 120_000)).toBe(3.5);
+    expect(crowdReaction([16, 9], 60_000)).toBe(7);
+    expect(crowdReaction([64, 36], 240_000)).toBe(7);
     // Four people with 25 taps each beat one person with 100.
     expect(crowdReaction([25, 25, 25, 25], 60_000)).toBeGreaterThan(
       crowdReaction([100], 60_000)
     );
     expect(crowdReaction([-4, 4], 60_000)).toBe(2);
+  });
+
+  it("gives the same reaction for the same cheering rate, however long the song", () => {
+    const perMinute = [30, 12, 5];
+    const over = (minutes: number) =>
+      crowdReaction(
+        perMinute.map(rate => rate * minutes),
+        minutes * 60_000
+      );
+    expect(over(2)).toBeCloseTo(over(5));
+    expect(over(5)).toBeCloseTo(over(1));
+    expect(over(3)).toBeCloseTo(Math.sqrt(30) + Math.sqrt(12) + Math.sqrt(5));
   });
 
   it("counts a short song as minPlayedMs long", () => {
@@ -51,10 +64,10 @@ describe("crowdScore", () => {
 
 describe("crowdBaselineStep", () => {
   it("moves fast at first, then by baselineWeight", () => {
-    const one = crowdBaselineStep(CROWD_BASELINE_START, 10);
-    expect(one).toEqual({ songs: 1, level: 8 });
+    const one = crowdBaselineStep(CROWD_BASELINE_START, 14);
+    expect(one).toEqual({ songs: 1, level: 12 });
     const two = crowdBaselineStep(one, 2);
-    expect(two.level).toBeCloseTo(8 + (2 - 8) / 3);
+    expect(two.level).toBeCloseTo(12 + (2 - 12) / 3);
     const late = crowdBaselineStep({ songs: 10, level: 8 }, 12);
     expect(late.level).toBe(8 + CROWD_SCORE.baselineWeight * 4);
   });
