@@ -13,7 +13,7 @@ import {
   type ArtistGroup,
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
-import { filterTracks, sortSongs, sortsFor } from "@/party/sort";
+import { filterTracks, sortSongs } from "@/party/sort";
 import { SortButton, SortPanel, useSortChoice } from "./SortMenu";
 import { TrackRow } from "./TrackRow";
 import { AllSongs, SearchResults } from "./SearchResults";
@@ -161,11 +161,7 @@ export function CatalogBrowser({
         />
       </div>
       {sorting.open && (
-        <SortPanel
-          sorts={sortsFor(tracks ?? [])}
-          value={sorting.choice}
-          onChange={sorting.setChoice}
-        />
+        <SortPanel value={sorting.choice} onChange={sorting.setChoice} />
       )}
       {error && (
         <p data-testid="search-error" role="alert" className="p-4 text-red-700">

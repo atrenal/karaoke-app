@@ -46,7 +46,7 @@ export function SearchResults({
   );
 }
 
-/** Every song in one sorted list, for browsing by name, year or length. */
+/** Every song in one sorted list, for browsing by name or length. */
 export function AllSongs({
   tracks,
   onAdd,

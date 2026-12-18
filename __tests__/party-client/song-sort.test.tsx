@@ -6,7 +6,7 @@ import {
   youtubeSearchUrl,
 } from "@/components/phone/YouTubeSearch";
 import { forgetYouTubeSearchEnabled } from "@/party/catalog";
-import { filterTracks, sortSongs, sortsFor } from "@/party/sort";
+import { filterTracks, sortSongs } from "@/party/sort";
 import { track } from "./fixtures";
 
 const ZED = track(1, {
@@ -50,9 +50,9 @@ beforeEach(() => {
 
 describe("sortSongs", () => {
   const songs = [
-    { title: "B", artist: "y", year: 1999, durationSec: 100 },
-    { title: "a", artist: "z", year: null, durationSec: null },
-    { title: "C", artist: "x", year: 2012, durationSec: 50 },
+    { title: "B", artist: "y", durationSec: 100 },
+    { title: "a", artist: "z", durationSec: null },
+    { title: "C", artist: "x", durationSec: 50 },
   ];
   const order = (sort: Parameters<typeof sortSongs>[1]) =>
     sortSongs(songs, sort).map(s => s.title);
@@ -66,11 +66,6 @@ describe("sortSongs", () => {
     expect(order("artist")).toEqual(["C", "B", "a"]);
   });
 
-  it("sorts by year either way, with unknown years last", () => {
-    expect(order("year-new")).toEqual(["C", "B", "a"]);
-    expect(order("year-old")).toEqual(["B", "C", "a"]);
-  });
-
   it("sorts shortest first, with unknown lengths last", () => {
     expect(order("length")).toEqual(["C", "B", "a"]);
   });
@@ -78,12 +73,6 @@ describe("sortSongs", () => {
   it("doesn't change the list it was given", () => {
     sortSongs(songs, "title");
     expect(songs[0].title).toBe("B");
-  });
-
-  it("offers year sorts only when some song has a year", () => {
-    expect(sortsFor(songs)).toContain("year-new");
-    expect(sortsFor(TRACKS)).not.toContain("year-new");
-    expect(sortsFor(TRACKS)).toContain("title");
   });
 
   it("filters lyric songs and karaoke videos", () => {
@@ -106,7 +95,6 @@ describe("sorting in the phone's search", () => {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("sort-panel")).toBeVisible();
-    expect(screen.queryByTestId("sort-option-year-new")).toBeNull();
     fireEvent.click(button);
     expect(screen.queryByTestId("sort-panel")).toBeNull();
   });

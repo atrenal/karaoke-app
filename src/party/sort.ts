@@ -1,23 +1,14 @@
 // Sorting and filtering for the phone's song lists. Generic over anything with a
-// title and artist, so party tracks and catalog songs (which carry a year) share it.
+// title and artist, so other song lists can share it.
 import type { Track } from "@karaoke/shared";
 
-export const SONG_SORTS = [
-  "match",
-  "title",
-  "artist",
-  "year-new",
-  "year-old",
-  "length",
-] as const;
+export const SONG_SORTS = ["match", "title", "artist", "length"] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
 export const SORT_LABELS: Record<SongSort, string> = {
   match: "Best match",
   title: "Song name",
   artist: "Artist",
-  "year-new": "Newest",
-  "year-old": "Oldest",
   length: "Shortest",
 };
 
@@ -33,7 +24,6 @@ export const FILTER_LABELS: Record<SongFilter, string> = {
 export type Sortable = {
   title: string;
   artist: string;
-  year?: number | null;
   durationSec?: number | null;
 };
 
@@ -44,11 +34,11 @@ const text = new Intl.Collator(undefined, {
 
 type Num = number | null | undefined;
 
-/** Missing years and lengths go last, whichever way the list runs. */
-function byNumber(a: Num, b: Num, descending = false) {
+/** Missing lengths go last. */
+function byNumber(a: Num, b: Num) {
   if (a == null) return b == null ? 0 : 1;
   if (b == null) return -1;
-  return descending ? b - a : a - b;
+  return a - b;
 }
 
 const COMPARE: Record<
@@ -58,8 +48,6 @@ const COMPARE: Record<
   title: (a, b) => text.compare(a.title, b.title),
   artist: (a, b) =>
     text.compare(a.artist, b.artist) || text.compare(a.title, b.title),
-  "year-new": (a, b) => byNumber(a.year, b.year, true),
-  "year-old": (a, b) => byNumber(a.year, b.year),
   length: (a, b) => byNumber(a.durationSec, b.durationSec),
 };
 
@@ -70,12 +58,6 @@ export function sortSongs<T extends Sortable>(
 ): T[] {
   if (sort === "match") return [...list];
   return [...list].sort(COMPARE[sort]);
-}
-
-/** The sorts that make sense for this list: years only when some song has one. */
-export function sortsFor(list: readonly Sortable[]): SongSort[] {
-  const years = list.some(s => typeof s.year === "number");
-  return SONG_SORTS.filter(s => years || !s.startsWith("year"));
 }
 
 export function filterTracks(

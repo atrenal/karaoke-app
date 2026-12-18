@@ -5,6 +5,7 @@ import { AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 import {
   FILTER_LABELS,
   SONG_FILTERS,
+  SONG_SORTS,
   SORT_LABELS,
   type SongFilter,
   type SongSort,
@@ -78,11 +79,9 @@ export function SortButton({
 
 /** Sort and filter chips, shown only when the guest opens them. */
 export function SortPanel({
-  sorts,
   value,
   onChange,
 }: {
-  sorts: readonly SongSort[];
   value: SortChoice;
   onChange(next: SortChoice): void;
 }) {
@@ -99,7 +98,7 @@ export function SortPanel({
           Sort by
         </legend>
         <div className="flex flex-wrap gap-2">
-          {sorts.map(sort => (
+          {SONG_SORTS.map(sort => (
             <Chip
               key={sort}
               testId={`sort-option-${sort}`}
