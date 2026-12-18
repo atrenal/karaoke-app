@@ -141,13 +141,19 @@ describe("song catalog search", () => {
     fireEvent.change(screen.getByTestId("search-input"), {
       target: { value: "buwan" },
     });
-    await vi.waitFor(() => expect(songUrls().at(-1)).toContain("q=buwan"));
-    expect(songUrls().at(-1)).toContain("lang=fil");
+    // The search box's suggestions ask too (without filters), in either order.
+    await vi.waitFor(() =>
+      expect(songUrls()).toContain("/api/songs?q=buwan&lang=fil&limit=30")
+    );
+    await screen.findAllByTestId("search-suggestion");
     expect(screen.getByTestId("catalog-filtered")).toHaveTextContent(
       "Only Filipino"
     );
+    const unfiltered = () =>
+      songUrls().filter(url => url === "/api/songs?q=buwan&limit=30").length;
+    const before = unfiltered();
     fireEvent.click(screen.getByTestId("catalog-clear-filters"));
-    await vi.waitFor(() => expect(songUrls().at(-1)).not.toContain("lang="));
+    await vi.waitFor(() => expect(unfiltered()).toBe(before + 1));
   });
 
   it("leaves pasted YouTube links to the YouTube search", async () => {
