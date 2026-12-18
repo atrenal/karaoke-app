@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **16** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -537,6 +537,7 @@ see the empty lobby, with the new code if there is one.
 
 ## Cheering
 
+- Guests cheer with twelve emoji (`CHEER_EMOJIS`): 🔥 ❤️ 🎤 👏 😂 🙌 😍 🕺 💃 🤘 🎉 🌟.
 - Phones count taps locally and send a `cheer` batch every 300 ms. A batch whose taps
   add up to more than 50 (all emoji together), or to zero, fails validation and is
   dropped silently. Phones don't limit tapping, and there is no cooldown.
@@ -577,6 +578,20 @@ see the empty lobby, with the new code if there is one.
   each tick (`averageMeter`). Paused time doesn't count.
 - **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
   Distinct cheerers are guests with at least one counted tap, so never the singer.
+
+## Shout-outs
+
+- Guests send a short phrase for the singer that the TV shows beside the lyrics with
+  their name: `got-this`, `sing-it`, `legend`, `high-note`, `goosebumps`, `love-you`,
+  `louder` and `encore` (`SHOUT_OUTS`; `SHOUT_OUT_LABELS` has each one's icon and
+  text). Always on.
+- Phones send `shout-out` (`{ shout }`), unacked. The server drops it silently from a
+  socket with no guest (TV, admin) or over a rate limit: each guest has a bucket of 2
+  refilled one every 4 s, and no shout-out shows within 0.5 s of the last one in the
+  room (`SHOUT_OUT_RULES`). Shout-outs don't fill the hype meter or change the score.
+- One that gets through goes to every joined socket as `shout-out` (`{ seq, shout,
+guestId }`, not part of the snapshot). The TV shows it in a speech bubble, the side
+  columns taking turns, at most 6 at a time.
 
 ## Soundboard
 

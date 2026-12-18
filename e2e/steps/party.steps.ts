@@ -105,6 +105,8 @@ When(
 
 When("{string} votes to skip", async ({ people }, name) => {
   const page = await people.get(name);
+  // The skip vote is on the Queue tab, away from the cheer buttons.
+  await page.getByTestId("queue-tab").click();
   await page.getByTestId("vote-skip-button").click();
   await expect(page.getByTestId("vote-skip-button")).toHaveText(
     "You voted to skip"
@@ -114,6 +116,8 @@ When("{string} votes to skip", async ({ people }, name) => {
 Then("{string} can't vote to skip", async ({ people }, name) => {
   const page = await people.get(name);
   await expect(page.getByTestId("cheer-pad")).toContainText("You're on!");
+  await page.getByTestId("queue-tab").click();
+  await expect(page.getByTestId("now-playing")).toBeVisible();
   await expect(page.getByTestId("vote-skip-button")).toHaveCount(0);
 });
 

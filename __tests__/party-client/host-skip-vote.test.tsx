@@ -95,6 +95,7 @@ describe("host agrees to a skip vote", () => {
       connection
     );
     render(<PhoneApp />);
+    fireEvent.click(screen.getByTestId("queue-tab"));
     expect(screen.getByTestId("vote-skip-button")).toHaveTextContent(
       "Skip now (host)"
     );

@@ -732,3 +732,28 @@ describe("soundboard on the connection", () => {
     expect(seqs).toEqual([2, 1]);
   });
 });
+
+describe("shout-outs on the connection", () => {
+  it("emits shout-outs only once joined, and feeds their events in order", async () => {
+    const { socket, connection } = fake(happy());
+    connection.shoutOut("legend");
+    await until(connection, s => s.status === "joined");
+    connection.shoutOut("encore");
+    expect(socket.emitted).toEqual([
+      { event: "shout-out", payload: { shout: "encore" } },
+    ]);
+    const seqs: number[] = [];
+    connection.shoutOuts.subscribe(e => seqs.push(e.seq));
+    const event = (seq: number) => ({
+      seq,
+      shout: "sing-it",
+      guestId: "g_bob000001",
+    });
+    socket.fire("shout-out", event(2));
+    socket.fire("shout-out", event(1));
+    socket.fire("shout-out", { seq: 3, shout: "boo" });
+    socket.fire("disconnect");
+    socket.fire("shout-out", event(1));
+    expect(seqs).toEqual([2, 1]);
+  });
+});

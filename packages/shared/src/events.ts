@@ -30,6 +30,7 @@ import {
 } from "./video-intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
 import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
+import { SendShoutOutSchema } from "./shout.ts";
 
 /** Socket.IO event names, client -> server. Kebab-case. */
 export const CLIENT_EVENTS = {
@@ -62,6 +63,7 @@ export const CLIENT_EVENTS = {
   requeueSong: "requeue-song",
   playSound: "play-sound",
   setSoundboard: "set-soundboard",
+  shoutOut: "shout-out",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -71,6 +73,8 @@ export const SERVER_EVENTS = {
   cheerTick: "cheer-tick",
   /** A soundboard sound to play (main TV only), outside the snapshot. */
   sound: "sound",
+  /** A guest's shout-out for the singer (the TV shows it), outside the snapshot. */
+  shoutOut: "shout-out",
   /** To phones when the host ends the party: they forget their guest and show "party's over". */
   partyEnded: "party-ended",
   /** Unacked failures (e.g. a dropped cheer batch is silent; this is for the rest). */
@@ -109,6 +113,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
   [CLIENT_EVENTS.playSound]: PlaySoundSchema,
   [CLIENT_EVENTS.setSoundboard]: SetSoundboardSchema,
+  [CLIENT_EVENTS.shoutOut]: SendShoutOutSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -144,4 +149,5 @@ export const PRE_JOIN_EVENTS: readonly ClientEvent[] = [
 export const UNACKED_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.cheer,
   CLIENT_EVENTS.playSound,
+  CLIENT_EVENTS.shoutOut,
 ];

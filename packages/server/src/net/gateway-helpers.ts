@@ -1,5 +1,6 @@
 // Pure pieces of the gateway: reading Socket.IO arguments, the contract check,
-// validation messages, and turning handler throws into INTERNAL replies.
+// validation messages, turning handler throws into INTERNAL replies, and the boot
+// snapshot version.
 import {
   CLIENT_EVENTS,
   CONTRACT_VERSION,
@@ -8,6 +9,8 @@ import {
   type Ack,
   type ClientEvent,
 } from "@karaoke/shared";
+import { META_KEYS } from "../room/types.ts";
+import type { Db } from "../store/db.ts";
 
 export type Reply = Ack<unknown> | null;
 
@@ -76,4 +79,13 @@ export function runSafely(fn: () => Reply): Reply {
     console.error("[party] handler failed:", error);
     return INTERNAL();
   }
+}
+
+/** Starts above both the last stored version and the clock, so it never goes back. */
+export function bootVersion(db: Db, now: number): number {
+  const row = db
+    .prepare("SELECT value FROM meta WHERE key = ?")
+    .get(META_KEYS.snapshotVersion) as { value: string } | undefined;
+  const stored = Number(row?.value ?? 0);
+  return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
 }

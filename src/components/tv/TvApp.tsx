@@ -21,6 +21,7 @@ import {
 import { CrowdLayer } from "./CrowdLayer";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
+import { ShoutOutLayer } from "./ShoutOutLayer";
 import { SoundboardPlayer } from "./SoundboardPlayer";
 import { TvHostPanel } from "./TvHostPanel";
 import { LocalVideoLayer } from "./LocalVideoLayer";
@@ -179,6 +180,7 @@ export function TvApp() {
       </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       <SoundboardPlayer sounds={connection.sounds} snapshot={snapshot} />
+      <ShoutOutLayer shoutOuts={connection.shoutOuts} snapshot={snapshot} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {/* Hidden until focused: a remote's arrow keys reach it, then OK opens the panel. */}
       <button

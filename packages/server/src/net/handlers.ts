@@ -217,6 +217,11 @@ export const HANDLERS: Handlers = {
     }
     return null;
   },
+  // Unacked and lossy too: dropped from a screen that isn't a guest, or over a limit.
+  [CLIENT_EVENTS.shoutOut]: (ctx, p, { room }) => {
+    if (ctx.guestId) room.shoutOuts.send(ctx.guestId, p.shout, room.now());
+    return null;
+  },
   [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>
     room.tv.main === ctx.clientId
       ? playbackReport(room, p)

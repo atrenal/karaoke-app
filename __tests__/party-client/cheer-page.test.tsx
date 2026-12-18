@@ -44,7 +44,7 @@ function openPage(guestId = BOB.id) {
 }
 
 describe("phone cheer page", () => {
-  it("shows six big buttons for the singer and sends taps in batches", () => {
+  it("shows big buttons for the singer and sends taps in batches", () => {
     vi.useFakeTimers();
     openPage();
     expect(screen.getByTestId("cheer-page")).toHaveTextContent(

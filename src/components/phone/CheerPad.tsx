@@ -3,70 +3,35 @@
 import { useState } from "react";
 import {
   CHEER_EMOJIS,
-  CLIENT_EVENTS,
   type CheerEmoji,
   type RoomSnapshot,
+  type ShoutOut,
 } from "@karaoke/shared";
-import type { PartyConnection } from "@/party/connection";
+import { useCombo } from "@/party/useCombo";
 import { CheerButton } from "./CheerButton";
 import { CheerPage } from "./CheerPage";
+import { ComboBadge } from "./ComboBadge";
+import { ShoutOutButtons } from "./ShoutOutButtons";
 
 type CheerPadProps = {
-  connection: PartyConnection;
   snapshot: RoomSnapshot;
   onCheer(emoji: CheerEmoji): void;
+  onShoutOut(shout: ShoutOut): void;
 };
 
-// A host's vote skips at once, so the host phone says so.
-function voteLabel(voted: boolean, host: boolean): string {
-  if (voted) return "You voted to skip";
-  return host ? "Skip now (host)" : "Vote to skip";
-}
-
-function VoteSkip({ connection, snapshot }: Omit<CheerPadProps, "onCheer">) {
-  const [error, setError] = useState<string | null>(null);
-  const vote = snapshot.skipVote;
-  if (!vote) return null;
-  const send = async () => {
-    const reply = await connection.act(CLIENT_EVENTS.voteSkip, {
-      queueItemId: vote.queueItemId,
-    });
-    setError(reply.ok ? null : reply.message);
-  };
-  return (
-    <div className="mt-3 flex items-center justify-between gap-3">
-      <button
-        type="button"
-        data-testid="vote-skip-button"
-        onClick={send}
-        disabled={vote.youVoted}
-        className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 focus:ring-2 focus:ring-purple-400"
-      >
-        {voteLabel(vote.youVoted, snapshot.you.isHost)}
-      </button>
-      <span data-testid="skip-votes" className="text-sm text-purple-100">
-        {vote.votes} of {vote.needed} votes
-      </span>
-      {error && (
-        <p
-          role="alert"
-          data-testid="vote-skip-error"
-          className="text-xs text-red-200"
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /**
- * During a song: emoji buttons to cheer the singer, and the skip vote. The singer
- * can cheer along (it shows on the TV) but doesn't get the skip button. "Full
- * screen" opens the cheer page, which closes by itself when the song ends.
+ * During a song: emoji buttons to cheer the singer (fast taps build a combo) and
+ * shout-outs that pop up on the TV. The singer can cheer along (it shows on the TV). The skip vote lives on the Queue tab, away from these
+ * buttons. "Full screen" opens the cheer page, which closes by itself when the
+ * song ends.
  */
-export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
+export function CheerPad({ snapshot, onCheer, onShoutOut }: CheerPadProps) {
   const [fullScreen, setFullScreen] = useState(false);
+  const { combo, tap } = useCombo();
+  const cheer = (emoji: CheerEmoji) => {
+    tap();
+    onCheer(emoji);
+  };
   const inSong = snapshot.phase.phase === "song" && !!snapshot.currentItem;
   // Closed for good once the song ends, so it never pops up on the next one.
   if (!inSong && fullScreen) setFullScreen(false);
@@ -80,11 +45,12 @@ export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
       className="bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 text-white"
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm">
+        <p className="min-w-0 truncate text-sm">
           {mine
             ? "You're on! Your cheers show on the TV too"
             : `Cheer for ${singer.avatarEmoji} ${singer.name}`}
         </p>
+        <ComboBadge combo={combo} className="shrink-0 text-xs" />
         <button
           type="button"
           data-testid="cheer-page-open"
@@ -100,17 +66,22 @@ export function CheerPad({ connection, snapshot, onCheer }: CheerPadProps) {
             key={emoji}
             emoji={emoji}
             testId="cheer-button"
-            onCheer={onCheer}
+            onCheer={cheer}
             className="rounded-xl bg-white/15 py-2 text-2xl"
           />
         ))}
       </div>
-      {!mine && <VoteSkip connection={connection} snapshot={snapshot} />}
+      {!mine && (
+        <div className="mt-3">
+          <ShoutOutButtons onShoutOut={onShoutOut} />
+        </div>
+      )}
       {fullScreen && (
         <CheerPage
           singer={singer}
           mine={mine}
           onCheer={onCheer}
+          onShoutOut={onShoutOut}
           onClose={() => setFullScreen(false)}
         />
       )}

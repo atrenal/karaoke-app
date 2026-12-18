@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftIcon,
   MagnifyingGlassIcon,
-  PlayCircleIcon,
 } from "@heroicons/react/24/outline";
 import { CATALOG_SEARCH, type Track } from "@karaoke/shared";
 import {
@@ -12,7 +11,6 @@ import {
   searchCatalog,
   type ArtistGroup,
 } from "@/party/catalog";
-import { isDemoTrack } from "@/party/demoSong";
 import { TrackRow } from "./TrackRow";
 import { YouTubeSearch } from "./YouTubeSearch";
 
@@ -72,36 +70,6 @@ function ArtistList({
   );
 }
 
-/** One tap to try the party: queues the demo song, which has real music and lyrics. */
-function DemoSongCard({
-  track,
-  onAdd,
-}: {
-  track: Track;
-  onAdd(t: Track): void;
-}) {
-  return (
-    <div className="p-4">
-      <button
-        type="button"
-        data-testid="demo-song-button"
-        onClick={() => onAdd(track)}
-        className="flex w-full items-center gap-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 p-4 text-left text-white shadow focus:ring-4 focus:ring-purple-300"
-      >
-        <PlayCircleIcon className="h-10 w-10 shrink-0" aria-hidden />
-        <span>
-          <span className="block text-lg font-semibold">
-            New here? Try the demo song
-          </span>
-          <span className="block text-sm text-purple-100">
-            40 seconds with music and lyrics on the TV
-          </span>
-        </span>
-      </button>
-    </div>
-  );
-}
-
 type CatalogBrowserProps = {
   onAdd(track: Track): void;
   /** The host switched on YouTube search without an API key. */
@@ -117,7 +85,6 @@ export function CatalogBrowser({
   const { tracks, error } = useCatalog(query.trim());
   const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
   const picked = artists.find(a => a.name === artist);
-  const demo = query.trim() ? undefined : tracks?.find(isDemoTrack);
 
   return (
     <div className="pb-8">
@@ -168,7 +135,6 @@ export function CatalogBrowser({
           keyless={keylessSearch}
         />
       )}
-      {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
       {tracks && !query.trim() && !picked && (
         <ArtistList artists={artists} onPick={setArtist} />
       )}

@@ -14,7 +14,9 @@ import {
   applyTick,
   floatersFor,
   isNewBlast,
+  floaterSpot,
   laneLeft,
+  MIDDLE_SHARE,
 } from "@/components/tv/CrowdLayer";
 import { HYPE_BLAST_MS, makeSparks, shoutFor } from "@/components/tv/HypeBlast";
 import { CheerTicks } from "@/party/cheer-ticks";
@@ -96,6 +98,9 @@ describe("phone cheer pad", () => {
     act(() => vi.advanceTimersByTime(CHEER_RULES.batchIntervalMs));
     expect(connection.cheer).toHaveBeenCalledTimes(1);
 
+    // The skip vote sits on the Queue tab, away from the cheer buttons.
+    expect(screen.queryByTestId("vote-skip-button")).toBeNull();
+    fireEvent.click(screen.getByTestId("queue-tab"));
     expect(screen.getByTestId("skip-votes")).toHaveTextContent("1 of 2 votes");
     vi.useRealTimers();
     connection.replies["vote-skip"] = {
@@ -128,6 +133,8 @@ describe("phone cheer pad", () => {
     );
     const { rerender } = render(<PhoneApp />);
     expect(screen.getByTestId("cheer-pad")).toHaveTextContent("You're on!");
+    fireEvent.click(screen.getByTestId("queue-tab"));
+    expect(screen.getByTestId("now-playing")).toBeInTheDocument();
     expect(screen.queryByTestId("vote-skip-button")).toBeNull();
     setParty({
       snapshot: onStage(1, {}, {
@@ -216,15 +223,15 @@ describe("TV crowd layer", () => {
     );
     expect(crowd.floaters).toHaveLength(CHEER_RULES.tvHeartPoolSize);
     expect(crowd.floaters[0].key).toBe(70 * 4 - 50 + 1);
-    expect(crowd.floaters[0]).toMatchObject({ left: 83, size: 4 });
+    expect(crowd.floaters[0]).toMatchObject({ left: 78, bottom: 19, size: 4 });
   });
 
-  it("sends up more floaters for more taps, in the side lanes", () => {
+  it("sends up more floaters for more taps, mostly in the side lanes", () => {
     expect([1, 3, 4, 9, 50].map(floatersFor)).toEqual([1, 1, 2, 3, 4]);
-    expect(laneLeft(0)).toBe(3);
-    expect(laneLeft(0.49)).toBeCloseTo(12.8);
-    expect(laneLeft(0.5)).toBe(83);
-    expect(laneLeft(0.99)).toBeCloseTo(92.8);
+    expect(laneLeft(0)).toBe(2);
+    expect(laneLeft(0.49)).toBeCloseTo(18.66);
+    expect(laneLeft(0.5)).toBe(78);
+    expect(laneLeft(0.99)).toBeCloseTo(94.66);
     let key = 0;
     const crowd = applyTick(
       EMPTY_CROWD,
@@ -233,6 +240,27 @@ describe("TV crowd layer", () => {
       () => 0
     );
     expect(crowd.floaters.map(f => f.delayMs)).toEqual([0, 180, 360]);
+  });
+
+  it("puts about one floater in seven in the middle, smaller", () => {
+    const rolls =
+      (...r: number[]) =>
+      () =>
+        r.shift() ?? 0;
+    expect(floaterSpot(rolls(0.1, 0.5, 0.5))).toEqual({
+      left: 50,
+      bottom: 4,
+      scale: 0.75,
+    });
+    expect(floaterSpot(rolls(MIDDLE_SHARE, 0, 1))).toEqual({
+      left: 2,
+      bottom: 34,
+      scale: 1,
+    });
+    const spots = Array.from({ length: 2000 }, () => floaterSpot());
+    const middle = spots.filter(s => s.left > 25 && s.left < 75).length;
+    expect(middle / spots.length).toBeGreaterThan(0.08);
+    expect(middle / spots.length).toBeLessThan(0.25);
   });
 
   it("clears each floater from the TV once it has floated away", () => {
@@ -257,6 +285,13 @@ describe("TV crowd layer", () => {
     const blast = screen.getByTestId("hype-blast");
     expect(blast).toHaveTextContent(shoutFor(1));
     expect(blast).toHaveTextContent("The crowd loves");
+    // The text sits in the side columns; the middle keeps the lyrics.
+    expect(screen.getByTestId("hype-blast-shout")).toHaveTextContent(
+      shoutFor(1)
+    );
+    expect(screen.getByTestId("hype-blast-singer")).toHaveTextContent(
+      "The crowd loves"
+    );
     act(() => vi.advanceTimersByTime(HYPE_BLAST_MS));
     expect(screen.queryByTestId("hype-blast")).toBeNull();
   });

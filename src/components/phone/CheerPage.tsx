@@ -1,18 +1,41 @@
 "use client";
 
 import { useEffect } from "react";
-import { CHEER_EMOJIS, type CheerEmoji, type Singer } from "@karaoke/shared";
+import {
+  CHEER_EMOJIS,
+  type CheerEmoji,
+  type ShoutOut,
+  type Singer,
+} from "@karaoke/shared";
+import { useCombo } from "@/party/useCombo";
 import { CheerButton } from "./CheerButton";
+import { ComboBadge } from "./ComboBadge";
+import { ShoutOutButtons } from "./ShoutOutButtons";
 
 type CheerPageProps = {
   singer: Singer;
   mine: boolean;
   onCheer(emoji: CheerEmoji): void;
+  onShoutOut(shout: ShoutOut): void;
   onClose(): void;
 };
 
-/** Full-screen cheering: six big buttons, easy to hit without looking. */
-export function CheerPage({ singer, mine, onCheer, onClose }: CheerPageProps) {
+/**
+ * Full-screen cheering: big emoji buttons, easy to hit without looking, a tap
+ * combo, and shout-outs for the TV (not on the singer's own phone).
+ */
+export function CheerPage({
+  singer,
+  mine,
+  onCheer,
+  onShoutOut,
+  onClose,
+}: CheerPageProps) {
+  const { combo, tap } = useCombo();
+  const cheer = (emoji: CheerEmoji) => {
+    tap();
+    onCheer(emoji);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -42,17 +65,25 @@ export function CheerPage({ singer, mine, onCheer, onClose }: CheerPageProps) {
           Done
         </button>
       </div>
-      <div className="mt-4 grid flex-1 grid-cols-2 grid-rows-3 gap-3">
+      <div className="flex h-8 items-center justify-center">
+        <ComboBadge combo={combo} className="text-lg" />
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-4 gap-3">
         {CHEER_EMOJIS.map(emoji => (
           <CheerButton
             key={emoji}
             emoji={emoji}
             testId="cheer-page-button"
-            onCheer={onCheer}
-            className="rounded-3xl bg-white/15 text-6xl"
+            onCheer={cheer}
+            className="rounded-3xl bg-white/15 text-5xl"
           />
         ))}
       </div>
+      {!mine && (
+        <div className="mt-3">
+          <ShoutOutButtons onShoutOut={onShoutOut} big />
+        </div>
+      )}
     </section>
   );
 }

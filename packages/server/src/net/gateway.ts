@@ -26,6 +26,7 @@ import { ActionCache, canonicalJson, type ActionKey } from "./action-cache.ts";
 import {
   ASYNC_EVENTS,
   CONTRACT_MISMATCH,
+  bootVersion,
   contractMismatch,
   runSafely,
   runSafelyAsync,
@@ -91,15 +92,6 @@ function actionOf(event: ClientEvent, ctx: ClientCtx, data: unknown) {
   return { key, payload: canonicalJson(rest) };
 }
 
-/** Starts above both the last stored version and the clock, so it never goes back. */
-function bootVersion(db: Db, now: number): number {
-  const row = db
-    .prepare("SELECT value FROM meta WHERE key = ?")
-    .get(META_KEYS.snapshotVersion) as { value: string } | undefined;
-  const stored = Number(row?.value ?? 0);
-  return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
-}
-
 export class Gateway {
   readonly deps: HandlerDeps;
   private readonly room: Room;
@@ -128,6 +120,7 @@ export class Gateway {
     room.onChange(() => this.scheduleBroadcast());
     room.onCheerTick(tick => this.toJoined(SERVER_EVENTS.cheerTick, tick));
     room.soundboard.onSound(s => this.toJoined(SERVER_EVENTS.sound, s));
+    room.shoutOuts.onShoutOut(s => this.toJoined(SERVER_EVENTS.shoutOut, s));
     io.on("connection", socket => this.bind(socket));
   }
 
@@ -135,7 +128,7 @@ export class Gateway {
     return this.current;
   }
 
-  /** Streams outside the snapshot (cheer ticks, sounds) go to every joined socket. */
+  /** Streams outside the snapshot (cheers, sounds, shout-outs) go to every joined socket. */
   private toJoined(event: string, payload: object): void {
     for (const { socket, ctx } of this.contexts.values()) {
       if (ctx.joined) socket.emit(event, payload);

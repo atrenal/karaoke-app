@@ -8,6 +8,7 @@ import {
   SERVER_EVENTS,
   type Ack,
   type CheerEmoji,
+  type ShoutOut,
   type Sound,
   type ClientEvent,
   type JoinResult,
@@ -15,7 +16,7 @@ import {
   type Screen,
 } from "@karaoke/shared";
 import { joinPayload, type Profile } from "./join-payload";
-import { CheerTicks, SoundEvents } from "./cheer-ticks";
+import { CheerTicks, ShoutOutEvents, SoundEvents } from "./cheer-ticks";
 import { ClockSync } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
 import {
@@ -58,6 +59,7 @@ export class PartyConnection {
   private readonly intents: PendingIntents;
   readonly ticks = new CheerTicks();
   readonly sounds = new SoundEvents();
+  readonly shoutOuts = new ShoutOutEvents();
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -87,6 +89,7 @@ export class PartyConnection {
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
       [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
       [SERVER_EVENTS.sound, (raw: unknown) => this.sounds.receive(raw)],
+      [SERVER_EVENTS.shoutOut, (raw: unknown) => this.shoutOuts.receive(raw)],
       [SERVER_EVENTS.partyEnded, () => this.onPartyEnded()],
     ];
   }
@@ -115,18 +118,12 @@ export class PartyConnection {
   }
 
   /** The room code last joined or linked to, for the join form. */
-  storedRoomCode(): string | null {
-    return this.store.roomCode.get();
-  }
+  storedRoomCode = (): string | null => this.store.roomCode.get();
 
-  dismissNotice(): void {
-    this.update({ notice: null });
-  }
+  dismissNotice = () => this.update({ notice: null });
 
   /** Server time now, by this client's clock estimate. */
-  serverNow(): number {
-    return this.env.now() + this.state.offsetMs;
-  }
+  serverNow = (): number => this.env.now() + this.state.offsetMs;
 
   /** Emits with an ack. A dropped connection or a silent server becomes NO_ANSWER. */
   call<T>(event: ClientEvent, payload: unknown = {}): Promise<Ack<T>> {
@@ -150,10 +147,11 @@ export class PartyConnection {
     return reply;
   }
 
-  /** Lossy events (cheers, sounds) go out only while joined, with no ack. */
+  /** Lossy events (cheers, sounds, shout-outs) go out only while joined, with no ack. */
   cheer = (counts: Partial<Record<CheerEmoji, number>>) =>
     this.lossy(CLIENT_EVENTS.cheer, { counts });
   playSound = (sound: Sound) => this.lossy(CLIENT_EVENTS.playSound, { sound });
+  shoutOut = (shout: ShoutOut) => this.lossy(CLIENT_EVENTS.shoutOut, { shout });
   private lossy(event: ClientEvent, payload: object): void {
     if (this.state.status === "joined") this.socket.emit(event, payload);
   }
@@ -189,8 +187,8 @@ export class PartyConnection {
 
   private onDisconnect(): void {
     this.joinGeneration++;
-    this.ticks.reset(); // a restarted server counts from 1 again
-    this.sounds.reset();
+    // A restarted server counts its streams from 1 again.
+    for (const s of [this.ticks, this.sounds, this.shoutOuts]) s.reset();
     this.staleSnapshot = true;
     this.sync.stop();
     this.update({ connected: false, status: "connecting" });

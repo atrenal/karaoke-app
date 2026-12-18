@@ -1,9 +1,11 @@
-// Streams outside the snapshot (cheer ticks, soundboard sounds): parsed, in order
+// Streams outside the snapshot (cheer ticks, soundboard sounds, shout-outs): parsed, in order
 // (older events are dropped), and handed to whoever listens on the TV.
 import {
   CheerTickSchema,
+  ShoutOutEventSchema,
   SoundEventSchema,
   type CheerTick,
+  type ShoutOutEvent,
   type SoundEvent,
 } from "@karaoke/shared";
 
@@ -47,5 +49,11 @@ export class CheerTicks extends SeqStream<CheerTick> {
 export class SoundEvents extends SeqStream<SoundEvent> {
   constructor() {
     super(SoundEventSchema);
+  }
+}
+
+export class ShoutOutEvents extends SeqStream<ShoutOutEvent> {
+  constructor() {
+    super(ShoutOutEventSchema);
   }
 }
