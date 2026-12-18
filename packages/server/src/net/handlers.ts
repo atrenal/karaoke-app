@@ -35,6 +35,7 @@ import { setVideoCacheSongs } from "../room/prefetch.ts";
 import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
+import { sendShoutOut } from "../room/shout-outs.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot } from "../room/snapshot.ts";
 import { tvClaim } from "../room/tv-commands.ts";
@@ -217,9 +218,10 @@ export const HANDLERS: Handlers = {
     }
     return null;
   },
-  // Unacked and lossy too: dropped from a screen that isn't a guest, or over a limit.
+  // Unacked and lossy too: dropped outside a song, from the singer, from a screen
+  // that isn't a guest, or over a limit.
   [CLIENT_EVENTS.shoutOut]: (ctx, p, { room }) => {
-    if (ctx.guestId) room.shoutOuts.send(ctx.guestId, p.shout, room.now());
+    if (ctx.guestId) sendShoutOut(room, ctx.guestId, p.shout);
     return null;
   },
   [CLIENT_EVENTS.playbackReport]: (ctx, p, { room }) =>

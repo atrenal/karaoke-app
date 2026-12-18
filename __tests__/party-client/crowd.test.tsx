@@ -223,15 +223,15 @@ describe("TV crowd layer", () => {
     );
     expect(crowd.floaters).toHaveLength(CHEER_RULES.tvHeartPoolSize);
     expect(crowd.floaters[0].key).toBe(70 * 4 - 50 + 1);
-    expect(crowd.floaters[0]).toMatchObject({ left: 78, bottom: 19, size: 4 });
+    expect(crowd.floaters[0]).toMatchObject({ left: 16, bottom: 19, size: 4 });
   });
 
   it("sends up more floaters for more taps, mostly in the side lanes", () => {
     expect([1, 3, 4, 9, 50].map(floatersFor)).toEqual([1, 1, 2, 3, 4]);
     expect(laneLeft(0)).toBe(2);
-    expect(laneLeft(0.49)).toBeCloseTo(18.66);
-    expect(laneLeft(0.5)).toBe(78);
-    expect(laneLeft(0.99)).toBeCloseTo(94.66);
+    expect(laneLeft(0.6)).toBeCloseTo(18.8);
+    expect(laneLeft(0.62)).toBeCloseTo(76.36);
+    expect(laneLeft(0.99)).toBeCloseTo(86.72);
     let key = 0;
     const crowd = applyTick(
       EMPTY_CROWD,

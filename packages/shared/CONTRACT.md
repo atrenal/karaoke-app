@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **19** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -585,8 +585,9 @@ see the empty lobby, with the new code if there is one.
   their name: `got-this`, `sing-it`, `legend`, `high-note`, `goosebumps`, `love-you`,
   `louder` and `encore` (`SHOUT_OUTS`; `SHOUT_OUT_LABELS` has each one's icon and
   text). Always on.
-- Phones send `shout-out` (`{ shout }`), unacked. The server drops it silently from a
-  socket with no guest (TV, admin) or over a rate limit: each guest has a bucket of 2
+- Phones send `shout-out` (`{ shout }`), unacked. The server drops it silently outside
+  the `song` phase, from the singer of the song on stage, from a socket with no guest
+  (TV, admin), or over a rate limit: each guest has a bucket of 2
   refilled one every 4 s, and no shout-out shows within 0.5 s of the last one in the
   room (`SHOUT_OUT_RULES`). Shout-outs don't fill the hype meter or change the score.
 - One that gets through goes to every joined socket as `shout-out` (`{ seq, shout,

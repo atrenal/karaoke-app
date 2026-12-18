@@ -55,8 +55,7 @@ export function ShoutOutButtons({
             disabled={sent !== null}
             className={`shrink-0 touch-manipulation select-none whitespace-nowrap rounded-full bg-black/25 font-semibold transition-opacity disabled:opacity-40 focus:ring-2 focus:ring-white ${big ? "px-3 py-3 text-base" : "px-3 py-1.5 text-sm"}`}
           >
-            <span aria-hidden>{icon}</span>{" "}
-            {sent === shout ? "Sent to the TV!" : text}
+            <span aria-hidden>{icon}</span> {sent === shout ? "Sent!" : text}
           </button>
         );
       })}

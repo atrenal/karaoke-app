@@ -62,12 +62,13 @@ export function floatersFor(count: number): number {
 }
 
 /**
- * A spot in one of the two side lanes (2-19% or 78-95% across), so most cheers
- * rise beside the lyrics instead of over them.
+ * A spot in one of the two side lanes (2-19% or 76-87% across), so most cheers
+ * rise beside the lyrics instead of over them. The right lane stops short of the
+ * QR code in the top-right corner, which a rising floater would otherwise cross.
  */
 export function laneLeft(r: number): number {
-  const x = r * 34;
-  return x < 17 ? 2 + x : 61 + x;
+  const x = r * 28;
+  return x < 17 ? 2 + x : 59 + x;
 }
 
 /** About one floater in seven pops up in the middle, for fun. */

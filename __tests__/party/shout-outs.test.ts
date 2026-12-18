@@ -7,7 +7,8 @@ import {
   type ShoutOutEvent,
 } from "@karaoke/shared";
 import { ShoutOuts } from "../../packages/server/src/room/shout-outs.ts";
-import { startHarness, type Harness } from "./socket-harness.ts";
+import { LONG } from "./helpers.ts";
+import { actionId, startHarness, type Harness } from "./socket-harness.ts";
 
 function shoutOuts() {
   const board = new ShoutOuts();
@@ -60,7 +61,7 @@ describe("shout-outs over the socket", () => {
   let h: Harness;
   afterEach(async () => h.close());
 
-  it("shows guests' shout-outs on the TV and drops the TV's own", async () => {
+  it("shows guests' shout-outs during a song, but not the singer's or the TV's", async () => {
     h = await startHarness();
     const roomCode = h.party.room.state.roomCode;
     const join = (screen: string, name?: string) =>
@@ -74,17 +75,26 @@ describe("shout-outs over the socket", () => {
         return c;
       });
     const alice = await join("phone", "Alice");
+    const bob = await join("phone", "Bob");
     const tv = await join("tv");
     const heard: ShoutOutEvent[] = [];
     tv.socket.on("shout-out", e => heard.push(e));
-    alice.socket.emit("shout-out", { shout: "got-this" });
-    // Not a guest, and not a shout-out: both dropped silently.
+    // No song on stage yet: dropped.
+    bob.socket.emit("shout-out", { shout: "louder" });
+    await bob.call("resync");
+    await alice.call("add-song", { actionId: actionId(), trackId: LONG.id });
+    h.clock.advance(15_000);
+    await bob.waitFor(s => s.phase.phase === "song");
+    bob.socket.emit("shout-out", { shout: "got-this" });
+    // The singer, a screen with no guest, and a made-up shout-out: all dropped.
+    alice.socket.emit("shout-out", { shout: "sing-it" });
     tv.socket.emit("shout-out", { shout: "legend" });
-    alice.socket.emit("shout-out", { shout: "boo" });
+    bob.socket.emit("shout-out", { shout: "boo" });
+    await bob.call("resync");
     await alice.call("resync");
     await tv.call("resync");
     expect(heard).toEqual([
-      { seq: 1, shout: "got-this", guestId: alice.latest().you.guestId },
+      { seq: 1, shout: "got-this", guestId: bob.latest().you.guestId },
     ]);
   });
 });

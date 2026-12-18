@@ -16,7 +16,6 @@ export function ComboBadge({
     <span
       key={label}
       data-testid="cheer-combo"
-      aria-live="polite"
       className={`animate-combo-bump inline-block rounded-full bg-yellow-300 px-3 py-0.5 font-black text-purple-900 ${className}`}
     >
       {label}

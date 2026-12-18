@@ -1,6 +1,6 @@
 // Shout-outs: a guest's phrase for the singer goes out to every joined screen (the
-// TV shows it) when both rate limits let it through: a small bucket per guest, and
-// a minimum gap between any two shout-outs in the room.
+// TV shows it) during a song, from anyone but the singer, when both rate limits let
+// it through: a small bucket per guest, and a minimum gap between any two in the room.
 import {
   SHOUT_OUT_RULES,
   takeToken,
@@ -8,6 +8,7 @@ import {
   type ShoutOutEvent,
   type TokenBucket,
 } from "@karaoke/shared";
+import type { Room } from "./core.ts";
 
 const GUEST_LIMITS = {
   size: SHOUT_OUT_RULES.guestBucketSize,
@@ -40,4 +41,15 @@ export class ShoutOuts {
     for (const listener of this.listeners) listener(event);
     return true;
   }
+}
+
+/** A guest's shout-out: only during a song, and never from the singer. */
+export function sendShoutOut(
+  room: Room,
+  guestId: string,
+  shout: ShoutOut
+): boolean {
+  const item = room.state.phase.phase === "song" ? room.current() : null;
+  if (!item || item.guestId === guestId) return false;
+  return room.shoutOuts.send(guestId, shout, room.now());
 }

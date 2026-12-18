@@ -63,7 +63,7 @@ describe("shout-outs on the phone", () => {
     expect(buttons).toHaveLength(SHOUT_OUTS.length);
     fireEvent.click(buttons[0]);
     expect(connection.shoutOut).toHaveBeenCalledWith(SHOUT_OUTS[0]);
-    expect(buttons[0]).toHaveTextContent("Sent to the TV!");
+    expect(buttons[0]).toHaveTextContent("Sent!");
     expect(buttons[1]).toBeDisabled();
     act(() => vi.advanceTimersByTime(SHOUT_REST_MS));
     expect(buttons[1]).toBeEnabled();
