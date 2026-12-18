@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Track } from "@karaoke/shared";
 import {
   searchYouTube,
@@ -17,6 +17,10 @@ type Props = {
   tokens?: () => string[];
   /** Search by name works without an API key (the host switched yt-dlp on). */
   keyless?: boolean;
+  /** Search right away, without the tap (a song picked from the catalog). */
+  autoRun?: boolean;
+  /** Shown instead of the paste-a-link hint when YouTube can't be searched. */
+  hint?: ReactNode;
 };
 
 /** Looks like a pasted YouTube link (the server checks it properly). */
@@ -37,6 +41,33 @@ function useSearchEnabled(keyless = false): boolean {
   return enabled || keyless;
 }
 
+/** Why there's no YouTube search here, and what to do instead. */
+function SearchHint({ hint }: { hint?: ReactNode }) {
+  return (
+    hint ?? (
+      <p data-testid="youtube-hint" className="p-4 text-sm text-gray-500">
+        Not here? Paste a YouTube link in the search box to sing any karaoke
+        video.
+      </p>
+    )
+  );
+}
+
+/** Runs the search once, as soon as `ready` (a song picked from the catalog). */
+function useAutoRun(
+  autoRun: boolean | undefined,
+  searchable: boolean,
+  run: () => void
+) {
+  const [ran, setRan] = useState(false);
+  const ready = Boolean(autoRun) && searchable;
+  useEffect(() => {
+    if (!ready || ran) return;
+    setRan(true);
+    run();
+  }, [ready, ran, run]);
+}
+
 /**
  * YouTube results under the local ones. Each search spends the party's daily
  * quota, so it runs when the guest taps, never as they type.
@@ -46,6 +77,8 @@ export function YouTubeSearch({
   onAdd,
   tokens = storedPartyTokens,
   keyless,
+  autoRun,
+  hint,
 }: Props) {
   const [result, setResult] = useState<YouTubeResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,15 +98,10 @@ export function YouTubeSearch({
       .finally(() => setBusy(false));
   };
 
+  useAutoRun(autoRun, searchable, run);
+
   if (!query) return null;
-  if (!isLink && !searchable) {
-    return (
-      <p data-testid="youtube-hint" className="p-4 text-sm text-gray-500">
-        Not here? Paste a YouTube link in the search box to sing any karaoke
-        video.
-      </p>
-    );
-  }
+  if (!isLink && !searchable) return <SearchHint hint={hint} />;
   return (
     <section data-testid="youtube-search" className="pt-2">
       {!result && (

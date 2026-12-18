@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **16** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -647,6 +647,39 @@ All host only.
 guestId }`, not part of the snapshot). Only the main TV plays it, at the room volume,
   and not while the room is muted.
 
+## Song catalog
+
+- A large text list of popular songs (`songlist.ts`): title, artist, year, length,
+  language, popularity (0–100), genres, album, explicit. It holds no media: a guest
+  who picks a song searches YouTube for `karaokeQuery(song)` ("artist title
+  karaoke") right away, which spends a YouTube search like a typed one (cached 24 h
+  per query), and adds a video as usual. Without YouTube search, the phone links to
+  YouTube's own search page instead, to find a link to paste. Phones mark explicit
+  songs with an "E".
+- The file is tab-separated text with a header row naming at least `title` and
+  `artist`, most popular first (gzip allowed). When the server starts and the file
+  is new or changed (path, size or modification time), it indexes the file into
+  SQLite in a worker thread (full-text search, plus a trigram index of the songs
+  written in CJK scripts). A file it can't read, with no songs or without those
+  columns, leaves the catalog `missing`, or on the last good index if there is one;
+  an import that crashes or takes over 15 minutes is given up the same way. Rows are
+  clamped to the schema's limits; a row that still can't be an entry is skipped.
+- `GET /api/songs?q=&lang=&decade=&limit=&offset=` returns a `SongListResult`
+  (`{ status, size, songs, more }`). It needs no token, so it is rate limited:
+  90 requests a minute per address and 1,200 overall (`SONG_CATALOG`), then 429
+  `RATE_LIMITED`; a failed query is 500 `INTERNAL`. Without `q` it browses; with
+  `q`, every word must start a word of the title or artist, and a query in
+  Japanese, Chinese or Korean script matches as a substring. Songs come most popular
+  first. `lang=other` matches every language without its own chip
+  (`SONG_CATALOG.chipLanguages`). `limit` is 1–100 (default 30), `offset` at most 5000; a bad query string
+  gets 400 `INVALID_PAYLOAD`. `status` is `ready`, `loading` (indexing), `missing`
+  (no usable file) or `off` (the host switched it off); only `ready` has songs.
+  Phones don't send pasted links or anything over 100 characters to it.
+- **On by default.** The host turns it off or on with `set-song-catalog`
+  (`{ actionId, on }`, host only), stored in SQLite meta. `rules.songCatalog`
+  (`SONG_CATALOG_RULE`) is `unavailable` (no file), `off` or `on`. Phones show it
+  only while it is `on`.
+
 ## Scoring
 
 Score = `0.6 × party + 25 × completion + cheer points`, minus 15 for a vote skip,
@@ -800,7 +833,8 @@ fails its schema, and `INTERNAL` only for bugs.
 `ADMIN_PIN_HASH`, `ROOM_CODE` (4 letters, no I or O; pins the room code, else it is
 random once and kept), `KARAOKE_DB` (SQLite file path), `YOUTUBE_API_KEY` (search
 YouTube by name; never sent to clients, which only learn whether it is set) and
-`KARAOKE_TIME_SCALE`. The time
+`SONG_CATALOG` / `SONG_CATALOG_INDEX` (the song catalog file and its index; see
+[Song catalog](#song-catalog)) and `KARAOKE_TIME_SCALE`. The time
 scale multiplies the bumper, score and grace timers, for tests: `0.1` makes them ten
 times shorter. It is read from env only
 and cannot be set over the wire.

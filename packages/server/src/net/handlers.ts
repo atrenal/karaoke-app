@@ -34,7 +34,7 @@ import { autoplayResume, setAutoplay } from "../room/autoplay.ts";
 import { setVideoCacheSongs } from "../room/prefetch.ts";
 import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
-import { setSoundboard } from "../room/soundboard.ts";
+import { setSongCatalog, setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot, type HostView } from "../room/snapshot.ts";
 import { ADMIN_HANDLERS } from "./admin-handlers.ts";
@@ -277,6 +277,8 @@ export const HANDLERS: Handlers = {
     approveSong(room, p.queueItemId),
   [CLIENT_EVENTS.setSoundboard]: (_ctx, p, { room }) =>
     setSoundboard(room, p.enabled),
+  [CLIENT_EVENTS.setSongCatalog]: (_ctx, p, { room }) =>
+    setSongCatalog(room, p.on),
   [CLIENT_EVENTS.endParty]: (ctx, p, deps) => {
     const reply = endParty(deps.room, p.newRoomCode);
     if (!reply.ok) return reply;

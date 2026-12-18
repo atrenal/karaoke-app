@@ -55,6 +55,7 @@ export function bootState(
     soundboard: meta.soundboard,
     queueLocked: meta.queueLocked,
     announcement: null,
+    songCatalog: meta.songCatalog,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

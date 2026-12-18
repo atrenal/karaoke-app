@@ -39,6 +39,7 @@ import {
 } from "./admin-intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
 import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
+import { SetSongCatalogSchema } from "./songlist.ts";
 
 /** Socket.IO event names, client -> server. Kebab-case. */
 export const CLIENT_EVENTS = {
@@ -78,6 +79,7 @@ export const CLIENT_EVENTS = {
   announce: "announce",
   setQueueLocked: "set-queue-locked",
   kickGuest: "kick-guest",
+  setSongCatalog: "set-song-catalog",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
 
@@ -136,6 +138,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.announce]: AnnounceSchema,
   [CLIENT_EVENTS.setQueueLocked]: SetQueueLockedSchema,
   [CLIENT_EVENTS.kickGuest]: KickGuestSchema,
+  [CLIENT_EVENTS.setSongCatalog]: SetSongCatalogSchema,
 } as const;
 
 /** Events that need a host token (or, for tv-claim, a host-unlocked TV). */
@@ -164,6 +167,7 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.announce,
   CLIENT_EVENTS.setQueueLocked,
   CLIENT_EVENTS.kickGuest,
+  CLIENT_EVENTS.setSongCatalog,
 ];
 
 /** Events a socket may send before it has joined. */

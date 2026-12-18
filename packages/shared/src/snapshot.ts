@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SONG_CATALOG_RULE } from "./songlist.ts";
 import { CONTRACT_VERSION } from "./config.ts";
 import {
   GuestIdSchema,
@@ -173,6 +174,8 @@ export const RoomSnapshotSchema = z.object({
     autoDj: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
+    /** Guests browse the song catalog; "unavailable" when the server has no catalog file. */
+    songCatalog: z.enum(SONG_CATALOG_RULE),
   }),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;
