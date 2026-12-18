@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomSnapshot } from "@karaoke/shared";
 import { createGapMusic, type GapMusic } from "@/party/gap-music/engine";
-import { useGapMusicSetting } from "@/party/gap-music/setting";
 
 /** The music's level next to the room volume: a bed under the room, not a song. */
 export const GAP_MUSIC_LEVEL = 0.45;
@@ -24,10 +23,13 @@ export type GapMode = "off" | "gap" | "lobby";
  */
 export function gapMusicMode(
   snapshot: RoomSnapshot,
-  enabled: boolean,
   serverNow: number = snapshot.serverNow
 ): GapMode {
-  if (!enabled || snapshot.you.tvRole !== "main" || snapshot.phase.muted) {
+  if (
+    !snapshot.rules.gapMusic ||
+    snapshot.you.tvRole !== "main" ||
+    snapshot.phase.muted
+  ) {
     return "off";
   }
   switch (snapshot.phase.phase) {
@@ -87,8 +89,7 @@ export function GapMusicPlayer({
   snapshot: RoomSnapshot;
   serverNow: number;
 }) {
-  const [enabled] = useGapMusicSetting();
-  const mode = gapMusicMode(snapshot, enabled, serverNow);
+  const mode = gapMusicMode(snapshot, serverNow);
   const audio = useMusicAudio(mode !== "off");
   const level =
     snapshot.phase.volume *

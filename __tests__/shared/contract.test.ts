@@ -288,6 +288,7 @@ describe("snapshots", () => {
         autoplay: true,
         autoDj: true,
         soundboard: false,
+        gapMusic: true,
       },
     };
     expect(RoomSnapshotSchema.parse(snapshot).version).toBe(3);

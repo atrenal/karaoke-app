@@ -86,6 +86,22 @@ export function SongGap({ connection, snapshot }: Props) {
       />
       <label className="flex items-center justify-between gap-3 text-gray-700">
         <span>
+          Music between songs
+          <span className="block text-sm text-gray-500">
+            The TV plays a DJ groove on the score and up next screens, then
+            sweeps into the next song
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="gap-music-toggle"
+          checked={snapshot.rules.gapMusic}
+          onChange={e => toggle(CLIENT_EVENTS.setGapMusic, e.target.checked)}
+          className="h-5 w-5 accent-purple-600"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-3 text-gray-700">
+        <span>
           Autoplay
           <span className="block text-sm text-gray-500">
             Songs start by themselves after a restart or when added while

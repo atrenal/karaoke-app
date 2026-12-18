@@ -49,6 +49,8 @@ export type RoomState = {
   autoDj: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
+  /** The main TV plays music between songs (gap-music.ts). Stored. */
+  gapMusic: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -114,6 +116,7 @@ export const META_KEYS = {
   autoplay: "autoplay",
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
+  gapMusic: "gap_music",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 

@@ -8,7 +8,6 @@ import {
   gapMusicMode,
 } from "@/components/tv/GapMusic";
 import { TvHostPanel } from "@/components/tv/TvHostPanel";
-import { GAP_MUSIC_KEY } from "@/party/gap-music/setting";
 import { NOW, item, onStage, snapshot } from "./fixtures";
 import { fakeMusicAudio, type FakeMusicAudio } from "./fake-audio";
 import { fakeConnection } from "./mockParty";
@@ -35,35 +34,36 @@ const inPhase = (phase: "score" | "bumper", over = {}) =>
 
 describe("gapMusicMode", () => {
   it("fills the score, the bumper and a video fetch on the main TV", () => {
-    expect(gapMusicMode(inPhase("score"), true)).toBe("gap");
-    expect(gapMusicMode(inPhase("bumper"), true)).toBe("gap");
+    expect(gapMusicMode(inPhase("score"))).toBe("gap");
+    expect(gapMusicMode(inPhase("bumper"))).toBe("gap");
     const fetching = {
       ...onStage(1),
       download: { videoId: "abcdefghijk", status: "fetching", url: null },
-    } as RoomSnapshot;
-    expect(gapMusicMode(fetching, true)).toBe("gap");
-    expect(gapMusicMode(onStage(1), true)).toBe("off");
+    } as unknown as RoomSnapshot;
+    expect(gapMusicMode(fetching)).toBe("gap");
+    expect(gapMusicMode(onStage(1))).toBe("off");
   });
 
   it("plays softly in the lobby after a song, for a while", () => {
-    expect(gapMusicMode(snapshot(), true)).toBe("off");
-    expect(gapMusicMode(snapshot({ lastScore }), true)).toBe("lobby");
+    expect(gapMusicMode(snapshot())).toBe("off");
+    expect(gapMusicMode(snapshot({ lastScore }))).toBe("lobby");
     const lobby = snapshot({ lastScore, phase: { startedAt: NOW } });
-    expect(gapMusicMode(lobby, true, NOW + LOBBY_MUSIC_MS - 1)).toBe("lobby");
-    expect(gapMusicMode(lobby, true, NOW + LOBBY_MUSIC_MS)).toBe("off");
+    expect(gapMusicMode(lobby, NOW + LOBBY_MUSIC_MS - 1)).toBe("lobby");
+    expect(gapMusicMode(lobby, NOW + LOBBY_MUSIC_MS)).toBe("off");
     expect(
-      gapMusicMode(snapshot({ lastScore, phase: { phase: "stopped" } }), true)
+      gapMusicMode(snapshot({ lastScore, phase: { phase: "stopped" } }))
     ).toBe("off");
   });
 
-  it("stays off when turned off, muted, or on a mirror TV", () => {
-    expect(gapMusicMode(inPhase("score"), false)).toBe("off");
-    expect(gapMusicMode(inPhase("score", { muted: true }), true)).toBe("off");
+  it("stays off when the host turns it off, muted, or on a mirror TV", () => {
+    const off = snapshot({ lastScore, rules: { gapMusic: false } });
+    expect(gapMusicMode({ ...inPhase("score"), rules: off.rules })).toBe("off");
+    expect(gapMusicMode(inPhase("score", { muted: true }))).toBe("off");
     const mirror = {
       ...inPhase("score"),
       you: { ...inPhase("score").you, tvRole: "mirror" as const },
     };
-    expect(gapMusicMode(mirror, true)).toBe("off");
+    expect(gapMusicMode(mirror)).toBe("off");
   });
 });
 
@@ -71,7 +71,6 @@ describe("GapMusicPlayer", () => {
   let ac: FakeMusicAudio;
   let Context: ReturnType<typeof vi.fn>;
   beforeEach(() => {
-    window.localStorage.clear();
     ac = fakeMusicAudio("suspended");
     Context = vi.fn(function () {
       return ac;
@@ -91,7 +90,7 @@ describe("GapMusicPlayer", () => {
     expect(ac.created.createConvolver).toBeUndefined();
     await act(async () => {
       fireEvent.keyDown(window, { key: "a" });
-      ac.onstatechange?.();
+      (ac.onstatechange as (() => void) | null)?.();
     });
     expect(ac.created.createConvolver).toBe(1);
     const sources = ac.created.createBufferSource ?? 0;
@@ -105,16 +104,18 @@ describe("GapMusicPlayer", () => {
     expect(ac.close).toHaveBeenCalled();
   });
 
-  it("makes no sound when turned off on this TV", () => {
-    window.localStorage.setItem(GAP_MUSIC_KEY, "off");
-    render(<GapMusicPlayer snapshot={inPhase("score")} serverNow={NOW} />);
+  it("makes no sound while the host has it off", () => {
+    const snap = {
+      ...inPhase("score"),
+      rules: snapshot({ rules: { gapMusic: false } }).rules,
+    };
+    render(<GapMusicPlayer snapshot={snap} serverNow={NOW} />);
     expect(Context).not.toHaveBeenCalled();
   });
 });
 
 describe("Music between songs switch", () => {
   beforeEach(() => {
-    window.localStorage.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise(() => {}))
@@ -122,7 +123,8 @@ describe("Music between songs switch", () => {
   });
   afterEach(() => vi.stubGlobal("fetch", vi.fn()));
 
-  it("turns this TV's music off and on", () => {
+  it("is in the TV's host panel and sends the host's choice", () => {
+    const connection = fakeConnection();
     const snap = {
       ...snapshot(),
       you: {
@@ -134,7 +136,7 @@ describe("Music between songs switch", () => {
     };
     render(
       <TvHostPanel
-        connection={fakeConnection() as never}
+        connection={connection as never}
         snapshot={snap}
         serverNow={NOW}
         onClose={() => {}}
@@ -143,9 +145,6 @@ describe("Music between songs switch", () => {
     const toggle = screen.getByTestId("gap-music-toggle");
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
-    expect(toggle).not.toBeChecked();
-    expect(window.localStorage.getItem(GAP_MUSIC_KEY)).toBe("off");
-    fireEvent.click(toggle);
-    expect(toggle).toBeChecked();
+    expect(connection.act).toHaveBeenCalledWith("set-gap-music", { on: false });
   });
 });

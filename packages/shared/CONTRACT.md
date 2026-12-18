@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **16** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -594,6 +594,15 @@ see the empty lobby, with the new code if there is one.
 - A sound that gets through goes to every joined socket as `sound` (`{ seq, sound,
 guestId }`, not part of the snapshot). Only the main TV plays it, at the room volume,
   and not while the room is muted.
+
+## Music between songs
+
+- `set-gap-music` (host only, `{ actionId, on }`, stored in SQLite; **on** by default,
+  shown as `rules.gapMusic`). While it is on, the main TV plays music it synthesizes
+  itself (Web Audio, no files) through `score`, `bumper` and a `song` whose video the
+  server is still fetching, and softly in `lobby` for 3 minutes after a song. It
+  hands off to the next song at the bumper's `endsAt`. It follows the room volume and
+  is silent while muted or on a mirror TV. The server only keeps the switch.
 
 ## Scoring
 

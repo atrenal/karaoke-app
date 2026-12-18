@@ -40,6 +40,7 @@ export type RoomMeta = {
   soundboard: boolean;
   /** On unless the host turned it off. */
   autoDj: boolean;
+  gapMusic: boolean;
 };
 
 export type LoadedRoom = {
@@ -95,6 +96,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",
     autoDj: raw.get(META_KEYS.autoDj) !== "false",
+    gapMusic: raw.get(META_KEYS.gapMusic) !== "false",
   };
 }
 
