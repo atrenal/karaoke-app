@@ -38,6 +38,7 @@ export type RoomMeta = {
   /** The host pressed Stop and nothing has played since. */
   heldByHost: boolean;
   soundboard: boolean;
+  queueLocked: boolean;
   /** On unless the host turned it off. */
   autoDj: boolean;
 };
@@ -94,6 +95,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     autoplay: raw.get(META_KEYS.autoplay) !== "false",
     heldByHost: raw.get(META_KEYS.heldByHost) === "true",
     soundboard: raw.get(META_KEYS.soundboard) === "true",
+    queueLocked: raw.get(META_KEYS.queueLocked) === "true",
     autoDj: raw.get(META_KEYS.autoDj) !== "false",
   };
 }

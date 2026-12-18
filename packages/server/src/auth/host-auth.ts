@@ -1,7 +1,9 @@
 // Host rights: an admin PIN (hash from ADMIN_PIN_HASH env, else set once and kept in
 // SQLite) is exchanged for a host token that expires after 12 h. Changing the PIN
 // revokes every host token. PIN checks are async (scrypt on the thread pool) and
-// limited by pin-guard.ts.
+// limited by pin-guard.ts. The host can turn the PIN off: then unlock needs none and
+// TV and admin screens are made hosts as they join (gateway). Turning it back on, or
+// revoke-host, deletes other devices' tokens.
 import {
   ERROR_CODES,
   PARTY_RULES,
@@ -56,6 +58,51 @@ export class HostAuth {
     return this.storedHash() !== null;
   }
 
+  /** False only while a PIN is set and the host turned it off. */
+  pinRequired(): boolean {
+    if (!this.pinSet()) return true;
+    const row = this.db
+      .prepare("SELECT value FROM meta WHERE key = ?")
+      .get(META_KEYS.pinOff) as { value: string } | undefined;
+    return row?.value !== "true";
+  }
+
+  /**
+   * Host only (checked by the gateway). Turning it back on revokes every token but
+   * keepToken, the caller's.
+   */
+  setPinRequired(required: boolean, keepToken: string | null): Ack<null> {
+    if (!required && !this.pinSet()) {
+      return fail(ERROR_CODES.PIN_NOT_SET, "Set a host PIN first");
+    }
+    this.db
+      .prepare(
+        `INSERT INTO meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      )
+      .run(META_KEYS.pinOff, String(!required));
+    if (required) this.revokeAllExcept(keepToken);
+    return ok(null);
+  }
+
+  /** Deletes the tokens with these hashes: their sockets lose host rights at once. */
+  revoke(tokenHashes: readonly string[]): void {
+    const del = this.db.prepare("DELETE FROM host_tokens WHERE token_hash = ?");
+    for (const hash of tokenHashes) del.run(hash);
+  }
+
+  /** Every token but keepToken goes. */
+  revokeAllExcept(keepToken: string | null): void {
+    this.db
+      .prepare("DELETE FROM host_tokens WHERE token_hash <> ?")
+      .run(keepToken ? hashToken(keepToken) : "");
+  }
+
+  /** A token without a PIN, for a TV or admin screen while the PIN is off. */
+  grantWithoutPin(now: number): HostGrant | null {
+    return this.pinRequired() ? null : this.issue(now);
+  }
+
   /**
    * Checks a PIN against the stored hash under the wrong-PIN limits (pin-guard.ts).
    * Returns an error ack, or the hash it matched so a caller can tell whether the
@@ -88,10 +135,17 @@ export class HostAuth {
   }
 
   async unlock(
-    pin: string,
+    pin: string | undefined,
     client: string,
     now: number
   ): Promise<Ack<HostGrant>> {
+    const free = this.grantWithoutPin(now);
+    if (free) return ok(free);
+    if (pin === undefined) {
+      return this.pinSet()
+        ? fail(ERROR_CODES.BAD_PIN, "Enter the host PIN")
+        : fail(ERROR_CODES.PIN_NOT_SET, "No host PIN has been set yet");
+    }
     const result = await this.checkPin(pin, client, now);
     if ("ok" in result) return result;
     if (this.storedHash() !== result.matched) {

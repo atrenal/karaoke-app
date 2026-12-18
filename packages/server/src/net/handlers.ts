@@ -36,7 +36,8 @@ import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { setSoundboard } from "../room/soundboard.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
-import { buildSnapshot } from "../room/snapshot.ts";
+import { buildSnapshot, type HostView } from "../room/snapshot.ts";
+import { ADMIN_HANDLERS } from "./admin-handlers.ts";
 import { tvClaim } from "../room/tv-commands.ts";
 import { hostAgreeSkip, voteSkip } from "../room/vote-skip.ts";
 import type { SlidingWindow } from "./limits.ts";
@@ -65,10 +66,22 @@ export type HandlerDeps = {
   roomCodeFailures: SlidingWindow;
   /** After end-party: tells every phone and unjoins it. */
   partyEnded(): void;
+  screens: ScreenOps;
+  /** The PIN setting and, for a host, the host devices (snapshots). */
+  hostView(viewer: ClientCtx): HostView;
+};
+
+/** The connected sockets, for host commands that act on other screens. */
+export type ScreenOps = {
+  /** Joined sockets that match. */
+  find(match: (ctx: ClientCtx) => boolean): ClientCtx[];
+  /** Unjoins them and sends each one "removed". */
+  unjoin(clientIds: readonly string[]): void;
+  sendTo(clientId: string, event: string, payload: object): void;
 };
 
 type Payload<E extends ClientEvent> = z.infer<(typeof CLIENT_EVENT_SCHEMAS)[E]>;
-type Handler<E extends ClientEvent> = (
+export type Handler<E extends ClientEvent> = (
   ctx: ClientCtx,
   payload: Payload<E>,
   deps: HandlerDeps
@@ -137,6 +150,9 @@ const join: Handler<"join"> = (ctx, p, deps) => {
     // The first guest of a party with no PIN becomes its host.
     if (guestToken)
       firstHost = auth.grantFirstHost(room.now())?.hostToken ?? null;
+  } else if (!auth.isHost(p.hostToken ?? null, room.now())) {
+    // While the host has the PIN off, TV and admin screens are hosts.
+    firstHost = auth.grantWithoutPin(room.now())?.hostToken ?? null;
   }
   leave(ctx, room);
   const hostToken = firstHost ?? p.hostToken ?? null;
@@ -180,7 +196,8 @@ export const HANDLERS: Handlers = {
         deps.room,
         { ...ctx, isHost: deps.isHost(ctx) },
         deps.version(),
-        deps.auth.pinSet()
+        deps.auth.pinSet(),
+        deps.hostView(ctx)
       )
     ),
   [CLIENT_EVENTS.addSong]: (ctx, p, deps) =>
@@ -258,4 +275,5 @@ export const HANDLERS: Handlers = {
     if (reply.ok) deps.partyEnded();
     return reply;
   },
+  ...ADMIN_HANDLERS,
 };

@@ -176,6 +176,26 @@ reply and is not applied twice.
   host-only events reply `NOT_HOST`. A client that sees `isHost: false` after joining
   with a token should forget the token. Joining with an invalid host token isn't an
   error; it just doesn't grant host rights.
+- **PIN off** (`set-pin-required`, host only, needs a PIN to be set, else
+  `PIN_NOT_SET`): `rules.pinRequired` goes false. While it is off, every TV and admin
+  screen that joins without a valid host token gets one with its join (the `join`
+  reply's `hostToken`, like the first guest's), and `host-unlock` grants a token with
+  no `pin` (or any `pin`) from any screen. Phones are not made hosts by joining. Turning
+  it back on deletes every host token except the sender's, so screens that were made
+  hosts while it was off lose their rights at once. The setting is stored in SQLite.
+  With `ADMIN_PIN_HASH` set it can still be turned off; the env hash is the PIN again
+  when it is turned back on. `host-unlock` without a `pin` while the PIN is required is
+  `BAD_PIN` (`PIN_NOT_SET` when none is set). Turning the PIN off lets anyone who can
+  reach the server run the party, so it is meant for a home network.
+- **Host devices:** a host's snapshot lists, in `hosts`, every connected device with
+  host rights: one entry per host token, with the screens it has open, the guest's
+  name for a phone, the TV numbers, and `you` for the viewer's own. Its `id` is derived
+  from the token's hash, so the token never leaves the server. Everyone else gets an
+  empty list. `revoke-host` (host only) with an `id` deletes that device's token
+  (`HOST_NOT_FOUND` if no connected device has it; `INVALID_PAYLOAD` for the sender's
+  own); with `hostId: null` it deletes every token but the sender's, offline ones
+  included. The affected sockets stay joined, now as plain screens. While the PIN is
+  off a revoked TV or admin screen gets host rights again when it next joins.
 
 ## Snapshots
 
@@ -508,6 +528,34 @@ Each joined phone is unjoined before the end-of-party snapshot goes out, so it n
 sees a new code, then gets `party-ended`: it receives no more snapshots,
 forgets its guest token and shows "party's over". TV and admin sockets stay joined and
 see the empty lobby, with the new code if there is one.
+
+## Screens and people
+
+All host only.
+
+- **`kick-tv`** `{ tvId }` unjoins that TV and sends it `removed`. It gets no more
+  snapshots and shows "disconnected by the host" until someone there reconnects it
+  (it joins again, as a new TV). A removed main TV hands over to the longest-connected
+  mirror at once, without the grace period, or the room pauses with no TV left. The
+  sender's own TV is refused (`INVALID_PAYLOAD`); an unknown one is `TV_NOT_FOUND`.
+- **`identify-tv`** `{ tvId }` sends that TV `identify` `{ number }`, and it shows its
+  number large for a few seconds, so the host can tell TVs apart.
+- **Which TV plays the sound** is the main TV (`tv-claim`, see "Main TV, drift and
+  song end"). The host page offers it on the TV list and, with two TVs or more, as a
+  "Sound plays on" picker on the playback tab.
+- **`kick-guest`** `{ guestId }` takes the guest's waiting songs and requests off the
+  queue (a song of theirs already on stage plays on), retires the guest like
+  `end-party` does (history keeps them; their token no longer resumes, so it is
+  `UNKNOWN_GUEST`), deletes any host token their phones held, and unjoins their phones
+  with `removed`: a phone forgets its guest token and offers to join again, as a new
+  guest. Removing yourself is `INVALID_PAYLOAD`; an unknown guest is `UNKNOWN_GUEST`.
+- **`announce`** `{ text }` (trimmed, at most 120 characters) puts
+  `announcement: { text, until }` in every snapshot for 12 s
+  (`ANNOUNCEMENT_RULES.showMs`); the TVs show it across the screen. A new one replaces
+  it; empty text takes it down. Memory only.
+- **`set-queue-locked`** `{ locked }` is last call: while `rules.queueLocked`, a
+  guest's `add-song` is refused with `QUEUE_LOCKED`. A guest who is also host, and
+  `requeue-song`, still add. Songs already waiting still play. Stored in SQLite.
 
 ## Skipping
 

@@ -4,6 +4,7 @@ import {
   CONTRACT_VERSION,
   PARTY_RULES,
   type HiddenSinger,
+  type HostSession,
   type QueueItem,
   type QueueView,
   type RoomSnapshot,
@@ -66,11 +67,22 @@ function currentItem(room: Room): QueueItem | null {
   return phase === "score" ? room.scoredItem : null;
 }
 
+/** What the gateway knows about host rights: the PIN setting and host devices. */
+export type HostView = { pinRequired: boolean; hosts: HostSession[] };
+const NO_HOSTS: HostView = { pinRequired: true, hosts: [] };
+
+/** The host's announcement while it still shows. */
+function announcement(room: Room) {
+  const shown = room.state.announcement;
+  return shown && shown.until > room.now() ? shown : null;
+}
+
 export function buildSnapshot(
   room: Room,
   viewer: Viewer,
   version: number,
-  pinSet: boolean
+  pinSet: boolean,
+  hostView: HostView = NO_HOSTS
 ): RoomSnapshot {
   const { state, deps } = room;
   const seesAll = viewer.screen === "tv" || viewer.isHost;
@@ -106,6 +118,8 @@ export function buildSnapshot(
         ? state.download
         : null,
     tvs: room.tv.list(viewer.clientId).filter(t => viewer.isHost || t.you),
+    hosts: viewer.isHost ? hostView.hosts : [],
+    announcement: announcement(room),
     you: {
       guestId: viewer.guestId,
       screen: viewer.screen,
@@ -117,6 +131,8 @@ export function buildSnapshot(
       perSingerLimit: deps.perSingerLimit,
       comingSoonCount: PARTY_RULES.comingSoonCount,
       pinSet,
+      pinRequired: hostView.pinRequired,
+      queueLocked: state.queueLocked,
       approvalRequired: state.approvalRequired,
       videoFallback: ytdlpSetting(deps, state.videoFallback),
       videoCacheBytes: deps.videos?.bytes ?? 0,

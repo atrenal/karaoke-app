@@ -6,7 +6,8 @@ import type { RoomSnapshot } from "@karaoke/shared";
 import { CopyLogs } from "@/components/host/CopyLogs";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { ScreenSetup } from "@/components/host/ScreenSetup";
-import { TvScreens } from "@/components/host/TvScreens";
+import { HostAccess } from "@/components/host/HostAccess";
+import { SoundPicker, TvScreens } from "@/components/host/TvScreens";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
 import { useBuildInfo } from "@/party/useBuildInfo";
@@ -15,6 +16,7 @@ import { AdminPlayback } from "./AdminPlayback";
 import { AdminQueue } from "./AdminQueue";
 import { GuestList } from "./GuestList";
 import { KeylessSearch } from "./KeylessSearch";
+import { PartyTools } from "./PartyTools";
 import { VideoFallback } from "./VideoFallback";
 import { EndParty, SongGap, SoundboardSwitch } from "./PartySettings";
 
@@ -22,6 +24,7 @@ const TABS = [
   ["playback", "Playback"],
   ["queue", "Queue"],
   ["status", "Party"],
+  ["screens", "TVs & hosts"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -134,7 +137,11 @@ export function AdminApp() {
           data-testid="admin-unlock"
           className="mx-auto mt-8 max-w-md rounded-2xl bg-white p-8 shadow"
         >
-          <HostUnlock connection={connection} pinSet={snapshot.rules.pinSet} />
+          <HostUnlock
+            connection={connection}
+            pinSet={snapshot.rules.pinSet}
+            pinRequired={snapshot.rules.pinRequired}
+          />
         </div>
       ) : (
         <div
@@ -156,11 +163,14 @@ export function AdminApp() {
             ))}
           </nav>
           {tab === "playback" && (
-            <AdminPlayback
-              connection={connection}
-              snapshot={snapshot}
-              serverNow={serverNow}
-            />
+            <>
+              <AdminPlayback
+                connection={connection}
+                snapshot={snapshot}
+                serverNow={serverNow}
+              />
+              <SoundPicker connection={connection} snapshot={snapshot} />
+            </>
           )}
           {tab === "queue" && (
             <AdminQueue connection={connection} snapshot={snapshot} />
@@ -168,14 +178,20 @@ export function AdminApp() {
           {tab === "status" && (
             <>
               <PartyStatus snapshot={snapshot} />
-              <GuestList snapshot={snapshot} />
-              <TvScreens connection={connection} snapshot={snapshot} />
+              <PartyTools connection={connection} snapshot={snapshot} />
+              <GuestList snapshot={snapshot} connection={connection} />
               <SongGap connection={connection} snapshot={snapshot} />
               <VideoFallback connection={connection} snapshot={snapshot} />
               <KeylessSearch connection={connection} snapshot={snapshot} />
               <SoundboardSwitch connection={connection} snapshot={snapshot} />
               <CopyLogs />
               <EndParty connection={connection} />
+            </>
+          )}
+          {tab === "screens" && (
+            <>
+              <TvScreens connection={connection} snapshot={snapshot} />
+              <HostAccess connection={connection} snapshot={snapshot} />
             </>
           )}
         </div>
