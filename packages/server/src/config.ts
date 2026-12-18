@@ -1,6 +1,8 @@
 // Server settings, read once from env. Everything has a safe default so the server
 // boots with no configuration at all.
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   PARTY_RULES,
   PHASE_DURATIONS_MS,
@@ -29,6 +31,10 @@ export type ServerConfig = {
   videoDir: string;
   /** VIDEO_CACHE_MB: the most space fetched videos may take. */
   videoCacheBytes: number;
+  /** SONG_CATALOG: the song catalog file (.tsv or .tsv.gz), or null for none. */
+  songCatalog: string | null;
+  /** Its search index (default: song-catalog.db by the database). */
+  songCatalogIndex: string;
 };
 
 type Env = Record<string, string | undefined>;
@@ -62,6 +68,29 @@ function roomCode(value: string | undefined): string | null {
     "[party] ROOM_CODE must be 4 letters (no I or O); using a random code"
   );
   return null;
+}
+
+/** The starter catalog that ships with the app, wherever it runs from. */
+const STARTER_CATALOG = fileURLToPath(
+  new URL("../../../catalog/songs.tsv.gz", import.meta.url)
+);
+
+/**
+ * SONG_CATALOG when set ("" turns it off), else the first file that exists: the
+ * full catalog by the database (songs.tsv or songs.tsv.gz), then the starter
+ * catalog that ships with the app.
+ */
+function songCatalog(value: string | undefined, dbPath: string) {
+  if (value !== undefined) return value.trim() || null;
+  // An in-memory party (tests) has no data folder: no catalog unless asked.
+  if (dbPath === ":memory:") return null;
+  const dataDir = dirname(dbPath);
+  const candidates = [
+    join(dataDir, "songs.tsv"),
+    join(dataDir, "songs.tsv.gz"),
+    STARTER_CATALOG,
+  ];
+  return candidates.find(path => existsSync(path)) ?? null;
 }
 
 /** An http(s) origin, plus any path, without a trailing slash; "http://" is assumed. */
@@ -112,6 +141,10 @@ export function readConfig(env: Env = process.env): ServerConfig {
       env.YTDLP_PATH === undefined ? "yt-dlp" : env.YTDLP_PATH.trim() || null,
     videoDir: env.KARAOKE_VIDEO_DIR?.trim() || join(dirname(dbPath), "videos"),
     videoCacheBytes: positiveInt(env.VIDEO_CACHE_MB, 2048) * 1024 * 1024,
+    songCatalog: songCatalog(env.SONG_CATALOG, dbPath),
+    songCatalogIndex:
+      env.SONG_CATALOG_INDEX?.trim() ||
+      join(dirname(dbPath), "song-catalog.db"),
   };
 }
 
