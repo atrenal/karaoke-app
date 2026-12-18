@@ -64,7 +64,7 @@ describe("crowdScore", () => {
 
 describe("crowdBaselineStep", () => {
   it("moves fast at first, then by baselineWeight", () => {
-    const one = crowdBaselineStep(CROWD_BASELINE_START, 14);
+    const one = crowdBaselineStep(CROWD_BASELINE_START, 16);
     expect(one).toEqual({ songs: 1, level: 12 });
     const two = crowdBaselineStep(one, 2);
     expect(two.level).toBeCloseTo(12 + (2 - 12) / 3);
@@ -76,6 +76,10 @@ describe("crowdBaselineStep", () => {
     const wild = crowdBaselineStep({ songs: 10, level: 4 }, 1_000);
     expect(wild.level).toBe(
       4 + CROWD_SCORE.baselineWeight * (4 * CROWD_SCORE.maxSongRatio - 4)
+    );
+    const silent = crowdBaselineStep({ songs: 10, level: 8 }, 0);
+    expect(silent.level).toBe(
+      8 - 8 * CROWD_SCORE.baselineWeight * CROWD_SCORE.silentWeightFactor
     );
     let quiet = CROWD_BASELINE_START;
     for (let i = 0; i < 30; i++) quiet = crowdBaselineStep(quiet, 0);

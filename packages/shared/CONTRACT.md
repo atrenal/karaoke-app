@@ -611,13 +611,14 @@ A song scores by how the crowd reacted, against how this party usually reacts
   half of it 50. The score maps to a grade through `gradeFor`; the message within a
   grade is picked by a hash of the queue item id.
 - **Baseline** (`CrowdBaseline`: `{ songs, level }`, stored in SQLite meta as
-  `crowd_baseline`) starts at 10 for a new party (about two people tapping 25 times a
+  `crowd_baseline`) starts at 8 for a new party (about two people tapping 16 times a
   minute each) and never drops below 3. After each
   scored song it moves toward that song's reaction (`crowdBaselineStep`): by
   `1/(songs + 2)` for the first songs, then by a quarter. A song counts as at most 3×
   the baseline. So in a loud party it takes more cheering to score well, in a quiet
   one a few cheers go a long way, and a standout song still scores high without
-  sinking the next singer. Quiet songs pull it down too. Ending the party resets it.
+  sinking the next singer. Quiet songs pull it down too, and a song nobody reacted to moves it half as much as
+  the others, so a party can't easily drag it down. Ending the party resets it.
 - Host-skipped and failed songs, and Party DJ songs, have no rating and don't move the
   baseline.
 
