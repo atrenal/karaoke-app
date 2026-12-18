@@ -54,6 +54,7 @@ export function bootState(
     autoDj: meta.autoDj,
     soundboard: meta.soundboard,
     lastScore: meta.lastScore,
+    crowd: meta.crowdBaseline,
     scoresVersion: meta.scoresVersion,
     durations: {
       bumperMs: meta.bumperMs ?? defaults.bumperMs,

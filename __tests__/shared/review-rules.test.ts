@@ -11,7 +11,6 @@ import {
   LeaderboardEntrySchema,
   TrackSchema,
   applauseStep,
-  averageMeter,
   batchTotal,
   clampSeek,
   completionFor,
@@ -105,22 +104,6 @@ describe("meter and applause", () => {
     expect(Object.isFrozen(APPLAUSE_IDLE)).toBe(true);
     const disarmed = { on: false, armed: false, highSince: null };
     expect(applauseStep(disarmed, 0.9, 5)).not.toBe(disarmed);
-  });
-
-  it("averages the meter over playing time", () => {
-    expect(averageMeter([])).toBe(0);
-    expect(
-      averageMeter([
-        { level: 1, durationMs: 1000 },
-        { level: 0, durationMs: 3000 },
-      ])
-    ).toBe(0.25);
-    expect(
-      averageMeter([
-        { level: 2, durationMs: 1000 },
-        { level: 0.5, durationMs: -5 },
-      ])
-    ).toBe(1);
   });
 });
 

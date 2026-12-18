@@ -1,6 +1,12 @@
-// Song rating. Phase 1 baseline from the prototype: a seeded "party" component plus
-// completion, plus crowd cheer points (PR 4 feeds them), minus a vote-skip penalty.
-import { gradeFor, type Grade, type Rating } from "@karaoke/shared";
+// Song rating: the crowd's reaction against the party's baseline (crowd-score.ts in
+// the contract), minus a vote-skip penalty. No reaction, no score.
+import {
+  crowdScore,
+  gradeFor,
+  type CrowdBaseline,
+  type Grade,
+  type Rating,
+} from "@karaoke/shared";
 
 const MESSAGES: Record<string, readonly string[]> = {
   A: [
@@ -18,9 +24,11 @@ const MESSAGES: Record<string, readonly string[]> = {
   F: ["Every star starts somewhere!", "Points for courage!"],
 };
 
+const SILENT_MESSAGE = "No cheers, no score! Make some noise for the next one.";
+
 export const VOTE_SKIP_PENALTY = 15;
 
-/** djb2 string hash, so the same queue item always gets the same party component. */
+/** djb2 string hash, so the same queue item always gets the same message. */
 export function hashString(text: string): number {
   let h = 5381;
   for (let i = 0; i < text.length; i++)
@@ -45,23 +53,20 @@ export function messageFor(grade: Grade, pick: number): string {
 }
 
 /**
- * score = 0.6 × party (75–99, weighted high) + 25 × completion (0–1)
- *       + cheer points (0–18) − 15 if vote-skipped, rounded and clamped to 0–100.
+ * score = crowdScore(reaction, baseline) − 15 if vote-skipped, rounded and clamped to
+ * 0–100. A song nobody reacted to scores 0.
  */
 export function rateSong(
   queueItemId: string,
-  completion: number,
-  cheerPoints: number,
+  reaction: number,
+  baseline: CrowdBaseline,
   voteSkipped: boolean
 ): Rating {
-  const random = seededRandom(hashString(queueItemId));
-  const party = 75 + Math.floor(Math.pow(random(), 0.7) * 25);
   const raw =
-    0.6 * party +
-    25 * Math.min(1, Math.max(0, completion)) +
-    cheerPoints -
-    (voteSkipped ? VOTE_SKIP_PENALTY : 0);
+    crowdScore(reaction, baseline) - (voteSkipped ? VOTE_SKIP_PENALTY : 0);
   const score = Math.round(Math.min(100, Math.max(0, raw)));
   const grade = gradeFor(score);
-  return { grade, score, message: messageFor(grade, random()) };
+  if (!(reaction > 0)) return { grade, score, message: SILENT_MESSAGE };
+  const pick = seededRandom(hashString(queueItemId))();
+  return { grade, score, message: messageFor(grade, pick) };
 }

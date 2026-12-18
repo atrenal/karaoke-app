@@ -1,5 +1,6 @@
 import type {
   Avatar,
+  CrowdBaseline,
   Download,
   HistoryEntry,
   LastScore,
@@ -50,6 +51,8 @@ export type RoomState = {
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
   lastScore: LastScore | null;
+  /** How this party usually reacts; songs score against it. Stored. */
+  crowd: CrowdBaseline;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
   durations: { bumperMs: number; scoreMs: number };
@@ -114,6 +117,7 @@ export const META_KEYS = {
   autoplay: "autoplay",
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
+  crowdBaseline: "crowd_baseline",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 
