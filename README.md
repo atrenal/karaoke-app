@@ -106,7 +106,8 @@ Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open 
 once, then download this repository (**Code > Download ZIP**, then Extract All) and
 double-click **`start-windows.cmd`**. It finds your Wi-Fi address, downloads the
 server, starts it, prints the links and opens the TV screen. Run it again to update.
-Details and troubleshooting are in [docs/windows.md](docs/windows.md).
+The script is new and not yet tested on a real Windows PC (beta). Details,
+troubleshooting and the manual route are in [docs/windows.md](docs/windows.md).
 
 ### Quick start on Ubuntu
 

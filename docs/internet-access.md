@@ -20,9 +20,18 @@ The app has no accounts. Two things guard it:
 On your Wi-Fi only people in the house can try either. On the internet, anyone who
 has the link can try. A few more things to know:
 
-- **Some things are readable without the room code.** Anyone who can open the address
-  can read the list of songs sung so far, with the singers' names (`/api/history`),
-  and the server version (`/healthz`). Don't use full names if that bothers you.
+- **Some things work without the room code.** Anyone who can open the address can:
+  - read the list of songs sung so far, with the singers' names (`/api/history`).
+    Don't use full names if that bothers you;
+  - see the address in the TV's QR code (`/api/join-address`). Unless you set
+    `PUBLIC_URL` to the tunnel's address, that's your computer's home network address
+    and port, like `http://192.168.1.50:3967`. It isn't reachable from outside, but
+    it's still a detail about your network;
+  - search the built-in song list (`/api/catalog/search`) and see the server version
+    (`/healthz`). Searching YouTube needs someone who has joined;
+  - send error reports to the log behind **Copy logs** (`/api/logs`). A browser on
+    another site can't, but a script can, a few per minute, so a stranger could add
+    junk lines to your log report. Reading the log needs the host.
 - **Videos fetched with yt-dlp are served without a code.** If you turned on the
   yt-dlp video fallback (Party tab), anyone who knows a video's id can download the
   copy. Leave it off for an internet party.
@@ -69,8 +78,10 @@ Do all of these before you share the link.
 4. **Cap songs per person.** Add `PER_SINGER_LIMIT=3` (or whatever suits you) to `.env`
    so one person can't fill the queue.
 
-5. **Leave the yt-dlp options off.** On the Party tab, keep the video fallback and
-   **Search YouTube without a key** switched off.
+5. **Leave the yt-dlp options off.** On the Party tab, keep the video fallback,
+   **Play songs through yt-dlp first** and **Search YouTube without a key** switched
+   off. The first two put downloaded copies on the server, and those are served
+   without a code.
 
 6. **Share the link privately.** Send it to the people you want, in a private chat.
    Don't post it anywhere public.
@@ -89,7 +100,9 @@ the Cloudflare quick tunnel is the quickest.
 
 **Don't forward a port on your router.** It sends the party over plain HTTP (your PIN
 included), exposes your home address, and stays open until you remember to close it.
-All the methods here give you HTTPS and close when you stop them.
+The methods here encrypt the traffic (the two public ones with HTTPS, private
+Tailscale inside its own encrypted network, though the address still starts with
+`http://`), and you can switch them off when the party ends.
 
 ### Tailscale, private: only invited people
 
@@ -102,6 +115,12 @@ across the internet. The party stays invisible to everyone else.
    accept the invite.
 3. Remote guests open `http://<the server's Tailscale address>:3967/?room=CODE`. The
    address is the `100.x.y.z` number shown for the server in Tailscale.
+
+**Sharing a machine shares all of it, not just the party.** Anyone you share it with
+can reach every service that computer offers on its Tailscale address: file shares,
+remote desktop, other apps. Either use a computer that runs nothing else, or limit
+what shared users can reach to port 3967 with Tailscale's access rules (ACLs) in the
+admin console. Check those rules before you send the first invite.
 
 The QR code on the TV still points to your Wi-Fi address, which is right for the
 people in the room. Send remote guests the Tailscale link instead.
@@ -123,7 +142,9 @@ docker run --rm --add-host host.docker.internal:host-gateway cloudflare/cloudfla
 After a few seconds it prints the address in a box. Add `/?room=CODE` with your room
 code and send that to your guests. If you'd like the QR code on the TV to show the
 internet address too, set `PUBLIC_URL=https://<random-words>.trycloudflare.com` in
-`.env` and restart the server.
+`.env` and restart the server. Then everyone, including the people in the room, goes
+through the tunnel, so the party stops working for them too if it drops. Put
+`PUBLIC_URL` back afterwards (see [After the party](#after-the-party)).
 
 The tunnel lasts as long as that window stays open. Press **Ctrl+C** to close it. Next
 time you'll get a different address. Cloudflare doesn't promise uptime for quick
@@ -151,10 +172,31 @@ approve, and run the command again. It then prints the public address. Add
 keeps it running in the background, even after a reboot, until you run
 `tailscale funnel reset`.)
 
+## Singing from far away
+
+Remote guests can join, queue songs, cheer and vote to skip from their phone, but the
+music and lyrics come out of your TV. A few things to know before you promise a
+remote duet:
+
+- **They don't hear the song through the app.** They can open the TV link
+  (`/tv?room=CODE`) on a laptop to follow the lyrics, but any TV screen other than
+  yours is a silent mirror.
+- **The easiest setup is a video call.** Point a laptop at the TV (or share the TV
+  screen and its sound in the call) and have the remote singer sing into the call.
+  They'll be a second or so behind the music, which is fine for a solo and awkward for
+  a duet with someone in the room.
+- **Scores don't hear anyone.** The score comes from the app and the crowd's cheers,
+  not a microphone, so a remote singer is scored the same way as everyone else.
+
 ## After the party
 
 - **Close the tunnel:** Ctrl+C in its window, or `tailscale funnel reset` if you
   ran Funnel in the background. For private Tailscale, remove the shares you don't need.
+- **Put `PUBLIC_URL` back** if you pointed it at the tunnel. Otherwise the TV's QR code
+  keeps sending phones to an address that no longer exists. On Windows, delete the
+  `PUBLIC_URL` line from `.env` and run `start-windows.cmd` again: it writes your Wi-Fi
+  address back. Elsewhere, set it to `http://<your computer's Wi-Fi address>:3967` and
+  restart the server.
 - **End the party with a new room code:** host page, **Party** tab, **End the party**,
   and tick **Start the next party with a new room code**. Anyone who saved tonight's link
   can't walk back in. (This doesn't work if you pinned the code with `ROOM_CODE`.)

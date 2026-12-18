@@ -3,6 +3,11 @@
 The party server runs inside Docker, so on Windows you need Docker Desktop. After the
 first setup, starting the party is one double-click.
 
+> **Beta:** the start script hasn't been run on a real Windows PC yet. If it stops with
+> an error, the manual route always works: open a terminal in the folder and run
+> `docker compose up -d --build`, then set `PUBLIC_URL` as described under
+> [Settings](#settings). Please report what went wrong.
+
 ## Before you start
 
 - **Windows 10 or 11, 64-bit**, with
