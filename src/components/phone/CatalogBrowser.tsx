@@ -13,8 +13,10 @@ import {
   type ArtistGroup,
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
+import { filterTracks, sortSongs, sortsFor } from "@/party/sort";
+import { SortButton, SortPanel, useSortChoice } from "./SortMenu";
 import { TrackRow } from "./TrackRow";
-import { YouTubeSearch } from "./YouTubeSearch";
+import { AllSongs, SearchResults } from "./CatalogResults";
 
 const DEBOUNCE_MS = 250;
 
@@ -114,15 +116,26 @@ export function CatalogBrowser({
 }: CatalogBrowserProps) {
   const [query, setQuery] = useState("");
   const [artist, setArtist] = useState<string | null>(null);
-  const { tracks, error } = useCatalog(query.trim());
-  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
+  const q = query.trim();
+  const { tracks, error } = useCatalog(q);
+  const sorting = useSortChoice();
+  const { sort, filter } = sorting.choice;
+  const shown = useMemo(
+    () => sortSongs(filterTracks(tracks ?? [], filter), sort),
+    [tracks, filter, sort]
+  );
+  const artists = useMemo(() => groupByArtist(shown), [shown]);
   const picked = artists.find(a => a.name === artist);
-  const demo = query.trim() ? undefined : tracks?.find(isDemoTrack);
+  const demo = q ? undefined : tracks?.find(isDemoTrack);
+  /** Browsing with a song sort lists every song instead of the artists. */
+  const flat = !q && sort !== "match" && sort !== "artist";
 
   return (
     <div className="pb-8">
-      <div className="p-4 bg-white border-b border-gray-200">
-        <label className="relative block">
+      <div
+        className={`flex gap-2 p-4 bg-white ${sorting.open ? "" : "border-b border-gray-200"}`}
+      >
+        <label className="relative block flex-1">
           <span className="sr-only">Search songs</span>
           <MagnifyingGlassIcon
             className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -141,37 +154,39 @@ export function CatalogBrowser({
             maxLength={CATALOG_SEARCH.queryMax}
           />
         </label>
+        <SortButton
+          open={sorting.open}
+          active={sorting.active}
+          onToggle={sorting.toggle}
+        />
       </div>
+      {sorting.open && (
+        <SortPanel
+          sorts={sortsFor(tracks ?? [])}
+          value={sorting.choice}
+          onChange={sorting.setChoice}
+        />
+      )}
       {error && (
         <p data-testid="search-error" role="alert" className="p-4 text-red-700">
           {error}
         </p>
       )}
       {!tracks && !error && <p className="p-4 text-gray-500">Loading songs…</p>}
-      {tracks && query.trim() && (
-        <ul data-testid="search-results">
-          {tracks.length === 0 && (
-            <li data-testid="no-results" className="p-4 text-gray-500">
-              No songs match “{query.trim()}”
-            </li>
-          )}
-          {tracks.map(t => (
-            <TrackRow key={t.id} track={t} onAdd={onAdd} />
-          ))}
-        </ul>
-      )}
-      {tracks && query.trim() && (
-        <YouTubeSearch
-          key={query.trim()}
-          query={query.trim()}
+      {tracks && q && (
+        <SearchResults
+          query={q}
+          found={tracks.length}
+          shown={shown}
           onAdd={onAdd}
           keyless={keylessSearch}
         />
       )}
       {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
-      {tracks && !query.trim() && !picked && (
+      {tracks && !q && !picked && !flat && (
         <ArtistList artists={artists} onPick={setArtist} />
       )}
+      {tracks && flat && !picked && <AllSongs tracks={shown} onAdd={onAdd} />}
       {picked && (
         <section data-testid="artist-songs">
           <button

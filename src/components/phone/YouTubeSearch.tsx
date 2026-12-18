@@ -37,6 +37,33 @@ function useSearchEnabled(keyless = false): boolean {
   return enabled || keyless;
 }
 
+/** YouTube's own search page for this song's karaoke videos. */
+export function youtubeSearchUrl(query: string): string {
+  const q = /karaoke/i.test(query) ? query : `${query} karaoke`;
+  return `https://www.youtube.com/results?${new URLSearchParams({ search_query: q })}`;
+}
+
+/** No search on this party: open YouTube, then paste the video's link back here. */
+function YouTubeLinkOut({ query }: { query: string }) {
+  return (
+    <div className="p-4">
+      <a
+        data-testid="youtube-open-link"
+        href={youtubeSearchUrl(query)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block w-full rounded-lg bg-red-600 px-4 py-3 text-center font-semibold text-white hover:bg-red-700 focus:ring-4 focus:ring-red-300"
+      >
+        Search YouTube for “{query}”
+      </a>
+      <p data-testid="youtube-hint" className="pt-2 text-sm text-gray-500">
+        Then copy the video’s link and paste it in the search box here. Paste a
+        YouTube link any time to sing any karaoke video.
+      </p>
+    </div>
+  );
+}
+
 /**
  * YouTube results under the local ones. Each search spends the party's daily
  * quota, so it runs when the guest taps, never as they type.
@@ -67,12 +94,7 @@ export function YouTubeSearch({
 
   if (!query) return null;
   if (!isLink && !searchable) {
-    return (
-      <p data-testid="youtube-hint" className="p-4 text-sm text-gray-500">
-        Not here? Paste a YouTube link in the search box to sing any karaoke
-        video.
-      </p>
-    );
+    return <YouTubeLinkOut query={query} />;
   }
   return (
     <section data-testid="youtube-search" className="pt-2">
