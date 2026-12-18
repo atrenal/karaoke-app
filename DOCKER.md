@@ -162,8 +162,10 @@ your shell history:
 docker run --rm -it karaoke-party node packages/server/scripts/hash-pin.ts
 ```
 
-Put the hash in `.env`. Written directly into `docker-compose.yml`, every `$` in it
-would have to be doubled to `$$`.
+Put the hash in `.env` inside single quotes, `ADMIN_PIN_HASH='scrypt$…'`. Compose
+expands `$` in unquoted and double-quoted `.env` values, which would cut the hash
+short and stop the server at boot. Written directly into `docker-compose.yml`, every
+`$` in it would have to be doubled to `$$`.
 
 ## The database volume
 

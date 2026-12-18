@@ -1,0 +1,177 @@
+# Letting people join over the internet
+
+Out of the box the party only works on your own Wi-Fi, and that's the safest way to
+run it. This guide is for when someone can't be in the room: a friend singing along
+from another city, or a party split across two houses.
+
+Read the first two sections before you pick a method. Opening the party to the
+internet is easy; the part that matters is locking it down first.
+
+## What changes when it's on the internet
+
+The app has no accounts. Two things guard it:
+
+- **The room code** lets someone join as a guest: pick a name, queue songs, cheer and
+  vote to skip. It's four letters and it's printed on the TV, so treat it as a door
+  code, not a password.
+- **The host PIN** lets someone run the party: pause, skip, remove songs, end the
+  party.
+
+On your Wi-Fi only people in the house can try either. On the internet, anyone who
+has the link can try. A few more things to know:
+
+- **Some things are readable without the room code.** Anyone who can open the address
+  can read the list of songs sung so far, with the singers' names (`/api/history`),
+  and the server version (`/healthz`). Don't use full names if that bothers you.
+- **Videos fetched with yt-dlp are served without a code.** If you turned on the
+  yt-dlp video fallback (Party tab), anyone who knows a video's id can download the
+  copy. Leave it off for an internet party.
+- **Wrong-PIN lockouts get shared.** The server slows down PIN guessing per visitor
+  address: after 5 wrong PINs that address waits a minute, then two, and so on up to an
+  hour. Through a tunnel, every visitor arrives from the tunnel's address, so a
+  stranger guessing PINs also locks you out of typing yours. Screens that are already
+  unlocked keep working for 12 hours, which is why you unlock them first (below).
+- **The traffic passes through a third party** with the methods here. A Cloudflare
+  tunnel decrypts it at Cloudflare's edge, like any site behind Cloudflare. Tailscale
+  (private or Funnel) carries it encrypted to your computer.
+
+## Lock it down first
+
+Do all of these before you share the link.
+
+1. **Fix the host PIN in the server's settings.** Without a fixed PIN, the first person
+   to join becomes host, and anyone can pick the PIN on `/admin` until one is set. Make
+   a hash of an 8-digit PIN (it asks you to type it):
+
+   ```bash
+   docker run --rm -it karaoke-party node packages/server/scripts/hash-pin.ts
+   ```
+
+   Put the line it prints in the `.env` file in the app's folder, inside single
+   quotes:
+
+   ```
+   ADMIN_PIN_HASH='scrypt$16384$8$1$...'
+   ```
+
+   Then restart the server (`start-windows.cmd` on Windows, `./scripts/update.sh` or
+   `docker compose up -d` elsewhere). The PIN can't be changed from the app after this,
+   only by changing `.env`.
+
+2. **Unlock your host screens now.** Press **H** on the TV and enter the PIN, and unlock
+   the host page on your phone. They stay unlocked for 12 hours, so a stranger guessing
+   PINs can't lock you out mid-party.
+
+3. **Turn on song approval.** On the host page's **Queue** tab, tick **Approve songs
+   before they play**. Songs then wait for you to approve them, so nobody you don't know
+   can put something on the TV.
+
+4. **Cap songs per person.** Add `PER_SINGER_LIMIT=3` (or whatever suits you) to `.env`
+   so one person can't fill the queue.
+
+5. **Leave the yt-dlp options off.** On the Party tab, keep the video fallback and
+   **Search YouTube without a key** switched off.
+
+6. **Share the link privately.** Send it to the people you want, in a private chat.
+   Don't post it anywhere public.
+
+## Pick a method
+
+| Method                                                                | Who can open it        | Setup                                | Address                       |
+| --------------------------------------------------------------------- | ---------------------- | ------------------------------------ | ----------------------------- |
+| [Tailscale, private](#tailscale-private-only-invited-people)          | Only people you invite | Each remote guest installs Tailscale | Stays the same                |
+| [Cloudflare quick tunnel](#cloudflare-quick-tunnel-public-no-account) | Anyone with the link   | One command, no account              | New random address every time |
+| [Tailscale Funnel](#tailscale-funnel-public-fixed-address)            | Anyone with the link   | Tailscale on the server only         | Stays the same                |
+
+If your remote guests are a handful of people who don't mind installing an app,
+choose private Tailscale: the party never becomes public at all. For a one-off night,
+the Cloudflare quick tunnel is the quickest.
+
+**Don't forward a port on your router.** It sends the party over plain HTTP (your PIN
+included), exposes your home address, and stays open until you remember to close it.
+All the methods here give you HTTPS and close when you stop them.
+
+### Tailscale, private: only invited people
+
+[Tailscale](https://tailscale.com/) puts your devices on a private network that works
+across the internet. The party stays invisible to everyone else.
+
+1. Install Tailscale on the server computer and sign in.
+2. In the Tailscale admin console, open **Machines**, find the server and use **Share**
+   to invite each remote guest by email. They install Tailscale on their phone and
+   accept the invite.
+3. Remote guests open `http://<the server's Tailscale address>:3967/?room=CODE`. The
+   address is the `100.x.y.z` number shown for the server in Tailscale.
+
+The QR code on the TV still points to your Wi-Fi address, which is right for the
+people in the room. Send remote guests the Tailscale link instead.
+
+### Cloudflare quick tunnel: public, no account
+
+A quick tunnel gives you a temporary `https://<random-words>.trycloudflare.com`
+address that leads to your server. No account or domain needed. You already have
+Docker, so run Cloudflare's connector with it, on the server computer:
+
+```bash
+# Windows or macOS (Docker Desktop):
+docker run --rm cloudflare/cloudflared tunnel --url http://host.docker.internal:3967
+
+# Linux:
+docker run --rm --add-host host.docker.internal:host-gateway cloudflare/cloudflared tunnel --url http://host.docker.internal:3967
+```
+
+After a few seconds it prints the address in a box. Add `/?room=CODE` with your room
+code and send that to your guests. If you'd like the QR code on the TV to show the
+internet address too, set `PUBLIC_URL=https://<random-words>.trycloudflare.com` in
+`.env` and restart the server.
+
+The tunnel lasts as long as that window stays open. Press **Ctrl+C** to close it. Next
+time you'll get a different address. Cloudflare doesn't promise uptime for quick
+tunnels, which is fine for a party but not for something you leave running.
+
+**Want a fixed address and a login screen?** If you own a domain on Cloudflare, a
+[named Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/) gives
+you a permanent address like `karaoke.example.com`, and Cloudflare Access can ask
+every visitor to confirm their email before they reach the party. That's the
+strongest lock of all the options here, and it takes about half an hour to set up.
+
+### Tailscale Funnel: public, fixed address
+
+[Funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) publishes one port of a Tailscale
+machine at `https://<machine-name>.<your-tailnet>.ts.net`. Guests don't need
+Tailscale. On the server computer, with Tailscale installed and signed in:
+
+```bash
+tailscale funnel 3967
+```
+
+The first time, it gives you a link to turn Funnel on for your account; open it,
+approve, and run the command again. It then prints the public address. Add
+`/?room=CODE` and share it. Press **Ctrl+C** to stop. (`tailscale funnel --bg 3967`
+keeps it running in the background, even after a reboot, until you run
+`tailscale funnel reset`.)
+
+## After the party
+
+- **Close the tunnel:** Ctrl+C in its window, or `tailscale funnel reset` if you
+  ran Funnel in the background. For private Tailscale, remove the shares you don't need.
+- **End the party with a new room code:** host page, **Party** tab, **End the party**,
+  and tick **Start the next party with a new room code**. Anyone who saved tonight's link
+  can't walk back in. (This doesn't work if you pinned the code with `ROOM_CODE`.)
+- **Changed your mind about the PIN?** Make a new hash, replace `ADMIN_PIN_HASH` in
+  `.env` and restart. Screens unlocked with the old PIN stay unlocked until their 12
+  hours run out, so do this after the party, not to kick someone out during it.
+
+## If it doesn't work
+
+- **The page loads but stays on "Connecting to the party…".** The server only accepts
+  live connections whose browser address matches the `Host` (or `X-Forwarded-Host`)
+  header it receives, and it needs WebSockets passed through. Cloudflare tunnels and
+  Tailscale Funnel do both by default. If you put another proxy in front, see
+  [Reverse proxies](../DOCKER.md#reverse-proxies).
+- **"Too many wrong PINs".** Someone (maybe you) typed the PIN wrong too many times, and
+  through a tunnel that counts for everyone. Wait it out, or use a screen that's already
+  unlocked.
+- **The tunnel command can't reach the server.** Check the server answers on the same
+  computer: open `http://localhost:3967/healthz` in a browser. If you changed
+  `KARAOKE_PORT`, use that port in the tunnel command.
