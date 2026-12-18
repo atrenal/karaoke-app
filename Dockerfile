@@ -73,7 +73,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 # Workspaces: the shared contract and the party server (node_modules/@karaoke/* link here)
 COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 
-# The starter song catalog (top 100,000 songs). A full one goes in the volume as
+# The starter song catalog (CC0, from MusicBrainz and ListenBrainz). A full one goes in the volume as
 # /data/songs.tsv or /data/songs.tsv.gz (see docs/SONG-CATALOG.md).
 COPY --from=builder --chown=nextjs:nodejs /app/catalog ./catalog
 

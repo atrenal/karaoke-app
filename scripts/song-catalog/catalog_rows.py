@@ -1,128 +1,95 @@
-"""Turns joined Spotify rows into catalog lines: language, filters, de-duplication."""
-import json
+"""Catalog rules that don't touch the network: language, filters, shelves, lines."""
+import math
 import re
 
 COLUMNS = ["id", "title", "artist", "year", "duration", "language",
            "popularity", "genres", "album", "explicit"]
 
-ARTIST = re.compile(r"(.+?) \((\d+)\)(?:,|$)")
-UNSINGABLE = re.compile(
-    r"\b(sleep|white noise|brown noise|rain|meditation|lullaby|classical|"
-    r"orchestra|ambient|new age|lo-fi beats|asmr|binaural|study|"
-    r"background music|nature sounds|432hz|instrumental)\b", re.I)
 NOISE_TITLE = re.compile(
-    r"\b(instrumental|karaoke version|backing track|white noise|sleep|"
-    r"rain sounds|lullaby|8d audio|sped up|slowed|reverb|nightcore)\b", re.I)
+    r"\b(instrumental|karaoke version|karaoke|backing track|white noise|sleep|"
+    r"rain sounds|lullaby|8d audio|sped up|slowed|reverb|nightcore|intro|"
+    r"outro|interlude|skit|medley|remix|acapella|a cappella|demo)\b", re.I)
 VERSION = re.compile(
     r"\s*(\((feat|ft|with)\.?[^)]*\)|\[[^\]]*\]|\([^)]*(remaster|version|"
     r"live|mix|edit|mono|stereo|from)[^)]*\)|\s-\s.*$)", re.I)
-
 HANGUL = re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]")
-KANA = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff]")
-GENRE_LANGUAGES = [
-    ("fil", r"\b(opm|pinoy|tagalog|filipino|p-pop|bisaya|manila)\b"),
-    ("ko", r"\b(k-pop|k-rap|k-indie|k-rock|k-ballad|korean|k-r&b|trot)\b"),
-    ("ja", r"\b(j-pop|j-rock|j-idol|j-rap|j-indie|anime|japanese|city pop|"
-           r"vocaloid|enka|kayokyoku|visual kei|shibuya-kei)\b"),
-    ("zh", r"\b(mandopop|cantopop|c-pop|chinese|taiwan|hong kong)\b"),
-    ("es", r"\b(latin|latino|reggaeton|spanish|mexican|cumbia|banda|"
-           r"corrido|ranchera|salsa|bachata|urbano)\b"),
-    ("pt", r"\b(brazilian|sertanejo|mpb|pagode|forro|funk carioca|samba|"
-           r"portuguese|arrocha)\b"),
-]
+KANA = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]")
+
+# MusicBrainz language codes that aren't a sung language.
+NOT_SUNG = {"zxx", "mul", "und", "qaa"}
+# ISO 639-3 to what the app shows (639-1, "fil" for Filipino and Tagalog).
+SPECIAL = {"tgl": "fil", "fil": "fil"}
+
+DECADES = [1980, 1990, 2000, 2010, 2020]
+# Per decade: (songs wanted, floor). A shelf below its floor fails the build.
+SHELVES = {
+    "en": (9000, 3000),
+    "ja": (2000, 300),
+    "ko": (1500, 0),
+    "fil": (800, 0),
+    "es": (1500, 300),
+    "pt": (700, 100),
+    "zh": (700, 50),
+    "other": (2500, 500),
+}
+# Asian shelves are thin before the 2000s in listening data; floors by decade.
+FLOORS = {
+    "ko": {1980: 20, 1990: 100, 2000: 300, 2010: 600, 2020: 600},
+    "fil": {1980: 20, 1990: 50, 2000: 100, 2010: 150, 2020: 150},
+}
+FEATURED = {"en", "ja", "ko", "fil", "es", "pt", "zh"}
 
 
 def clean(text):
     return re.sub(r"[\t\r\n]+", " ", str(text or "")).strip()
 
 
-def parse_artists(text):
-    """'Lady Gaga (94),Bruno Mars (95)' -> [('Lady Gaga', 94), ...]."""
-    return [(m.group(1).strip(), int(m.group(2)))
-            for m in ARTIST.finditer(text or "")]
+def app_language(iso1, iso3):
+    """MusicBrainz language row -> catalog code; None when not a sung language."""
+    if not iso3 or iso3 in NOT_SUNG:
+        return None
+    return SPECIAL.get(iso3) or iso1 or iso3
 
 
-def spoken_language(value):
-    """language_of_performance ('["ko","en"]') -> 'ko'; 'zxx' (none) -> ''."""
-    try:
-        codes = json.loads(value) if value else []
-    except ValueError:
-        codes = []
-    codes = [c for c in codes if c and c != "zxx"]
-    if not codes and value and "zxx" in value:
-        return ""
-    code = codes[0] if codes else None
-    return {"tl": "fil", "fil": "fil"}.get(code, code)
+def language(work_lang, artist_lang, title):
+    """Work lyrics language first, then the artist's usual release language.
+    Korean or Japanese writing in the title beats an English (or missing) tag."""
+    lang = work_lang or artist_lang
+    if lang in (None, "en"):
+        if HANGUL.search(title):
+            return "ko"
+        if KANA.search(title):
+            return "ja"
+    return lang
 
 
-def script_language(text):
-    if HANGUL.search(text):
-        return "ko"
-    if KANA.search(text):
-        return "ja"
-    return None
+def shelf(lang):
+    return lang if lang in FEATURED else "other"
 
 
-def guess_language(title, artist, genres):
-    text = f"{title} {artist}"
-    script = script_language(text)
-    if script:
-        return script
-    joined = " | ".join(genres).lower()
-    for code, pattern in GENRE_LANGUAGES:
-        if re.search(pattern, joined):
-            return code
-    return "en" if text.isascii() else "other"
+def target(name, decade, scale=1.0):
+    wanted, floor = SHELVES[name]
+    floor = FLOORS.get(name, {}).get(decade, floor)
+    return max(floor, round(wanted * scale)), floor
 
 
-def language(row, title, artist, genres):
-    """Spotify's language when it has one. Over its "en": Korean or Japanese
-    writing in the title, or Filipino genres (Taglish is often tagged English)."""
-    spoken = spoken_language(row.get("language_of_performance"))
-    if spoken == "":
-        return ""
-    if spoken is None:
-        return guess_language(title, artist, genres)
-    if spoken == "en":
-        script = script_language(title)
-        if script:
-            return script
-        if guess_language(title, "", genres) == "fil":
-            return "fil"
-    return spoken
+def decade(year):
+    return None if year is None or year < DECADES[0] else min(year // 10 * 10, DECADES[-1])
 
 
-def song_key(artist, title):
-    bare = VERSION.sub("", title) or title
-    return re.sub(r"[^\w]+", "", f"{artist}|{bare}".lower())
+def singable(title, seconds):
+    return bool(title) and seconds is not None and 60 <= seconds <= 900 \
+        and not NOISE_TITLE.search(title)
 
 
-def song_rows(rows, genre_map):
-    """Yields catalog lines (lists of strings), skipping repeats and non-songs."""
-    seen = set()
-    for row in rows:
-        title = clean(row["track_name"])
-        artists = parse_artists(row["artists"])
-        seconds = round((row.get("duration_ms") or 0) / 1000)
-        if not title or not artists or not 60 <= seconds <= 900:
-            continue
-        if NOISE_TITLE.search(title):
-            continue
-        genres = []
-        for credit in artists:
-            genres += [g for g in genre_map.get(credit, []) if g not in genres]
-        if any(UNSINGABLE.search(g) for g in genres):
-            continue
-        artist = clean(", ".join(name for name, _ in artists))
-        lang = language(row, title, artist, genres)
-        if not lang:
-            continue
-        key = song_key(artists[0][0], title)
-        if key in seen:
-            continue
-        seen.add(key)
-        yield [clean(row["id"]), title, artist, str(row["year"]), str(seconds),
-               lang, str(row["tracks_popularity"]),
-               ";".join(clean(g) for g in genres[:6]),
-               clean(row.get("album_name")),
-               "1" if row.get("explicit") else "0"]
+def popularity(users, most):
+    """Listeners on a log scale, 0-100 against the most listened song."""
+    if users <= 0 or most <= 0:
+        return 0
+    return max(1, min(100, round(100 * math.log1p(users) / math.log1p(most))))
+
+
+def line(song, most):
+    return [song["mbid"], clean(song["title"]), clean(song["artist"]),
+            str(song["year"]), str(song["seconds"]), song["language"],
+            str(popularity(song["users"], most)), "", clean(song["album"]), "0"]

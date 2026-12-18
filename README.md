@@ -26,11 +26,12 @@ The phone's song search also browses a catalog of popular songs from 1980 to now
 most popular first, filtered by language (English, Japanese, Korean, Filipino and
 more) and decade, and searches it by title or artist. Picking a song looks for a
 karaoke video of it on YouTube (or, without YouTube search, links to YouTube's
-search page so the guest can paste a link). The app ships with the top 100,000
-songs; drop the full 3.4-million-song file in as `data/songs.tsv` (or
-`songs.tsv.gz`, `/data` in Docker) for the rest. The host can switch the catalog
-off in Party settings. The catalog is unlicensed Spotify metadata from a Hugging
-Face dataset; see [docs/SONG-CATALOG.md](docs/SONG-CATALOG.md#licensing).
+search page so the guest can paste a link). The app ships with a starter catalog
+built from CC0 MusicBrainz and ListenBrainz data, with shelves for each language
+and decade so Japanese, Korean and Filipino songs are well covered; a bigger build
+goes in as `data/songs.tsv` (or `songs.tsv.gz`, `/data` in Docker). The host can
+switch the catalog off in Party settings. See
+[docs/SONG-CATALOG.md](docs/SONG-CATALOG.md).
 
 ## YouTube songs
 

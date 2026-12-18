@@ -44,7 +44,7 @@ export const SongListQuerySchema = z.object({
 export type SongListQuery = z.infer<typeof SongListQuerySchema>;
 
 export const SongListEntrySchema = z.object({
-  /** The source's id (a Spotify track id); not a party track id. */
+  /** The source's id (a MusicBrainz recording MBID); not a party track id. */
   id: z.string().min(1).max(64),
   title: z.string().min(1).max(500),
   artist: z.string().min(1).max(500),
@@ -52,7 +52,7 @@ export const SongListEntrySchema = z.object({
   /** Seconds. */
   durationSec: z.number().int().nonnegative().nullable(),
   language: z.string().max(8),
-  /** 0–100, from the source (Spotify popularity). */
+  /** 0–100, from the source (ListenBrainz listeners on a log scale). */
   popularity: z.number().int().min(0).max(100),
   genres: z.array(z.string().max(100)).max(10),
   album: z.string().max(500),

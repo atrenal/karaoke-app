@@ -598,7 +598,7 @@ guestId }`, not part of the snapshot). Only the main TV plays it, at the room vo
 ## Song catalog
 
 - A large text list of popular songs (`songlist.ts`): title, artist, year, length,
-  language, Spotify popularity, genres, album, explicit. It holds no media: a guest
+  language, popularity (0–100), genres, album, explicit. It holds no media: a guest
   who picks a song searches YouTube for `karaokeQuery(song)` ("artist title
   karaoke") right away, which spends a YouTube search like a typed one (cached 24 h
   per query), and adds a video as usual. Without YouTube search, the phone links to
