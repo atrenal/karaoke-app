@@ -1,16 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeftIcon,
-  MagnifyingGlassIcon,
-  PlayCircleIcon,
-} from "@heroicons/react/24/outline";
-import {
-  CATALOG_SEARCH,
-  type SongListEntry,
-  type Track,
-} from "@karaoke/shared";
+import { ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
+import { type SongListEntry, type Track } from "@karaoke/shared";
 import {
   groupByArtist,
   searchCatalog,
@@ -21,6 +13,7 @@ import { catalogQuery } from "@/party/songlist";
 import { SongCatalog } from "./SongCatalog";
 import { SongPicker } from "./SongPicker";
 import { TrackRow } from "./TrackRow";
+import { SearchBox } from "./SearchSuggestions";
 import { YouTubeSearch } from "./YouTubeSearch";
 
 const DEBOUNCE_MS = 250;
@@ -127,27 +120,15 @@ export function CatalogBrowser({
 
   return (
     <div className="pb-8">
-      <div className="p-4 bg-white border-b border-gray-200">
-        <label className="relative block">
-          <span className="sr-only">Search songs</span>
-          <MagnifyingGlassIcon
-            className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
-            aria-hidden
-          />
-          <input
-            data-testid="search-input"
-            type="search"
-            value={query}
-            onChange={e => {
-              setQuery(e.target.value);
-              setSong(null);
-            }}
-            placeholder="Search songs, or paste a YouTube link"
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
-            maxLength={CATALOG_SEARCH.queryMax}
-          />
-        </label>
-      </div>
+      <SearchBox
+        query={query}
+        onQuery={text => {
+          setQuery(text);
+          setSong(null);
+        }}
+        songCatalog={songCatalog}
+        onPickSong={setSong}
+      />
       {song && (
         <SongPicker
           song={song}
