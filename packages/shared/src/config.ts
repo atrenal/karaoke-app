@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 16;
+export const CONTRACT_VERSION = 17;
 
 export const AVATARS = [
   "🎤",

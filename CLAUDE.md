@@ -1,6 +1,6 @@
 # Karaoke Party
 
-A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's up, the lyrics and the score, and a host runs playback from `/admin` (or the TV's H panel). Songs come from a built-in mock catalog and from YouTube (pasted links, or search by name with `YOUTUBE_API_KEY`), played in YouTube's embedded player on the TV; the Jellyfin layer has been removed.
+A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's up, the lyrics and the score, and a host runs playback from `/admin` (or the TV's H panel). Guests also browse a song catalog (a text list of popular songs; picking one searches YouTube for a karaoke video). Songs come from a built-in mock catalog and from YouTube (pasted links, or search by name with `YOUTUBE_API_KEY`), played in YouTube's embedded player on the TV; the Jellyfin layer has been removed.
 
 ## Architecture
 
@@ -12,29 +12,30 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 
 ## Key Paths
 
-| Area                                     | Path                                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| Entry point (Next + HTTP + Socket.IO)    | `packages/server/src/main.ts`                                              |
-| Room engine (phases, clock, queue)       | `packages/server/src/room/`                                                |
-| Socket gateway, handlers, action cache   | `packages/server/src/net/`                                                 |
-| SQLite store and migrations              | `packages/server/src/store/`                                               |
-| Host PIN and tokens                      | `packages/server/src/auth/`                                                |
-| Mock catalog                             | `packages/server/src/catalog/mock.ts`                                      |
-| YouTube source, cache and guarded search | `packages/server/src/catalog/youtube*.ts`, `remote-search.ts`              |
-| YouTube player on the TV                 | `src/components/tv/YouTubeLayer.tsx`, `src/party/youtube.ts`               |
-| Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx` |
-| Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                       |
-| Windows start (double-click)             | `start-windows.cmd`, `scripts/start-windows.ps1`                           |
-| User guides (hosting, Windows, internet) | `docs/` (screenshots in `docs/images/`)                                    |
-| HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                |
-| Log report ("Copy logs")                 | `packages/server/src/diagnostics/`, `src/party/logs.ts`, `log-report.ts`   |
-| Contract: schemas, events, rules         | `packages/shared/src/`, `CONTRACT.md`                                      |
-| Client connection, storage, helpers      | `src/party/`                                                               |
-| Phone screens (`/`)                      | `src/components/phone/`                                                    |
-| TV screens (`/tv`)                       | `src/components/tv/`                                                       |
-| Host page (`/admin`) and host controls   | `src/components/admin/`, `src/components/host/`                            |
-| E2E features (Gherkin) and steps         | `e2e/features/`, `e2e/steps/`, `e2e/support/`                              |
-| Unit tests                               | `__tests__/` (`party/` server, `party-client/` client, `shared/` contract) |
+| Area                                     | Path                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Entry point (Next + HTTP + Socket.IO)    | `packages/server/src/main.ts`                                                                           |
+| Room engine (phases, clock, queue)       | `packages/server/src/room/`                                                                             |
+| Socket gateway, handlers, action cache   | `packages/server/src/net/`                                                                              |
+| SQLite store and migrations              | `packages/server/src/store/`                                                                            |
+| Host PIN and tokens                      | `packages/server/src/auth/`                                                                             |
+| Mock catalog                             | `packages/server/src/catalog/mock.ts`                                                                   |
+| YouTube source, cache and guarded search | `packages/server/src/catalog/youtube*.ts`, `remote-search.ts`                                           |
+| Song catalog (index, search, builder)    | `packages/server/src/catalog/songlist*.ts`, `scripts/song-catalog/`, `catalog/`, `docs/SONG-CATALOG.md` |
+| YouTube player on the TV                 | `src/components/tv/YouTubeLayer.tsx`, `src/party/youtube.ts`                                            |
+| Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx`                              |
+| Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                                                    |
+| Windows start (double-click)             | `start-windows.cmd`, `scripts/start-windows.ps1`                                                        |
+| User guides (hosting, Windows, internet) | `docs/` (screenshots in `docs/images/`)                                                                 |
+| HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                                             |
+| Log report ("Copy logs")                 | `packages/server/src/diagnostics/`, `src/party/logs.ts`, `log-report.ts`                                |
+| Contract: schemas, events, rules         | `packages/shared/src/`, `CONTRACT.md`                                                                   |
+| Client connection, storage, helpers      | `src/party/`                                                                                            |
+| Phone screens (`/`)                      | `src/components/phone/`                                                                                 |
+| TV screens (`/tv`)                       | `src/components/tv/`                                                                                    |
+| Host page (`/admin`) and host controls   | `src/components/admin/`, `src/components/host/`                                                         |
+| E2E features (Gherkin) and steps         | `e2e/features/`, `e2e/steps/`, `e2e/support/`                                                           |
+| Unit tests                               | `__tests__/` (`party/` server, `party-client/` client, `shared/` contract)                              |
 
 ## Conventions
 
@@ -45,7 +46,7 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 
 ## Environment
 
-Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `ROOM_CODE` (pins the room code; the TV and admin screens join with `?room=` or a host token), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`, `YOUTUBE_API_KEY` (search YouTube by name; links work without it). `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
+Everything is optional (see `.env.example`): `PORT`, `KARAOKE_DB`, `ADMIN_PIN_HASH` (from `npm run hash-pin`, which prompts for the PIN), `ROOM_CODE` (pins the room code; the TV and admin screens join with `?room=` or a host token), `PER_SINGER_LIMIT`, `NEXT_SONG_DURATION`, `RATING_ANIMATION_DURATION`, `YOUTUBE_API_KEY` (search YouTube by name; links work without it), `SONG_CATALOG` / `SONG_CATALOG_INDEX` (the song catalog file and its search index; see `docs/SONG-CATALOG.md`). `KARAOKE_TIME_SCALE` multiplies bumper, score and grace timers (`0.2` makes them five times shorter); tests use it to run fast.
 
 ## Commands
 

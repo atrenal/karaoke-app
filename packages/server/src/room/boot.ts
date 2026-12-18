@@ -53,6 +53,7 @@ export function bootState(
     heldByHost: meta.heldByHost,
     autoDj: meta.autoDj,
     soundboard: meta.soundboard,
+    songCatalog: meta.songCatalog,
     lastScore: meta.lastScore,
     scoresVersion: meta.scoresVersion,
     durations: {

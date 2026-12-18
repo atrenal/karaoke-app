@@ -73,6 +73,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 # Workspaces: the shared contract and the party server (node_modules/@karaoke/* link here)
 COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
 
+# The starter song catalog (CC0, from MusicBrainz and ListenBrainz). A full one goes in the volume as
+# /data/songs.tsv or /data/songs.tsv.gz (see docs/SONG-CATALOG.md).
+COPY --from=builder --chown=nextjs:nodejs /app/catalog ./catalog
+
 # The self-test (scripts/self-test.mjs) and the smoke test it runs, so an install can
 # check itself: `docker run --rm <image> node scripts/self-test.mjs`.
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/self-test.mjs /app/scripts/smoke-party.mjs ./scripts/
