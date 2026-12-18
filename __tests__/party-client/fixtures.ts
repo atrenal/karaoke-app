@@ -108,6 +108,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       autoplay: true,
       autoDj: true,
       soundboard: false,
+      songCatalog: "unavailable",
       ...rules,
     },
     ...rest,

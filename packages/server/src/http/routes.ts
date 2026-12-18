@@ -9,7 +9,10 @@ import {
   JOIN_ADDRESS_PATH,
   LOG_REPORT,
   PARTY_RULES,
+  SONG_CATALOG,
+  SongListQuerySchema,
   type CatalogSearchResult,
+  type SongListQuery,
   type HistoryPage,
   type JoinAddress,
   type Track,
@@ -40,11 +43,36 @@ export type CatalogRoutes = {
   videoPath?: (file: string) => string | null;
   /** GET /api/history pages (store/history.ts). */
   history?: (limit: number, before: number | null) => HistoryPage;
+  /** GET /api/songs: the song catalog, rate limited (catalog/songlist-route.ts). */
+  songs?: (
+    query: SongListQuery,
+    address: string
+  ) => { status: number; body: unknown };
   /** GET /api/join-address, for the Host the TV page was opened with (join-address.ts). */
   joinAddress?: (host: string | null) => JoinAddress;
   /** GET/POST /api/logs (http/logs.ts). */
   logs?: LogRoutes;
 };
+
+function songs(
+  url: URL,
+  req: IncomingMessage,
+  res: ServerResponse,
+  read: NonNullable<CatalogRoutes["songs"]>
+) {
+  const parsed = SongListQuerySchema.safeParse(
+    Object.fromEntries(url.searchParams)
+  );
+  if (!parsed.success) {
+    sendJson(res, 400, {
+      code: ERROR_CODES.INVALID_PAYLOAD,
+      message: `Songs take q (up to ${SONG_CATALOG.queryMax} characters), lang, decade, limit (1–${SONG_CATALOG.limitMax}) and offset`,
+    });
+    return;
+  }
+  const reply = read(parsed.data, req.socket?.remoteAddress ?? "unknown");
+  sendJson(res, reply.status, reply.body);
+}
 
 const HistoryQuerySchema = z.object({
   limit: z.coerce
@@ -137,6 +165,10 @@ function pageRoute(
   res: ServerResponse,
   routes: CatalogRoutes
 ): boolean {
+  if (pathname === "/api/songs" && routes.songs) {
+    songs(url, req, res, routes.songs);
+    return true;
+  }
   if (pathname === "/api/history" && routes.history) {
     history(url, res, routes.history);
     return true;

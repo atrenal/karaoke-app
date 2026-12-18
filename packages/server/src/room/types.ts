@@ -49,6 +49,8 @@ export type RoomState = {
   autoDj: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
+  /** Guests browse the song catalog. On unless the host turned it off. */
+  songCatalog: boolean;
   lastScore: LastScore | null;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
@@ -106,6 +108,7 @@ export const META_KEYS = {
   scoreMs: "score_ms",
   approvalRequired: "approval_required",
   soundboard: "soundboard",
+  songCatalog: "song_catalog",
   requests: "song_requests",
   videoFallback: "video_fallback",
   keylessSearch: "keyless_search",
@@ -139,4 +142,6 @@ export type RoomDeps = {
   bumperMinMs?: number;
   /** From ROOM_CODE: replaces the stored room code. */
   roomCode?: string | null;
+  /** The song catalog file (catalog/songlist.ts); absent means none. */
+  songList?: { readonly available: boolean };
 };
