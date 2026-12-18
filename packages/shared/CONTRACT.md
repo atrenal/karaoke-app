@@ -618,7 +618,8 @@ guestId }`, not part of the snapshot). Only the main TV plays it, at the room vo
   `RATE_LIMITED`; a failed query is 500 `INTERNAL`. Without `q` it browses; with
   `q`, every word must start a word of the title or artist, and a query in
   Japanese, Chinese or Korean script matches as a substring. Songs come most popular
-  first. `limit` is 1–100 (default 30), `offset` at most 5000; a bad query string
+  first. `lang=other` matches every language without its own chip
+  (`SONG_CATALOG.chipLanguages`). `limit` is 1–100 (default 30), `offset` at most 5000; a bad query string
   gets 400 `INVALID_PAYLOAD`. `status` is `ready`, `loading` (indexing), `missing`
   (no usable file) or `off` (the host switched it off); only `ready` has songs.
   Phones don't send pasted links or anything over 100 characters to it.

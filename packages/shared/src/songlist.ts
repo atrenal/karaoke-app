@@ -11,6 +11,8 @@ export const SONG_CATALOG = {
   offsetMax: 5000,
   /** Shown first in the language filter, in this order. */
   featuredLanguages: ["en", "ja", "ko", "fil"] as const,
+  /** Every language with its own chip; "other" browses the rest. */
+  chipLanguages: ["en", "ja", "ko", "fil", "es", "pt", "zh"] as const,
   /** Decades the filter offers (the catalog starts in 1980). */
   decades: [1980, 1990, 2000, 2010, 2020] as const,
   /** GET /api/songs is open, so it is rate limited per address and overall. */

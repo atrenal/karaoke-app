@@ -10,7 +10,7 @@ The catalog is stratified, not a global top list: each language x decade shelf
 Korean and Filipino songs aren't crowded out by English ones. The build prints
 every shelf's count and fails if a shelf is below its floor.
 
-    pip install pyarrow huggingface_hub duckdb
+    pip install pyarrow huggingface_hub duckdb pandas
     python3 scripts/song-catalog/build_catalog.py --out catalog/songs.tsv
 
 Language is the work's lyrics language where MusicBrainz has one, else the main

@@ -59,7 +59,7 @@ but can't queue from it.
   public `/1/popularity` API, joined by recording MBID.
 
 ```bash
-pip install pyarrow huggingface_hub duckdb
+pip install pyarrow huggingface_hub duckdb pandas
 HF_HUB_DISABLE_XET=1 python3 scripts/song-catalog/build_catalog.py --out catalog/songs.tsv
 ```
 

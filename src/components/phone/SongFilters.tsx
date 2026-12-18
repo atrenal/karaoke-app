@@ -6,13 +6,7 @@ import { languageName } from "@/party/songlist";
 export type Filters = { lang: string | null; decade: number | null };
 
 /** Chips for every featured language, then a few big ones, then everything else. */
-const LANGUAGES = [
-  ...SONG_CATALOG.featuredLanguages,
-  "es",
-  "pt",
-  "zh",
-  "other",
-] as const;
+const LANGUAGES = [...SONG_CATALOG.chipLanguages, "other"] as const;
 
 function Chip({
   label,

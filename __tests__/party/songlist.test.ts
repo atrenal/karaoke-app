@@ -36,6 +36,7 @@ const ROWS = [
   "a3\tマリーゴールド\tあいみょん\t2018\t304\tja\t80\tj-pop\t\t0",
   "a4\tBuwan\tJuan Karlos\t2017\t240\tfil\t75\topm;pinoy rock\tBuwan\t0",
   "a5\tDon't Stop Me Now\tQueen\t1978\t209\ten\t70\tclassic rock\tJazz\t0",
+  "a6\tJe veux\tZaz\t2010\t217\tfr\t60\t\t\t0",
   "\tNo title here\tNobody\t2000\t100\ten\t1\t\t\t0",
 ];
 
@@ -65,7 +66,7 @@ describe("song catalog", () => {
 
   it("indexes the file and browses it most popular first", () => {
     expect(list.state).toBe("ready");
-    expect(list.size).toBe(6);
+    expect(list.size).toBe(7);
     const page = list.query(query({ limit: "2" }));
     expect(page.songs.map(s => s.title)).toEqual([
       "Bohemian Rhapsody",
@@ -86,6 +87,8 @@ describe("song catalog", () => {
     const fil = list.query(query({ lang: "fil" }));
     expect(fil.songs.map(s => s.title)).toEqual(["Buwan"]);
     expect(fil.songs[0].genres).toEqual(["opm", "pinoy rock"]);
+    const other = list.query(query({ lang: "other" }));
+    expect(other.songs.map(s => s.title)).toEqual(["Je veux"]);
     const seventies = list.query(query({ decade: "1970" }));
     expect(seventies.songs.map(s => s.id)).toEqual(["a1", "a5"]);
     const second = list.query(query({ decade: "1970", offset: "1" }));
@@ -112,7 +115,7 @@ describe("song catalog", () => {
       inline: true,
     });
     await again.start();
-    expect(again.size).toBe(6);
+    expect(again.size).toBe(7);
     again.close();
     writeFileSync(source, [HEADER, ROWS[1]].join("\n"));
     utimesSync(source, new Date(), new Date(Date.now() + 5000));
@@ -158,7 +161,7 @@ describe("song catalog", () => {
     const ok = send("/api/songs?q=dynamite");
     expect(ok.status).toBe(200);
     const result = SongListResultSchema.parse(ok.body);
-    expect(result).toMatchObject({ status: "ready", size: 6, more: false });
+    expect(result).toMatchObject({ status: "ready", size: 7, more: false });
     expect(result.songs[0].artist).toBe("BTS");
     expect(send("/api/songs", false).body.status).toBe("off");
     expect(send("/api/songs?limit=0").status).toBe(400);
@@ -247,7 +250,7 @@ describe("song catalog failures", () => {
     const list = new SongList({ source, indexPath: join(dir, "w.db"), log });
     await list.start();
     expect(list.state).toBe("ready");
-    expect(list.size).toBe(6);
+    expect(list.size).toBe(7);
     list.close();
   });
 

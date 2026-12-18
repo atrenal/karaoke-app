@@ -2,6 +2,7 @@
 // language and decade, word-prefix search, and substring search for CJK scripts.
 import type { DatabaseSync } from "node:sqlite";
 import {
+  SONG_CATALOG,
   SongListEntrySchema,
   type SongListEntry,
   type SongListQuery,
@@ -97,7 +98,11 @@ function textPlan(text: string): Plan | null {
 export function querySongs(db: DatabaseSync, query: SongListQuery): SongPage {
   const plan = textPlan(query.q.trim());
   if (!plan) return { songs: [], more: false };
-  if (query.lang) {
+  if (query.lang === "other") {
+    const chips = SONG_CATALOG.chipLanguages;
+    plan.where.push(`s.language NOT IN (${chips.map(() => "?").join(", ")})`);
+    plan.params.push(...chips);
+  } else if (query.lang) {
     plan.where.push("s.language = ?");
     plan.params.push(query.lang);
   }
