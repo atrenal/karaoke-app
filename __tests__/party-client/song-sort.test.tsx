@@ -90,6 +90,9 @@ describe("sortSongs", () => {
     expect(filterTracks(TRACKS, "all")).toHaveLength(3);
     expect(filterTracks(TRACKS, "video")).toEqual([MID]);
     expect(filterTracks(TRACKS, "lyrics")).toEqual([ZED, ALF]);
+    const silent = track(4, { hasLyrics: false });
+    expect(filterTracks([silent], "lyrics")).toEqual([]);
+    expect(filterTracks([silent], "video")).toEqual([]);
   });
 });
 

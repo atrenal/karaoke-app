@@ -83,6 +83,6 @@ export function filterTracks(
   filter: SongFilter
 ): Track[] {
   if (filter === "all") return [...tracks];
-  const kind = filter === "video" ? "video" : "audio";
-  return tracks.filter(t => t.kind === kind);
+  if (filter === "video") return tracks.filter(t => t.kind === "video");
+  return tracks.filter(t => t.hasLyrics);
 }

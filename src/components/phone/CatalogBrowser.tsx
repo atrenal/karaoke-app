@@ -16,7 +16,7 @@ import { isDemoTrack } from "@/party/demoSong";
 import { filterTracks, sortSongs, sortsFor } from "@/party/sort";
 import { SortButton, SortPanel, useSortChoice } from "./SortMenu";
 import { TrackRow } from "./TrackRow";
-import { AllSongs, SearchResults } from "./CatalogResults";
+import { AllSongs, SearchResults } from "./SearchResults";
 
 const DEBOUNCE_MS = 250;
 
