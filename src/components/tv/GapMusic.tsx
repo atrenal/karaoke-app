@@ -9,6 +9,8 @@ import { useGapMusicSetting } from "@/party/gap-music/setting";
 export const GAP_MUSIC_LEVEL = 0.45;
 /** In the lobby, waiting for songs, it plays softer still. */
 export const LOBBY_FACTOR = 0.6;
+/** The lobby's music winds down this long after the last song, so an idle party goes quiet. */
+export const LOBBY_MUSIC_MS = 3 * 60_000;
 /** How fast it gets out of the way when something else starts. */
 export const STOP_FADE_SEC = 0.6;
 
@@ -17,11 +19,13 @@ export type GapMode = "off" | "gap" | "lobby";
 /**
  * What the TV plays now. Music fills the score and the "next up" splash, and the
  * wait while the server fetches a song's video; softer in the lobby once a song has
- * played (the queue ran out). Only the main TV plays it, never while muted.
+ * played (the queue ran out), for up to LOBBY_MUSIC_MS. Only the main TV plays
+ * it, never while muted.
  */
 export function gapMusicMode(
   snapshot: RoomSnapshot,
-  enabled: boolean
+  enabled: boolean,
+  serverNow: number = snapshot.serverNow
 ): GapMode {
   if (!enabled || snapshot.you.tvRole !== "main" || snapshot.phase.muted) {
     return "off";
@@ -33,7 +37,10 @@ export function gapMusicMode(
     case "song":
       return snapshot.download?.status === "fetching" ? "gap" : "off";
     case "lobby":
-      return snapshot.lastScore ? "lobby" : "off";
+      return snapshot.lastScore &&
+        serverNow - snapshot.phase.startedAt < LOBBY_MUSIC_MS
+        ? "lobby"
+        : "off";
     default:
       return "off";
   }
@@ -81,7 +88,7 @@ export function GapMusicPlayer({
   serverNow: number;
 }) {
   const [enabled] = useGapMusicSetting();
-  const mode = gapMusicMode(snapshot, enabled);
+  const mode = gapMusicMode(snapshot, enabled, serverNow);
   const audio = useMusicAudio(mode !== "off");
   const level =
     snapshot.phase.volume *

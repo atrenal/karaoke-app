@@ -155,7 +155,67 @@ function melodic(
     v.pluck(ac, c.outs, hz(leadNote(chord, n, bar)), t);
 }
 
+/** Glides a gain from where it is now to `to` over `seconds`. */
+function fadeGain(ac: MusicAudio, p: AudioParam, to: number, seconds: number) {
+  const now = ac.currentTime;
+  p.cancelScheduledValues(now);
+  p.setValueAtTime(p.value, now);
+  p.linearRampToValueAtTime(to, now + seconds);
+}
+
+/** Fades a chain's music and its riser to silence, then disconnects it. */
+function retire(ac: MusicAudio, old: Chain, fadeSec: number) {
+  fadeGain(ac, old.fader.gain, 0, fadeSec);
+  fadeGain(ac, old.bypass.gain, 0, fadeSec);
+  setTimeout(() => old.limiter.disconnect(), fadeSec * 1000 + 100);
+}
+
+/** Books the hand-off: filter closing under a riser that peaks at `at`. Returns when it ends. */
+function sweepOut(ac: MusicAudio, c: Chain, at: number, level: number) {
+  const now = ac.currentTime;
+  const length = Math.min(MAX_HANDOFF_SEC, Math.max(0.3, at - now));
+  const from = Math.max(now, at - length);
+  const end = from + length + 0.05;
+  const f = c.filter.frequency;
+  f.cancelScheduledValues(now);
+  f.setValueAtTime(OPEN_HZ, from);
+  f.exponentialRampToValueAtTime(CLOSED_HZ, from + length);
+  const g = c.fader.gain;
+  g.cancelScheduledValues(now);
+  g.setValueAtTime(level, from + length * 0.6);
+  g.linearRampToValueAtTime(0, end);
+  c.bypass.gain.value = level;
+  v.riser(ac, c.open, c.noise, from, length);
+  return end;
+}
+
+/** Where the scheduler is: the bar, the 16th within it, and when that bar starts. */
+type Position = { bar: number; step: number; barStart: number };
+
+/** Books every step that starts before `horizon`, moving `pos` along. */
+function bookUntil(
+  ac: MusicAudio,
+  c: Chain,
+  g: Groove,
+  pos: Position,
+  horizon: number,
+  quiet: boolean
+) {
+  for (let t = pos.barStart + stepOffset(g, pos.step); t < horizon; ) {
+    const layers = layersAt(pos.bar, quiet);
+    drums(ac, c, g, layers, pos.step, t);
+    melodic(ac, c, g, layers, pos.bar, pos.step, t);
+    pos.step = (pos.step + 1) % 16;
+    if (pos.step === 0) {
+      pos.bar += 1;
+      pos.barStart += stepSec(g) * 16;
+    }
+    t = pos.barStart + stepOffset(g, pos.step);
+  }
+}
+
 export type GapMusic = {
+  /** A groove is playing and not on its way out (handing off or fading). */
   readonly playing: boolean;
   readonly groove: Groove | null;
   /** Fades in a new groove; does nothing while one plays. */
@@ -173,102 +233,65 @@ export function createGapMusic(ac: MusicAudio): GapMusic {
   let c: Chain | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let quiet = false;
-  let bar = 0;
-  let step = 0;
-  let barStart = 0;
+  const pos: Position = { bar: 0, step: 0, barStart: 0 };
   let endAt = Infinity;
   let level = 0;
 
-  const halt = () => {
+  /** Stops booking notes and fades this chain out, riser included, then unplugs it. */
+  const halt = (fadeSec = 0.05) => {
     if (timer) clearInterval(timer);
     timer = null;
-    const old = c;
+    endAt = Infinity;
+    if (c) retire(ac, c, fadeSec);
     c = null;
-    if (old) setTimeout(() => old.limiter.disconnect(), 500);
   };
+
+  /** A groove plays and isn't on its way out. */
+  const live = () => c !== null && endAt === Infinity;
 
   const tick = () => {
     if (!c || !groove) return;
     if (ac.currentTime >= endAt) return halt();
     const horizon = Math.min(ac.currentTime + LOOKAHEAD_SEC, endAt);
-    for (
-      let t = barStart + stepOffset(groove, step);
-      t < horizon;
-      t = barStart + stepOffset(groove, step)
-    ) {
-      const layers = layersAt(bar, quiet);
-      drums(ac, c, groove, layers, step, t);
-      melodic(ac, c, groove, layers, bar, step, t);
-      step += 1;
-      if (step === 16) {
-        step = 0;
-        bar += 1;
-        barStart += stepSec(groove) * 16;
-      }
-    }
-  };
-
-  const fadeTo = (to: number, seconds: number) => {
-    if (!c) return;
-    const now = ac.currentTime;
-    c.fader.gain.cancelScheduledValues(now);
-    c.fader.gain.setValueAtTime(c.fader.gain.value, now);
-    c.fader.gain.linearRampToValueAtTime(to, now + seconds);
+    bookUntil(ac, c, groove, pos, horizon, quiet);
   };
 
   return {
     get playing() {
-      return c !== null;
+      return live();
     },
     get groove() {
       return groove;
     },
     start(to, isQuiet) {
-      if (c) return;
+      if (live()) return;
+      // Still handing off or fading out: that chain goes, a fresh one comes in.
+      halt();
       level = to;
       groove = pickGroove(groove);
       c = chain(ac, stepSec(groove) * 3);
       quiet = isQuiet;
-      bar = 0;
-      step = 0;
+      Object.assign(pos, { bar: 0, step: 0, barStart: ac.currentTime + 0.05 });
       endAt = Infinity;
-      barStart = ac.currentTime + 0.05;
-      c.filter.frequency.setValueAtTime(CLOSED_HZ * 1.5, barStart);
+      c.filter.frequency.setValueAtTime(CLOSED_HZ * 1.5, pos.barStart);
       c.filter.frequency.exponentialRampToValueAtTime(
         OPEN_HZ,
-        barStart + FADE_IN_SEC * 1.5
+        pos.barStart + FADE_IN_SEC * 1.5
       );
-      fadeTo(level, FADE_IN_SEC);
+      fadeGain(ac, c.fader.gain, level, FADE_IN_SEC);
       tick();
       timer = setInterval(tick, TICK_MS);
     },
     update(to, isQuiet) {
       quiet = isQuiet;
       level = to;
-      if (endAt === Infinity) fadeTo(level, 0.3);
+      if (live()) fadeGain(ac, c!.fader.gain, level, 0.3);
     },
     handOff(at) {
-      if (!c || endAt !== Infinity) return;
-      const now = ac.currentTime;
-      const length = Math.min(MAX_HANDOFF_SEC, Math.max(0.3, at - now));
-      const from = Math.max(now, at - length);
-      endAt = from + length + 0.05;
-      const f = c.filter.frequency;
-      f.cancelScheduledValues(now);
-      f.setValueAtTime(OPEN_HZ, from);
-      f.exponentialRampToValueAtTime(CLOSED_HZ, from + length);
-      const g = c.fader.gain;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(level, from + length * 0.6);
-      g.linearRampToValueAtTime(0, endAt);
-      c.bypass.gain.value = level;
-      v.riser(ac, c.open, c.noise, from, length);
+      if (live()) endAt = sweepOut(ac, c!, at, level);
     },
     stop(fadeSec = 0.4) {
-      if (!c) return;
-      fadeTo(0, fadeSec);
-      endAt = Math.min(endAt, ac.currentTime + fadeSec);
-      setTimeout(halt, fadeSec * 1000 + 50);
+      halt(fadeSec);
     },
   };
 }

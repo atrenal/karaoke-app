@@ -113,12 +113,53 @@ describe("createGapMusic", () => {
     expect(ac.created.createBufferSource).toBe(sources + 1);
     music.handOff(ac.now + 10);
     expect(ac.created.createBufferSource).toBe(sources + 1);
-    run(ac, 9.5);
-    expect(music.playing).toBe(true);
-    run(ac, 1);
     expect(music.playing).toBe(false);
+    // The groove keeps going under the sweep until the song lands...
+    const before = ac.created.createOscillator;
+    run(ac, 9.5);
+    expect(ac.created.createOscillator).toBeGreaterThan(before);
+    // ...and then nothing more is booked.
     run(ac, 1);
+    const after = ac.created.createOscillator;
+    run(ac, 1);
+    expect(ac.created.createOscillator).toBe(after);
     expect(MAX_HANDOFF_SEC).toBeLessThan(10);
+  });
+
+  it("silences the riser too when stopped mid hand-off", () => {
+    const ac = fakeMusicAudio();
+    const music = createGapMusic(ac);
+    music.start(0.5, false);
+    run(ac, 2);
+    music.handOff(ac.now + 3);
+    run(ac, 1);
+    ac.calls.length = 0;
+    const end = ac.now + 0.4;
+    music.stop(0.4);
+    expect(music.playing).toBe(false);
+    const toSilence = ac.calls.filter(
+      ([name, args]) =>
+        name === "linearRampToValueAtTime" && args[0] === 0 && args[1] === end
+    );
+    // The music's fader and the riser's own gain.
+    expect(toSilence).toHaveLength(2);
+  });
+
+  it("starts afresh during a fade, and an old fade never stops the new groove", () => {
+    const ac = fakeMusicAudio();
+    const music = createGapMusic(ac);
+    music.start(0.5, false);
+    music.stop(0.6);
+    music.start(0.5, false);
+    expect(ac.created.createConvolver).toBe(2);
+    run(ac, 3);
+    expect(music.playing).toBe(true);
+    music.handOff(ac.now + 2);
+    expect(music.playing).toBe(false);
+    music.start(0.5, false);
+    expect(ac.created.createConvolver).toBe(3);
+    run(ac, 4);
+    expect(music.playing).toBe(true);
   });
 
   it("fades out on stop, then starts a different groove", () => {

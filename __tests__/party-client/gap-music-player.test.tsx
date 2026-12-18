@@ -2,7 +2,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomSnapshot } from "@karaoke/shared";
-import { GapMusicPlayer, gapMusicMode } from "@/components/tv/GapMusic";
+import {
+  GapMusicPlayer,
+  LOBBY_MUSIC_MS,
+  gapMusicMode,
+} from "@/components/tv/GapMusic";
 import { TvHostPanel } from "@/components/tv/TvHostPanel";
 import { GAP_MUSIC_KEY } from "@/party/gap-music/setting";
 import { NOW, item, onStage, snapshot } from "./fixtures";
@@ -41,9 +45,12 @@ describe("gapMusicMode", () => {
     expect(gapMusicMode(onStage(1), true)).toBe("off");
   });
 
-  it("plays softly in the lobby only after a song", () => {
+  it("plays softly in the lobby after a song, for a while", () => {
     expect(gapMusicMode(snapshot(), true)).toBe("off");
     expect(gapMusicMode(snapshot({ lastScore }), true)).toBe("lobby");
+    const lobby = snapshot({ lastScore, phase: { startedAt: NOW } });
+    expect(gapMusicMode(lobby, true, NOW + LOBBY_MUSIC_MS - 1)).toBe("lobby");
+    expect(gapMusicMode(lobby, true, NOW + LOBBY_MUSIC_MS)).toBe("off");
     expect(
       gapMusicMode(snapshot({ lastScore, phase: { phase: "stopped" } }), true)
     ).toBe("off");
