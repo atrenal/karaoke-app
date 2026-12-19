@@ -28,6 +28,15 @@ import {
   SetVideoCacheSongsSchema,
   SetVideoFallbackSchema,
 } from "./video-intents.ts";
+import {
+  AnnounceSchema,
+  IdentifyTvSchema,
+  KickGuestSchema,
+  KickTvSchema,
+  RevokeHostSchema,
+  SetPinRequiredSchema,
+  SetQueueLockedSchema,
+} from "./admin-intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
 import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
 import { SetSongCatalogSchema } from "./songlist.ts";
@@ -63,6 +72,13 @@ export const CLIENT_EVENTS = {
   requeueSong: "requeue-song",
   playSound: "play-sound",
   setSoundboard: "set-soundboard",
+  kickTv: "kick-tv",
+  identifyTv: "identify-tv",
+  revokeHost: "revoke-host",
+  setPinRequired: "set-pin-required",
+  announce: "announce",
+  setQueueLocked: "set-queue-locked",
+  kickGuest: "kick-guest",
   setSongCatalog: "set-song-catalog",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
@@ -75,6 +91,10 @@ export const SERVER_EVENTS = {
   sound: "sound",
   /** To phones when the host ends the party: they forget their guest and show "party's over". */
   partyEnded: "party-ended",
+  /** To one TV after identify-tv: show its number large for a few seconds. */
+  identify: "identify",
+  /** To a TV or phone the host removed: it is no longer joined. */
+  removed: "removed",
   /** Unacked failures (e.g. a dropped cheer batch is silent; this is for the rest). */
   error: "error",
 } as const;
@@ -111,6 +131,13 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.requeueSong]: RequeueSongSchema,
   [CLIENT_EVENTS.playSound]: PlaySoundSchema,
   [CLIENT_EVENTS.setSoundboard]: SetSoundboardSchema,
+  [CLIENT_EVENTS.kickTv]: KickTvSchema,
+  [CLIENT_EVENTS.identifyTv]: IdentifyTvSchema,
+  [CLIENT_EVENTS.revokeHost]: RevokeHostSchema,
+  [CLIENT_EVENTS.setPinRequired]: SetPinRequiredSchema,
+  [CLIENT_EVENTS.announce]: AnnounceSchema,
+  [CLIENT_EVENTS.setQueueLocked]: SetQueueLockedSchema,
+  [CLIENT_EVENTS.kickGuest]: KickGuestSchema,
   [CLIENT_EVENTS.setSongCatalog]: SetSongCatalogSchema,
 } as const;
 
@@ -133,6 +160,13 @@ export const HOST_ONLY_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.setAutoDj,
   CLIENT_EVENTS.requeueSong,
   CLIENT_EVENTS.setSoundboard,
+  CLIENT_EVENTS.kickTv,
+  CLIENT_EVENTS.identifyTv,
+  CLIENT_EVENTS.revokeHost,
+  CLIENT_EVENTS.setPinRequired,
+  CLIENT_EVENTS.announce,
+  CLIENT_EVENTS.setQueueLocked,
+  CLIENT_EVENTS.kickGuest,
   CLIENT_EVENTS.setSongCatalog,
 ];
 

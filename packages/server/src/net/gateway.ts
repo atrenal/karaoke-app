@@ -19,12 +19,13 @@ import type { Server, Socket } from "socket.io";
 import type { HostAuth } from "../auth/host-auth.ts";
 import { hashToken } from "../auth/secrets.ts";
 import type { Room } from "../room/core.ts";
-import { buildSnapshot } from "../room/snapshot.ts";
+import { buildSnapshot, type HostView } from "../room/snapshot.ts";
 import { META_KEYS } from "../room/types.ts";
 import { transaction, type Db } from "../store/db.ts";
 import { ActionCache, canonicalJson, type ActionKey } from "./action-cache.ts";
 import {
   ASYNC_EVENTS,
+  bootVersion,
   CONTRACT_MISMATCH,
   contractMismatch,
   runSafely,
@@ -40,6 +41,7 @@ import {
   type HandlerDeps,
 } from "./handlers.ts";
 import { SlidingWindow } from "./limits.ts";
+import { Screens, hostListFor, type Bound } from "./screens.ts";
 
 export { runSafely } from "./gateway-helpers.ts";
 
@@ -52,7 +54,6 @@ const SOCKET_LIMITS = {
   refillMs: PARTY_RULES.socketEventRefillMs,
 };
 
-type Bound = { socket: Socket; ctx: ClientCtx };
 type AnyHandler = (
   c: ClientCtx,
   p: unknown,
@@ -91,20 +92,11 @@ function actionOf(event: ClientEvent, ctx: ClientCtx, data: unknown) {
   return { key, payload: canonicalJson(rest) };
 }
 
-/** Starts above both the last stored version and the clock, so it never goes back. */
-function bootVersion(db: Db, now: number): number {
-  const row = db
-    .prepare("SELECT value FROM meta WHERE key = ?")
-    .get(META_KEYS.snapshotVersion) as { value: string } | undefined;
-  const stored = Number(row?.value ?? 0);
-  return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
-}
-
 export class Gateway {
   readonly deps: HandlerDeps;
   private readonly room: Room;
   private readonly auth: HostAuth;
-  private readonly contexts = new Map<string, Bound>();
+  private readonly screens: Screens;
   private readonly actions: ActionCache;
   private readonly db: Db;
   /** Stored as it goes, so versions keep increasing across restarts. */
@@ -117,17 +109,23 @@ export class Gateway {
     this.db = db;
     this.actions = new ActionCache(db);
     this.current = bootVersion(db, room.now());
+    const screens = new Screens(room);
+    this.screens = screens;
     this.deps = {
       room,
       auth,
       isHost: ctx => auth.isHost(ctx.hostToken, room.now()),
       version: () => this.current,
       roomCodeFailures: new SlidingWindow(PARTY_RULES.roomCodeFailureWindowMs),
-      partyEnded: () => this.sendPhonesHome(),
+      // Unjoins phones before the queued broadcast (no new code), tells them after.
+      partyEnded: () =>
+        screens.unjoin(screens.phones(), SERVER_EVENTS.partyEnded),
+      screens,
+      hostView: viewer => this.hostView(viewer),
     };
     room.onChange(() => this.scheduleBroadcast());
-    room.onCheerTick(tick => this.toJoined(SERVER_EVENTS.cheerTick, tick));
-    room.soundboard.onSound(s => this.toJoined(SERVER_EVENTS.sound, s));
+    room.onCheerTick(tick => screens.emitJoined(SERVER_EVENTS.cheerTick, tick));
+    room.soundboard.onSound(s => screens.emitJoined(SERVER_EVENTS.sound, s));
     io.on("connection", socket => this.bind(socket));
   }
 
@@ -135,11 +133,15 @@ export class Gateway {
     return this.current;
   }
 
-  /** Streams outside the snapshot (cheer ticks, sounds) go to every joined socket. */
-  private toJoined(event: string, payload: object): void {
-    for (const { socket, ctx } of this.contexts.values()) {
-      if (ctx.joined) socket.emit(event, payload);
-    }
+  /** The PIN setting and, for a host, the host devices as it sees them. */
+  private hostView(viewer: ClientCtx): HostView {
+    const isHost = this.deps.isHost;
+    return {
+      pinRequired: this.auth.pinRequired(),
+      hosts: isHost(viewer)
+        ? hostListFor(this.screens.hostDevices(isHost), viewer.hostToken)
+        : [],
+    };
   }
 
   /** Coalesces every change made in one tick into a single broadcast. */
@@ -157,23 +159,18 @@ export class Gateway {
       String(this.current)
     );
     const pinSet = this.auth.pinSet();
-    for (const { socket, ctx } of this.contexts.values()) {
-      if (!ctx.joined) continue;
+    for (const { socket, ctx } of this.screens.joined()) {
       const viewer = { ...ctx, isHost: this.deps.isHost(ctx) };
       socket.emit(
         SERVER_EVENTS.snapshot,
-        buildSnapshot(this.room, viewer, this.current, pinSet)
+        buildSnapshot(
+          this.room,
+          viewer,
+          this.current,
+          pinSet,
+          this.hostView(ctx)
+        )
       );
-    }
-  }
-
-  /** Unjoins phones before the queued broadcast (no new code), tells them after commit. */
-  private sendPhonesHome(): void {
-    for (const { socket, ctx } of this.contexts.values()) {
-      if (!ctx.joined || ctx.screen !== "phone") continue;
-      ctx.joined = false;
-      ctx.guestId = null;
-      queueMicrotask(() => socket.emit(SERVER_EVENTS.partyEnded, {}));
     }
   }
 
@@ -248,14 +245,14 @@ export class Gateway {
       socket,
       ctx: newContext(socket.id, socket.handshake.address, this.room.now()),
     };
-    this.contexts.set(socket.id, bound);
+    this.screens.add(bound);
     for (const event of Object.values(CLIENT_EVENTS)) {
       socket.on(event, (...args: unknown[]) =>
         this.dispatch(bound, event, args)
       );
     }
     socket.on("disconnect", () => {
-      this.contexts.delete(socket.id);
+      this.screens.delete(socket.id);
       leave(bound.ctx, this.room);
     });
   }

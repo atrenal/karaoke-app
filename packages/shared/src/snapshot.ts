@@ -3,6 +3,7 @@ import { SONG_CATALOG_RULE } from "./songlist.ts";
 import { CONTRACT_VERSION } from "./config.ts";
 import {
   GuestIdSchema,
+  HostIdSchema,
   QueueItemIdSchema,
   RoomCodeSchema,
   TvIdSchema,
@@ -30,6 +31,32 @@ export const TvScreenSchema = z.object({
   you: z.boolean(),
 });
 export type TvScreen = z.infer<typeof TvScreenSchema>;
+
+/**
+ * A device with host rights (one host token) and the screens it has open now. A
+ * host sees every connected one; revoke-host takes its rights away.
+ */
+export const HostSessionSchema = z.object({
+  id: HostIdSchema,
+  /** The guest's name when one of its screens is a phone. */
+  guestName: z.string().nullable(),
+  screens: z.array(z.enum(SCREENS)),
+  /** Numbers of the TVs it has open. */
+  tvNumbers: z.array(z.number().int().positive()),
+  /** The device this snapshot is for. */
+  you: z.boolean(),
+});
+export type HostSession = z.infer<typeof HostSessionSchema>;
+
+/** Longest host announcement, and how long the TVs show it. */
+export const ANNOUNCEMENT_RULES = { maxLength: 120, showMs: 12_000 } as const;
+
+/** A host's message shown on the TVs until `until` (server ms). */
+export const AnnouncementSchema = z.object({
+  text: z.string().min(1).max(ANNOUNCEMENT_RULES.maxLength),
+  until: z.number().int(),
+});
+export type Announcement = z.infer<typeof AnnouncementSchema>;
 
 export const SkipVoteSchema = z.object({
   queueItemId: QueueItemIdSchema,
@@ -103,6 +130,10 @@ export const RoomSnapshotSchema = z.object({
    * Connected TVs by number. Hosts see every one, a TV only itself, a phone none.
    */
   tvs: z.array(TvScreenSchema),
+  /** Connected host devices. Hosts only; empty for everyone else. */
+  hosts: z.array(HostSessionSchema),
+  /** The host's message on the TVs, while it shows. */
+  announcement: AnnouncementSchema.nullable(),
   you: z.object({
     guestId: GuestIdSchema.nullable(),
     screen: z.enum(SCREENS),
@@ -118,6 +149,13 @@ export const RoomSnapshotSchema = z.object({
     perSingerLimit: z.number().int().nonnegative(),
     comingSoonCount: z.number().int().positive(),
     pinSet: z.boolean(),
+    /**
+     * False when the host turned the PIN off: TV and admin screens get host rights
+     * when they join, and host-unlock needs no PIN.
+     */
+    pinRequired: z.boolean(),
+    /** Last call: guests can't add songs; hosts still can. */
+    queueLocked: z.boolean(),
     /** Guests' songs wait for the host to approve them before they join the queue. */
     approvalRequired: z.boolean(),
     /** "unavailable" when the server has no yt-dlp. */
