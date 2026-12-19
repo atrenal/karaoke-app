@@ -2,7 +2,7 @@
 // Values here are defaults; the server may override a few from env (see CONTRACT.md).
 
 /** Bumped whenever a wire shape changes incompatibly. Clients compare it with /api/config. */
-export const CONTRACT_VERSION = 18;
+export const CONTRACT_VERSION = 19;
 
 export const AVATARS = [
   "🎤",
@@ -33,7 +33,20 @@ export const COLORS = [
   "#ca8a04",
 ] as const;
 
-export const CHEER_EMOJIS = ["🔥", "❤️", "🎤", "👏", "😂", "🙌"] as const;
+export const CHEER_EMOJIS = [
+  "🔥",
+  "❤️",
+  "🎤",
+  "👏",
+  "😂",
+  "🙌",
+  "😍",
+  "🕺",
+  "💃",
+  "🤘",
+  "🎉",
+  "🌟",
+] as const;
 export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
 
 export const PARTY_RULES = {

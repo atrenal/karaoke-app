@@ -3,7 +3,9 @@
 import { TrashIcon } from "@heroicons/react/24/outline";
 import type { QueueItem, RoomSnapshot } from "@karaoke/shared";
 import { EmptyQueue } from "@/components/mobile/EmptyQueue";
+import type { PartyConnection } from "@/party/connection";
 import { formatDuration, formatEta } from "@/party/format";
+import { VoteSkip } from "./VoteSkip";
 
 const STAGE_LABEL: Record<string, string> = {
   bumper: "Up now",
@@ -54,7 +56,13 @@ function QueueRow({ item, position, note, canRemove, onRemove }: RowProps) {
   );
 }
 
-function NowOnStage({ snapshot }: { snapshot: RoomSnapshot }) {
+function NowOnStage({
+  snapshot,
+  connection,
+}: {
+  snapshot: RoomSnapshot;
+  connection?: PartyConnection;
+}) {
   const item = snapshot.currentItem;
   if (!item) return null;
   const paused = snapshot.phase.clock?.rate === 0;
@@ -70,6 +78,7 @@ function NowOnStage({ snapshot }: { snapshot: RoomSnapshot }) {
       <p className="text-sm opacity-90">
         {item.track.artist} · sung by {item.singer.name}
       </p>
+      {connection && <VoteSkip connection={connection} snapshot={snapshot} />}
     </section>
   );
 }
@@ -78,9 +87,16 @@ type PhoneQueueProps = {
   snapshot: RoomSnapshot;
   serverNow: number;
   onRemove(queueItemId: string): void;
+  /** Lets the now-on-stage card offer the skip vote. */
+  connection?: PartyConnection;
 };
 
-export function PhoneQueue({ snapshot, serverNow, onRemove }: PhoneQueueProps) {
+export function PhoneQueue({
+  snapshot,
+  serverNow,
+  onRemove,
+  connection,
+}: PhoneQueueProps) {
   const me = snapshot.you.guestId;
   const host = snapshot.you.isHost;
   const queue = snapshot.queue;
@@ -90,7 +106,7 @@ export function PhoneQueue({ snapshot, serverNow, onRemove }: PhoneQueueProps) {
 
   return (
     <div className="pb-8">
-      <NowOnStage snapshot={snapshot} />
+      <NowOnStage snapshot={snapshot} connection={connection} />
       {snapshot.requests.length > 0 && (
         <ul data-testid="my-requests" className="mb-2">
           {snapshot.requests.map(item => (

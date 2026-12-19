@@ -3,7 +3,12 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { vi } from "vitest";
 import type { Ack, RoomSnapshot } from "@karaoke/shared";
-import { CheerTicks, IdentifyEvents, SoundEvents } from "@/party/cheer-ticks";
+import {
+  CheerTicks,
+  IdentifyEvents,
+  ShoutOutEvents,
+  SoundEvents,
+} from "@/party/cheer-ticks";
 import type { PartyConnection, PartyState } from "@/party/connection";
 import { NOW } from "./fixtures";
 
@@ -22,6 +27,8 @@ export function fakeConnection() {
     ticks: new CheerTicks(),
     playSound: vi.fn(),
     sounds: new SoundEvents(),
+    shoutOut: vi.fn(),
+    shoutOuts: new ShoutOutEvents(),
     identify: new IdentifyEvents(),
     enterRoomCode: vi.fn(),
     becomeHost: vi.fn(async () => {}),

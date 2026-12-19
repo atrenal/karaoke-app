@@ -126,6 +126,9 @@ export class Gateway {
     room.onChange(() => this.scheduleBroadcast());
     room.onCheerTick(tick => screens.emitJoined(SERVER_EVENTS.cheerTick, tick));
     room.soundboard.onSound(s => screens.emitJoined(SERVER_EVENTS.sound, s));
+    room.shoutOuts.onShoutOut(s =>
+      screens.emitJoined(SERVER_EVENTS.shoutOut, s)
+    );
     io.on("connection", socket => this.bind(socket));
   }
 
