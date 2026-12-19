@@ -4,17 +4,18 @@
 #
 #   ./karaoke.sh start             # start the server (installs and builds the first time)
 #   ./karaoke.sh stop              # stop it
-#   ./karaoke.sh restart           # restart it (phones reconnect by themselves; a changed
-#                                  # Wi-Fi address is saved in .env as PUBLIC_URL)
-#   ./karaoke.sh update            # git pull, rebuild here, self-test, restart
+#   ./karaoke.sh restart           # restart it and reload .env (phones reconnect by themselves)
+#   ./karaoke.sh update            # on main: git pull, rebuild here, self-test, restart
 #   ./karaoke.sh update --image    # download the newest published image instead
 #   ./karaoke.sh rollback          # back to the version that ran before (again to undo)
 #   ./karaoke.sh status            # running or not, version, links
-#   ./karaoke.sh logs              # follow the server log (Ctrl+C to leave)
+#   ./karaoke.sh logs [lines]      # follow the server log (Ctrl+C to leave)
 #   ./karaoke.sh links             # the phone, TV and host links, with a QR code
 #
-# It wraps scripts/install-ubuntu.sh (build and start) and scripts/update.sh
-# (published images and rollback); see DOCKER.md for those.
+# Linux with Docker Engine and Compose v2. The first start installs Docker only on
+# Ubuntu or Debian (apt, through scripts/install-ubuntu.sh); on other distributions
+# install Docker and its Compose plugin first. macOS isn't supported yet. It wraps
+# scripts/install-ubuntu.sh and scripts/update.sh; see DOCKER.md.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -23,57 +24,77 @@ SERVICE=karaoke-party
 say() { printf '\n\033[1;35m==>\033[0m %s\n' "$*"; }
 die() { printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# env_file_value, lan_address (PUBLIC_URL for the TV's QR code).
+# shellcheck source=scripts/lib/public-url.sh
+. scripts/lib/public-url.sh
+
+# The command list at the top of this file.
 usage() {
-  sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//'
+  awk 'NR >= 5 && /^#$/ { exit } NR >= 5 { sub(/^# ?/, ""); print }' "$0"
 }
 
-# `docker` as you, or through sudo until you're in the docker group.
+# `docker` as you, or through sudo until you're in the docker group; Compose v2 required.
 pick_docker() {
   command -v docker >/dev/null 2>&1 ||
-    die "Docker isn't installed. Run: ./karaoke.sh start (on Ubuntu it installs Docker)"
-  if docker info >/dev/null 2>&1; then
+    die "Docker isn't installed. On Ubuntu, ./karaoke.sh start installs it; elsewhere install Docker Engine and its Compose plugin."
+  local err
+  if err="$(docker info 2>&1 >/dev/null)"; then
     DOCKER=(docker)
-  elif sudo docker info >/dev/null 2>&1; then
+  elif [[ "$err" == *"ermission denied"* ]]; then
+    sudo docker info >/dev/null 2>&1 ||
+      die "You can't use Docker, even with sudo. Docker said: $err"
     DOCKER=(sudo docker)
-  else
+    echo "Using sudo for Docker. To drop it: sudo usermod -aG docker \$USER, then log in again."
+  elif [[ "$err" == *"annot connect"* || "$err" == *"daemon running"* ]]; then
     die "Docker is installed but not running. Try: sudo systemctl start docker"
+  else
+    die "Docker isn't answering. It said: $err"
   fi
+  dk compose version >/dev/null 2>&1 ||
+    die "Docker Compose v2 (\"docker compose\") is missing; the old docker-compose v1 isn't supported. On Ubuntu: sudo apt-get install -y docker-compose-v2"
 }
 dk() { "${DOCKER[@]}" "$@"; }
 
-has_container() { dk inspect "$SERVICE" >/dev/null 2>&1; }
-has_image() { dk image inspect karaoke-party:latest >/dev/null 2>&1; }
+# Installed means the Compose container exists (running or stopped).
+installed() { dk inspect "$SERVICE" >/dev/null 2>&1; }
 is_running() { [ "$(dk inspect -f '{{.State.Running}}' "$SERVICE" 2>/dev/null)" = true ]; }
+restart_count() { dk inspect -f '{{.RestartCount}}' "$SERVICE" 2>/dev/null || echo 0; }
 
 healthz() {
   dk compose exec -T "$SERVICE" wget -q -T 3 -O - http://127.0.0.1:3000/healthz 2>/dev/null
 }
 
+# Up to 2 minutes for /healthz; gives up early when the container stops or crash-loops.
 wait_healthy() {
   say "Waiting for the server to answer…"
-  for _ in $(seq 1 60); do
+  local restarts start=$SECONDS
+  restarts="$(restart_count)"
+  while [ $((SECONDS - start)) -lt "${KARAOKE_WAIT_SECONDS:-120}" ]; do
     if healthz >/dev/null; then return 0; fi
+    if ! is_running || [ "$(restart_count)" -ge $((restarts + 3)) ]; then
+      dk compose logs --tail 40 "$SERVICE" || true
+      die "The server stopped instead of starting. The log is above."
+    fi
     sleep 2
   done
   dk compose logs --tail 40 "$SERVICE" || true
-  die "The server didn't answer in 2 minutes. The log is above."
+  die "The server didn't answer in time. The log is above."
 }
 
-# The values the running container was started with.
+# The values the container was started with.
 container_env() {
   dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$SERVICE" 2>/dev/null |
     sed -n "s/^$1=//p" || true
 }
-host_port() {
-  dk port "$SERVICE" 3000/tcp 2>/dev/null | head -1 | sed 's/.*://' || true
-}
-# Keep the port the container was set up with (running or stopped), so the TV's
-# QR code stays right; KARAOKE_PORT in the shell wins.
+# The host port: KARAOKE_PORT in the shell, else the one the container was set up with
+# (running or stopped), else KARAOKE_PORT in .env. Exported so install-ubuntu.sh and
+# Compose keep it, and the TV's QR code stays right.
 keep_port() {
   [ -z "${KARAOKE_PORT:-}" ] || return 0
   local port
   port="$(dk inspect -f '{{with index .HostConfig.PortBindings "3000/tcp"}}{{(index . 0).HostPort}}{{end}}' \
     "$SERVICE" 2>/dev/null || true)"
+  [ -n "$port" ] || port="$(env_file_value .env KARAOKE_PORT)"
   if [ -n "$port" ]; then export KARAOKE_PORT="$port"; fi
 }
 room_code() {
@@ -88,8 +109,6 @@ room_code() {
 # host's choice and stays. Returns 0 when it changed .env.
 refresh_public_url() {
   [ -z "${PUBLIC_URL:-}" ] && [ -f .env ] || return 1
-  # shellcheck source=scripts/lib/public-url.sh
-  . scripts/lib/public-url.sh
   local saved host port ip
   saved="$(env_file_value .env PUBLIC_URL)"
   [[ "$saved" =~ ^http://(10\.[0-9.]+|192\.168\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+):([0-9]+)/?$ ]] ||
@@ -105,11 +124,8 @@ refresh_public_url() {
 print_links() {
   local base code
   base="$(container_env PUBLIC_URL)"
-  if [ -z "$base" ]; then
-    # shellcheck source=scripts/lib/public-url.sh
-    . scripts/lib/public-url.sh
-    base="http://$(lan_address):$(host_port)"
-  fi
+  [ -n "$base" ] || base="http://$(lan_address):$(dk port "$SERVICE" 3000/tcp 2>/dev/null | head -1 | sed 's/.*://')"
+  base="${base%/}"
   code="$(container_env ROOM_CODE)"
   [ -n "$code" ] || code="$(room_code)"
   dk compose exec -T "$SERVICE" node -e \
@@ -123,26 +139,37 @@ print_links() {
 EOF
 }
 
+# Install Docker (Ubuntu or Debian) and build and start the server.
+first_install() {
+  say "First start: installing and building (this takes a few minutes)…"
+  exec ./scripts/install-ubuntu.sh
+}
+
+# Create (or recreate) the container from .env and the local image, keeping the port.
+compose_up() {
+  keep_port
+  dk compose up -d --no-build --pull never "$@" "$SERVICE"
+}
+
 cmd_start() {
   if ! command -v docker >/dev/null 2>&1; then
-    say "First start: installing and building (this takes a few minutes)…"
-    exec ./scripts/install-ubuntu.sh
+    command -v apt-get >/dev/null 2>&1 ||
+      die "Docker isn't installed, and only Ubuntu or Debian can have it installed for you. Install Docker Engine and its Compose plugin, then run ./karaoke.sh start again."
+    first_install
   fi
   pick_docker
-  if ! has_image; then
-    say "First start: building and starting (this takes a few minutes)…"
-    exec ./scripts/install-ubuntu.sh
+  if ! installed; then
+    keep_port
+    first_install
   fi
   if refresh_public_url && is_running; then
     say "Applying the new address…"
-    keep_port
-    dk compose up -d --no-build "$SERVICE"
+    compose_up
   elif is_running; then
     say "Already running."
   else
     say "Starting the party server…"
-    keep_port
-    dk compose up -d --no-build "$SERVICE"
+    compose_up
   fi
   wait_healthy
   say "Ready!"
@@ -160,36 +187,35 @@ cmd_stop() {
   say "Stopped. Start it again with: ./karaoke.sh start"
 }
 
+# Recreating, unlike `docker compose restart`, picks up changes to .env.
 cmd_restart() {
   pick_docker
-  has_container || die "There's no party server yet. Run: ./karaoke.sh start"
-  if refresh_public_url; then
-    # restart keeps the old environment; up recreates the container with the new one.
-    say "Restarting the party server with the new address…"
-    keep_port
-    dk compose up -d --no-build "$SERVICE"
-  else
-    say "Restarting the party server (phones reconnect by themselves)…"
-    dk compose restart "$SERVICE"
-  fi
+  installed || die "There's no party server yet. Run: ./karaoke.sh start"
+  refresh_public_url || true
+  say "Restarting the party server (phones reconnect by themselves)…"
+  compose_up --force-recreate
   wait_healthy
   say "Running: $(healthz)"
 }
 
-# Pull the newest code, then build, self-test and restart with install-ubuntu.sh.
+# Pull the newest main, then build, self-test and restart with install-ubuntu.sh.
 update_from_git() {
   command -v git >/dev/null 2>&1 || die "git isn't installed. Try: ./karaoke.sh update --image"
   git rev-parse --git-dir >/dev/null 2>&1 ||
     die "This folder isn't a git clone. Try: ./karaoke.sh update --image"
+  local branch before after
+  branch="$(git symbolic-ref --short -q HEAD || true)"
+  if [ "$branch" != main ] && [ "${KARAOKE_UPDATE_ANY_BRANCH:-}" != yes ]; then
+    die "This clone is on ${branch:-a detached commit}, not main. Switch with: git switch main
+  (or update this branch anyway: KARAOKE_UPDATE_ANY_BRANCH=yes ./karaoke.sh update)"
+  fi
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     git status --short --untracked-files=no
     die "You have local changes (above). Commit or stash them, then update again."
   fi
-  local before
   before="$(git rev-parse --short HEAD)"
   say "Getting the newest code…"
   git pull --ff-only || die "git couldn't fast-forward. Check: git status"
-  local after
   after="$(git rev-parse --short HEAD)"
   if [ "$before" = "$after" ]; then
     echo "  Already up to date ($after). Rebuilding anyway."
@@ -214,7 +240,7 @@ cmd_update() {
 
 cmd_status() {
   pick_docker
-  if ! has_container; then
+  if ! installed; then
     say "Not installed yet. Run: ./karaoke.sh start"
     return 0
   fi
@@ -229,12 +255,11 @@ cmd_status() {
     say "The container is up but the server isn't answering yet. See: ./karaoke.sh logs"
   fi
   print_links
-  if [ -x scripts/update.sh ]; then
-    ./scripts/update.sh status 2>/dev/null | sed -n '/[Rr]ollback/p' || true
-  fi
+  ./scripts/update.sh status 2>/dev/null | grep '^Rollback:' || true
 }
 
 cmd_logs() {
+  [[ "${1:-100}" =~ ^[0-9]+$ ]] || die "logs takes a number of lines, like: ./karaoke.sh logs 200"
   pick_docker
   dk compose logs -f --tail "${1:-100}" "$SERVICE"
 }
@@ -245,18 +270,24 @@ cmd_links() {
   print_links
 }
 
+# Commands other than update and logs take no arguments.
+no_args() { [ "$#" -eq 0 ] || { usage; die "Unexpected argument: $1"; }; }
+
 main() {
-  local cmd="${1:-}"
+  local cmd="${1:-}" arg
   [ $# -eq 0 ] || shift
+  for arg in "$@"; do
+    case "$arg" in -h | --help) usage; return 0 ;; esac
+  done
   case "$cmd" in
-    start | up) cmd_start ;;
-    stop | down) cmd_stop ;;
-    restart) cmd_restart ;;
+    start | up) no_args "$@"; cmd_start ;;
+    stop | down) no_args "$@"; cmd_stop ;;
+    restart) no_args "$@"; cmd_restart ;;
     update | upgrade) cmd_update "$@" ;;
-    rollback) pick_docker; exec ./scripts/update.sh rollback ;;
-    status) cmd_status ;;
-    logs | log) cmd_logs "$@" ;;
-    links | qr) cmd_links ;;
+    rollback) no_args "$@"; pick_docker; exec ./scripts/update.sh rollback ;;
+    status) no_args "$@"; cmd_status ;;
+    logs | log) [ $# -le 1 ] || no_args "$@"; cmd_logs "$@" ;;
+    links | qr) no_args "$@"; cmd_links ;;
     "" | help | -h | --help) usage ;;
     *) usage; die "Unknown command: $cmd" ;;
   esac
