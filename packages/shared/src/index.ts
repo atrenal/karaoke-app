@@ -18,6 +18,7 @@ export * from "./shout.ts";
 export * from "./snapshot.ts";
 export * from "./intents.ts";
 export * from "./video-intents.ts";
+export * from "./admin-intents.ts";
 export * from "./events.ts";
 export * from "./rules.ts";
 export * from "./queue-rules.ts";

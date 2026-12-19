@@ -346,6 +346,7 @@ const TABS: Record<string, string> = {
   Playback: "admin-tab-playback",
   Queue: "admin-tab-queue",
   Party: "admin-tab-status",
+  "TVs & hosts": "admin-tab-screens",
 };
 
 When("the host opens the {string} tab", async ({ people }, tab) => {

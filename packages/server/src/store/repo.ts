@@ -29,7 +29,7 @@ export function createRoomStore(db: Db): RoomStore {
   );
 
   const retire = db.prepare(
-    "UPDATE guests SET left_at = ? WHERE left_at IS NULL"
+    "UPDATE guests SET left_at = ? WHERE left_at IS NULL AND (? IS NULL OR id = ?)"
   );
 
   return {
@@ -79,8 +79,8 @@ export function createRoomStore(db: Db): RoomStore {
     saveMeta(key: MetaKey, value: string) {
       upsertMeta.run(key, value);
     },
-    retireGuests(at: number) {
-      retire.run(at);
+    retireGuests(at: number, guestId?: string) {
+      retire.run(at, guestId ?? null, guestId ?? null);
     },
   };
 }

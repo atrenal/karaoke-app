@@ -6,6 +6,7 @@ import { Seek } from "@/components/admin/AdminPlayback";
 import { AdminQueue } from "@/components/admin/AdminQueue";
 import { SongGap, SoundboardSwitch } from "@/components/admin/PartySettings";
 import { CopyLogs } from "@/components/host/CopyLogs";
+import { HostAccess } from "@/components/host/HostAccess";
 import { HostUnlock } from "@/components/host/HostUnlock";
 import { PlaybackButtons } from "@/components/host/PlaybackButtons";
 import { TvScreens } from "@/components/host/TvScreens";
@@ -59,6 +60,7 @@ export function TvHostPanel({
           <SongGap connection={connection} snapshot={snapshot} />
           <SoundboardSwitch connection={connection} snapshot={snapshot} />
           <TvScreens connection={connection} snapshot={snapshot} />
+          <HostAccess connection={connection} snapshot={snapshot} />
           <YouTubeAccount />
           <CopyLogs dark />
         </>
@@ -66,6 +68,7 @@ export function TvHostPanel({
         <HostUnlock
           connection={connection}
           pinSet={snapshot.rules.pinSet}
+          pinRequired={snapshot.rules.pinRequired}
           dark
         />
       )}

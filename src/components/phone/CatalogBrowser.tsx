@@ -8,9 +8,17 @@ import {
   searchCatalog,
   type ArtistGroup,
 } from "@/party/catalog";
+import { filterTracks, sortSongs } from "@/party/sort";
 import { catalogQuery } from "@/party/songlist";
+import { AllSongs, SearchResults } from "./SearchResults";
 import { SongCatalog } from "./SongCatalog";
 import { SongPicker } from "./SongPicker";
+import {
+  SortButton,
+  SortPanel,
+  useSortChoice,
+  type SortChoice,
+} from "./SortMenu";
 import { TrackRow } from "./TrackRow";
 import { SearchBox } from "./SearchSuggestions";
 import { YouTubeSearch } from "./YouTubeSearch";
@@ -86,6 +94,7 @@ export function CatalogBrowser({
 }: CatalogBrowserProps) {
   const [query, setQuery] = useState("");
   const [song, setSong] = useState<SongListEntry | null>(null);
+  const sorting = useSortChoice();
 
   return (
     <div className="pb-8">
@@ -97,7 +106,18 @@ export function CatalogBrowser({
         }}
         songCatalog={songCatalog}
         onPickSong={setSong}
+        flush={sorting.open}
+        accessory={
+          <SortButton
+            open={sorting.open}
+            active={sorting.active}
+            onToggle={sorting.toggle}
+          />
+        }
       />
+      {sorting.open && (
+        <SortPanel value={sorting.choice} onChange={sorting.setChoice} />
+      )}
       {song && (
         <SongPicker
           song={song}
@@ -114,6 +134,7 @@ export function CatalogBrowser({
           keylessSearch={keylessSearch}
           songCatalog={songCatalog}
           onPickSong={setSong}
+          sorting={sorting.choice}
         />
       </div>
     </div>
@@ -126,6 +147,7 @@ type ResultsProps = {
   keylessSearch: boolean;
   songCatalog: boolean;
   onPickSong(song: SongListEntry): void;
+  sorting: SortChoice;
 };
 
 function CatalogResults({
@@ -134,16 +156,23 @@ function CatalogResults({
   keylessSearch,
   songCatalog,
   onPickSong,
+  sorting: { sort, filter },
 }: ResultsProps) {
   // The artist picked while browsing; a new query leaves it.
   const [pick, setPick] = useState<{ query: string; name: string } | null>(
     null
   );
   const { tracks, error } = useCatalog(query);
-  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
+  const shown = useMemo(
+    () => sortSongs(filterTracks(tracks ?? [], filter), sort),
+    [tracks, filter, sort]
+  );
+  const artists = useMemo(() => groupByArtist(shown), [shown]);
   const picked =
     pick?.query === query ? artists.find(a => a.name === pick.name) : undefined;
   const catalogText = catalogQuery(query);
+  /** Browsing with a song sort lists every song instead of the artists. */
+  const flat = !query && sort !== "match" && sort !== "artist";
   return (
     <>
       {error && (
@@ -153,18 +182,12 @@ function CatalogResults({
       )}
       {!tracks && !error && <p className="p-4 text-gray-500">Loading songs…</p>}
       {tracks && query && (
-        <ul data-testid="search-results">
-          {tracks.length === 0 && (
-            <li data-testid="no-results" className="p-4 text-gray-500">
-              {songCatalog
-                ? `No ready-to-play songs match “${query}”`
-                : `No songs match “${query}”`}
-            </li>
-          )}
-          {tracks.map(t => (
-            <TrackRow key={t.id} track={t} onAdd={onAdd} />
-          ))}
-        </ul>
+        <SearchResults
+          found={tracks.length}
+          shown={shown}
+          onAdd={onAdd}
+          songCatalog={songCatalog}
+        />
       )}
       {songCatalog && !picked && catalogText !== null && (
         <SongCatalog query={catalogText} onPick={onPickSong} />
@@ -177,7 +200,8 @@ function CatalogResults({
           keyless={keylessSearch}
         />
       )}
-      {tracks && !query && !picked && (
+      {tracks && flat && !picked && <AllSongs tracks={shown} onAdd={onAdd} />}
+      {tracks && !query && !picked && !flat && (
         <ArtistList
           artists={artists}
           onPick={name => setPick({ query, name })}

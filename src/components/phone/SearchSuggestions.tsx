@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   MagnifyingGlassIcon,
   MusicalNoteIcon,
@@ -129,10 +129,21 @@ type Props = {
   songCatalog: boolean;
   /** A catalog song was picked: look for a karaoke video of it. */
   onPickSong(s: Extract<Suggestion, { kind: "song" }>["song"]): void;
+  /** Beside the box (the sort button). */
+  accessory?: ReactNode;
+  /** Something sits right under the row (the sort panel): drop the border. */
+  flush?: boolean;
 };
 
 /** The search box, with songs and artists suggested as you type. */
-export function SearchBox({ query, onQuery, songCatalog, onPickSong }: Props) {
+export function SearchBox({
+  query,
+  onQuery,
+  songCatalog,
+  onPickSong,
+  accessory,
+  flush = false,
+}: Props) {
   const [open, setOpen] = useState(true);
   const [active, setActive] = useState(-1);
   const list = useSuggestions(query, songCatalog);
@@ -169,32 +180,35 @@ export function SearchBox({ query, onQuery, songCatalog, onPickSong }: Props) {
   };
 
   return (
-    <div className="p-4 bg-white border-b border-gray-200">
-      <label className="relative block">
-        <span className="sr-only">Search songs</span>
-        <MagnifyingGlassIcon
-          className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
-          aria-hidden
-        />
-        <input
-          data-testid="search-input"
-          type="search"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={shown.length > 0}
-          aria-controls={LIST_ID}
-          aria-activedescendant={shown[active] ? optionId(active) : undefined}
-          autoComplete="off"
-          value={query}
-          onChange={e => type(e.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={() => setOpen(false)}
-          onFocus={() => setOpen(true)}
-          placeholder="Search songs, or paste a YouTube link"
-          className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
-          maxLength={CATALOG_SEARCH.queryMax}
-        />
-      </label>
+    <div className={`p-4 bg-white ${flush ? "" : "border-b border-gray-200"}`}>
+      <div className="flex gap-2">
+        <label className="relative block flex-1">
+          <span className="sr-only">Search songs</span>
+          <MagnifyingGlassIcon
+            className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden
+          />
+          <input
+            data-testid="search-input"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={shown.length > 0}
+            aria-controls={LIST_ID}
+            aria-activedescendant={shown[active] ? optionId(active) : undefined}
+            autoComplete="off"
+            value={query}
+            onChange={e => type(e.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={() => setOpen(false)}
+            onFocus={() => setOpen(true)}
+            placeholder="Search songs, or paste a YouTube link"
+            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
+            maxLength={CATALOG_SEARCH.queryMax}
+          />
+        </label>
+        {accessory}
+      </div>
       {shown.length > 0 && (
         <ul
           id={LIST_ID}

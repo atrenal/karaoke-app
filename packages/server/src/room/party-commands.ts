@@ -58,6 +58,10 @@ export function endParty(
   room.votes.itemId = null;
   room.votes.voters.clear();
   room.dj.reset();
+  // Last call and any announcement belong to this party.
+  state.queueLocked = false;
+  deps.store.saveMeta(META_KEYS.queueLocked, "false");
+  state.announcement = null;
   if (replaceCode) {
     state.roomCode = newRoomCode();
     deps.store.saveMeta(META_KEYS.roomCode, state.roomCode);

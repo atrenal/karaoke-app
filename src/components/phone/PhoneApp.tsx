@@ -131,6 +131,14 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
         onTabChange={setTab}
         queueCount={queueCount(snapshot)}
       />
+      {snapshot.rules.queueLocked && !snapshot.you.isHost && (
+        <p
+          data-testid="queue-locked-banner"
+          className="mx-4 mt-3 rounded-lg bg-amber-100 p-3 text-center text-amber-900"
+        >
+          🔒 Last call: the host has closed the queue for now
+        </p>
+      )}
       {tab === "search" && (
         <div data-testid="search-content">
           <CatalogBrowser
@@ -177,16 +185,16 @@ export function PhoneApp() {
   const snapshot = state.snapshot;
 
   if (state.status === "outdated") return <StatusScreen kind="outdated" />;
-  if (state.status === "ended") {
+  if (state.status === "ended" || state.status === "removed") {
     return (
-      <StatusScreen kind="ended">
+      <StatusScreen kind={state.status}>
         <button
           type="button"
           data-testid="start-over-button"
           onClick={() => connection?.startOver()}
           className="mt-4 rounded-lg bg-purple-600 px-6 py-3 font-semibold text-white focus:ring-2 focus:ring-purple-400"
         >
-          Join a new party
+          {state.status === "removed" ? "Join again" : "Join a new party"}
         </button>
       </StatusScreen>
     );

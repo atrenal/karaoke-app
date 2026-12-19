@@ -150,6 +150,42 @@ describe("PartyConnection on the party server", () => {
     expect(connection.getState().status).toBe("needs-setup");
   });
 
+  it("shows a TV the host removed as removed, and rejoins it on request", async () => {
+    const { connection } = open("tv");
+    await until(connection, s => s.snapshot !== null);
+    const [tv] = h.party.room.tv.list("nobody");
+    const clientId = h.party.room.tv.clientOf(tv.id)!;
+    h.party.gateway.deps.screens.unjoin([clientId]);
+    const removed = await until(connection, s => s.status === "removed");
+    expect(removed.snapshot).toBeNull();
+    connection.rejoin();
+    await until(connection, s => s.status === "joined" && s.snapshot !== null);
+  });
+
+  it("makes a removed phone forget its guest", async () => {
+    const code = await roomCode();
+    const { connection, store } = open("phone");
+    connection.register("Alice", code);
+    const joined = await until(connection, s => s.snapshot !== null);
+    const guestId = joined.snapshot!.you.guestId;
+    const phones = h.party.gateway.deps.screens.find(
+      c => c.guestId === guestId
+    );
+    h.party.gateway.deps.screens.unjoin(phones.map(c => c.clientId));
+    await until(connection, s => s.status === "removed");
+    expect(store.guestToken.get()).toBeNull();
+  });
+
+  it("passes identify-tv on to whoever listens", async () => {
+    const { connection } = open("tv");
+    await until(connection, s => s.snapshot !== null);
+    const seen = new Promise(resolve => connection.identify.subscribe(resolve));
+    const [tv] = h.party.room.tv.list("nobody");
+    const clientId = h.party.room.tv.clientOf(tv.id)!;
+    h.party.gateway.deps.screens.sendTo(clientId, "identify", { number: 1 });
+    expect(await seen).toEqual({ number: 1 });
+  });
+
   it("sends a phone back to the form and forgets a wrong room code", async () => {
     await roomCode();
     const { connection, store } = open("phone");

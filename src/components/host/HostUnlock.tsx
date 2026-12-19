@@ -29,6 +29,8 @@ type HostUnlockProps = {
   connection: PartyConnection;
   /** From the snapshot. A screen that hasn't joined yet can't know: assume set. */
   pinSet: boolean;
+  /** False while the host has turned the PIN off: one button, no PIN. */
+  pinRequired?: boolean;
   dark?: boolean;
 };
 
@@ -40,20 +42,22 @@ type HostUnlockProps = {
 export function HostUnlock({
   connection,
   pinSet: knownPinSet,
+  pinRequired = true,
   dark = false,
 }: HostUnlockProps) {
   const [pin, setPin] = useState("");
   const [pinSet, setPinSet] = useState(knownPinSet);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const valid = PinSchema.safeParse(pin).success;
+  const noPin = knownPinSet && !pinRequired;
+  const valid = noPin || PinSchema.safeParse(pin).success;
   useEffect(() => setPinSet(knownPinSet), [knownPinSet]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!valid || busy) return;
     setBusy(true);
-    const reply = await unlockHost(connection, pin, pinSet);
+    const reply = await unlockHost(connection, noPin ? null : pin, pinSet);
     setBusy(false);
     if (reply.ok) setPin("");
     const next = afterUnlock(reply, pinSet);
@@ -68,25 +72,11 @@ export function HostUnlock({
       onSubmit={submit}
       className={`space-y-3 ${text}`}
     >
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <LockClosedIcon className="w-5 h-5" aria-hidden />
-        {pinSet ? "Enter the host PIN" : "Choose a host PIN"}
-      </h2>
-      {!pinSet && (
-        <p className={dark ? "text-gray-400" : "text-gray-600"}>
-          4–8 digits. Anyone with it can run the party, so keep it to yourself.
-        </p>
-      )}
-      <input
-        data-testid="pin-input"
-        type="password"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label="Host PIN"
-        value={pin}
-        onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-        className="w-full px-4 py-3 rounded-lg border border-gray-300 text-lg tracking-widest text-gray-900"
+      <UnlockHeading
+        mode={noPin ? "no-pin" : pinSet ? "enter" : "choose"}
+        dark={dark}
       />
+      {!noPin && <PinField pin={pin} onChange={setPin} />}
       {error && (
         <p
           data-testid="pin-error"
@@ -105,5 +95,59 @@ export function HostUnlock({
         {pinSet ? "Unlock host controls" : "Set PIN and unlock"}
       </button>
     </form>
+  );
+}
+
+const HEADINGS = {
+  "no-pin": {
+    title: "Host controls",
+    note: "The host turned the PIN off, so no PIN is needed.",
+  },
+  enter: { title: "Enter the host PIN", note: null },
+  choose: {
+    title: "Choose a host PIN",
+    note: "4–8 digits. Anyone with it can run the party, so keep it to yourself.",
+  },
+} as const;
+
+function UnlockHeading({
+  mode,
+  dark,
+}: {
+  mode: keyof typeof HEADINGS;
+  dark: boolean;
+}) {
+  const { title, note } = HEADINGS[mode];
+  return (
+    <>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <LockClosedIcon className="w-5 h-5" aria-hidden />
+        {title}
+      </h2>
+      {note && (
+        <p className={dark ? "text-gray-400" : "text-gray-600"}>{note}</p>
+      )}
+    </>
+  );
+}
+
+function PinField({
+  pin,
+  onChange,
+}: {
+  pin: string;
+  onChange(pin: string): void;
+}) {
+  return (
+    <input
+      data-testid="pin-input"
+      type="password"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label="Host PIN"
+      value={pin}
+      onChange={e => onChange(e.target.value.replace(/\D/g, "").slice(0, 8))}
+      className="w-full px-4 py-3 rounded-lg border border-gray-300 text-lg tracking-widest text-gray-900"
+    />
   );
 }

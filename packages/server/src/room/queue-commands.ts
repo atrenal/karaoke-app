@@ -13,6 +13,7 @@ import {
   type Track,
 } from "@karaoke/shared";
 import type { Room } from "./core.ts";
+import { QUEUE_LOCKED } from "./admin-commands.ts";
 import { enqueue, queued, removeRequest, saveRequests } from "./approval.ts";
 import { movePending, pendingItems } from "./queue-ops.ts";
 
@@ -88,6 +89,7 @@ export function addSong(
 ): Ack<AddSongResult> {
   if (!room.state.guests.has(guestId))
     return fail(ERROR_CODES.NOT_JOINED, "Join the party first");
+  if (room.state.queueLocked && !asHost) return QUEUE_LOCKED;
   const track = room.deps.resolveTrack(trackId);
   if (!track)
     return fail(ERROR_CODES.TRACK_NOT_FOUND, "We couldn't find that song");
