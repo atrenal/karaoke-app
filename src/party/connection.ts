@@ -3,7 +3,6 @@
 // with a fake socket; React reads it through useParty.
 import {
   CLIENT_EVENTS,
-  ERROR_CODES,
   RoomSnapshotSchema,
   SERVER_EVENTS,
   type Ack,
@@ -15,15 +14,10 @@ import {
   type Screen,
 } from "@karaoke/shared";
 import { joinPayload, type Profile } from "./join-payload";
-import { CheerTicks, SoundEvents } from "./cheer-ticks";
+import { CheerTicks, IdentifyEvents, SoundEvents } from "./cheer-ticks";
 import { ClockSync } from "./clock-sample";
 import { PendingIntents } from "./pending-intents";
-import {
-  NO_ANSWER,
-  forgetAfterJoinFailure,
-  isAck,
-  reloadOnce,
-} from "./replies";
+import { NO_ANSWER, afterJoinFailure, isAck } from "./replies";
 import type { PartyStore } from "./storage";
 import {
   INITIAL_PARTY_STATE,
@@ -38,7 +32,6 @@ export const ACK_TIMEOUT_MS = 8_000;
 export { SYNC_EVERY_MS } from "./clock-sample";
 const RESYNC_TRIES = 3;
 export const OUT_OF_SYNC = "Lost track of the party. Trying to catch up";
-
 export class PartyConnection {
   private readonly socket: PartySocket;
   private readonly screen: Screen;
@@ -58,6 +51,7 @@ export class PartyConnection {
   private readonly intents: PendingIntents;
   readonly ticks = new CheerTicks();
   readonly sounds = new SoundEvents();
+  readonly identify = new IdentifyEvents();
   private readonly handlers: [string, (...args: unknown[]) => void][];
 
   constructor(
@@ -87,7 +81,9 @@ export class PartyConnection {
       [SERVER_EVENTS.error, (e: unknown) => this.onServerError(e)],
       [SERVER_EVENTS.cheerTick, (raw: unknown) => this.ticks.receive(raw)],
       [SERVER_EVENTS.sound, (raw: unknown) => this.sounds.receive(raw)],
-      [SERVER_EVENTS.partyEnded, () => this.onPartyEnded()],
+      [SERVER_EVENTS.partyEnded, () => this.onUnjoined("ended")],
+      [SERVER_EVENTS.removed, () => this.onUnjoined("removed")],
+      [SERVER_EVENTS.identify, (raw: unknown) => this.identify.receive(raw)],
     ];
   }
 
@@ -176,6 +172,9 @@ export class PartyConnection {
   /** After "party's over": back to the join form for the next party. */
   startOver = () => this.update({ status: "needs-setup", setupError: null });
 
+  /** A TV the host removed joins again, when someone there asks it to. */
+  rejoin = () => void this.join();
+
   /** Stores a host token from host-unlock or set-pin and rejoins with it. */
   async becomeHost(hostToken: string): Promise<void> {
     this.store.hostToken.set(hostToken);
@@ -218,28 +217,22 @@ export class PartyConnection {
     this.update({ status: "joining" });
     const reply = await this.call<JoinResult>(CLIENT_EVENTS.join, payload);
     if (!current()) return;
-    if (!reply.ok) return this.onJoinFailed(reply.code, reply.message);
+    if (!reply.ok) {
+      const next = await afterJoinFailure(
+        this.store,
+        this.env,
+        reply,
+        this.sentRoomCode
+      );
+      if (next && current()) this.update(next);
+      return;
+    }
     if (reply.data.guestToken) this.store.guestToken.set(reply.data.guestToken);
     if (reply.data.hostToken) this.store.hostToken.set(reply.data.hostToken);
     this.profile = null;
     this.update({ status: "joined", setupError: null });
     await this.resync(current);
     if (current()) this.sync.start();
-  }
-
-  private async onJoinFailed(code: string, message: string): Promise<void> {
-    if (code === ERROR_CODES.CONTRACT_MISMATCH) return this.onOutdated();
-    this.update(
-      forgetAfterJoinFailure(this.store, code, this.sentRoomCode)
-        ? { status: "needs-setup", setupError: message }
-        : { status: "connecting", notice: message }
-    );
-  }
-
-  private async onOutdated(): Promise<void> {
-    if (!(await reloadOnce(this.store, this.env))) {
-      this.update({ status: "outdated" });
-    }
   }
 
   /**
@@ -286,11 +279,14 @@ export class PartyConnection {
     return true;
   }
 
-  /** The server has already unjoined this socket; it sends nothing more. */
-  private onPartyEnded(): void {
+  /**
+   * The party ended or the host removed this screen: the server has already unjoined
+   * the socket and sends nothing more. A phone forgets its guest.
+   */
+  private onUnjoined(status: "ended" | "removed"): void {
     this.onDisconnect();
-    this.store.guestToken.clear();
-    this.update({ status: "ended", connected: true, snapshot: null });
+    if (this.screen === "phone") this.store.guestToken.clear();
+    this.update({ status, connected: true, snapshot: null });
   }
 
   private onServerError(raw: unknown): void {

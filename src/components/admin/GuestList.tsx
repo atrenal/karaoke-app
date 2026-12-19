@@ -1,6 +1,9 @@
 "use client";
 
-import type { RoomSnapshot } from "@karaoke/shared";
+import { CLIENT_EVENTS, type RoomSnapshot } from "@karaoke/shared";
+import { ConfirmButton } from "@/components/host/ConfirmButton";
+import { useHostAction } from "@/components/host/useHostAction";
+import type { PartyConnection } from "@/party/connection";
 
 /** Songs each guest has waiting, from the host's full queue. */
 export function waitingByGuest(snapshot: RoomSnapshot): Map<string, number> {
@@ -12,8 +15,17 @@ export function waitingByGuest(snapshot: RoomSnapshot): Map<string, number> {
   return counts;
 }
 
-/** Everyone who has joined: online first, then by name. */
-export function GuestList({ snapshot }: { snapshot: RoomSnapshot }) {
+/**
+ * Everyone who has joined: online first, then by name. With a connection, the host
+ * can remove a guest (their waiting songs go, their phone leaves the party).
+ */
+export function GuestList({
+  snapshot,
+  connection,
+}: {
+  snapshot: RoomSnapshot;
+  connection?: PartyConnection;
+}) {
   const waiting = waitingByGuest(snapshot);
   const guests = [...snapshot.guests].sort(
     (a, b) =>
@@ -50,9 +62,38 @@ export function GuestList({ snapshot }: { snapshot: RoomSnapshot }) {
             <span className="text-sm text-gray-600">
               {songs === 1 ? "1 song" : `${songs} songs`} waiting
             </span>
+            {connection && g.id !== snapshot.you.guestId && (
+              <RemoveGuest connection={connection} guestId={g.id} />
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function RemoveGuest({
+  connection,
+  guestId,
+}: {
+  connection: PartyConnection;
+  guestId: string;
+}) {
+  const { run, error } = useHostAction(connection);
+  return (
+    <>
+      <ConfirmButton
+        testId="guest-kick"
+        confirmLabel="Tap to remove"
+        onConfirm={() => run(CLIENT_EVENTS.kickGuest, { guestId })}
+      >
+        Remove
+      </ConfirmButton>
+      {error && (
+        <span role="alert" className="text-sm text-red-600">
+          {error}
+        </span>
+      )}
+    </>
   );
 }

@@ -5,7 +5,7 @@ between the server, phones, the TV and the host panel. The zod schemas in `src/`
 the shapes. This file defines what they mean. Where a rule is a pure function, it lives
 in `src/*rules.ts` and the server and clients both call it.
 
-Contract version: **17** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
+Contract version: **18** (`CONTRACT_VERSION`). See [Versions](#versions) for how a
 mismatch is handled.
 
 ## Runtime rules for this package
@@ -176,6 +176,29 @@ reply and is not applied twice.
   host-only events reply `NOT_HOST`. A client that sees `isHost: false` after joining
   with a token should forget the token. Joining with an invalid host token isn't an
   error; it just doesn't grant host rights.
+- **PIN off** (`set-pin-required`, host only, needs a PIN to be set, else
+  `PIN_NOT_SET`; refused with `PIN_ALREADY_SET` while `ADMIN_PIN_HASH` is set):
+  `rules.pinRequired` goes false. While it is off, a TV or admin screen that joins
+  with the room code and no valid host token gets one with its join (the `join`
+  reply's `hostToken`, like the first guest's), and `host-unlock` with no `pin` grants
+  a token, but only to a socket that has joined as a TV or admin screen. Phones, and
+  sockets that haven't joined (so never showed the room code), still need the PIN:
+  without one it is `BAD_PIN` (`PIN_NOT_SET` when none is set). Turning it back on
+  deletes every host token except the sender's, so screens made hosts while it was
+  off lose their rights at once. It is stored in SQLite, and `end-party` turns it back
+  on the same way. Anyone on the network who learns the room code (it is on the TV)
+  can then run the party, so it is meant for a home network.
+- **Host devices:** a host's snapshot lists, in `hosts`, every connected device with
+  host rights: one entry per host token, with the screens it has open, the guest's
+  name for a phone, the TV numbers, and `you` for the viewer's own. Its `id` is derived
+  from the token's hash, so the token never leaves the server. Everyone else gets an
+  empty list. `revoke-host` (host only) with an `id` deletes that device's token
+  (`HOST_NOT_FOUND` if no connected device has it; `INVALID_PAYLOAD` for the sender's
+  own); with `hostId: null` it deletes every token but the sender's, offline ones
+  included; the host page offers it even when no other host is connected, for
+  devices that unlocked earlier. The affected sockets stay joined, now as plain
+  screens. While the PIN is
+  off a revoked TV or admin screen gets host rights again when it next joins.
 
 ## Snapshots
 
@@ -509,6 +532,35 @@ sees a new code, then gets `party-ended`: it receives no more snapshots,
 forgets its guest token and shows "party's over". TV and admin sockets stay joined and
 see the empty lobby, with the new code if there is one.
 
+## Screens and people
+
+All host only.
+
+- **`kick-tv`** `{ tvId }` unjoins that TV and sends it `removed`. It gets no more
+  snapshots and shows "disconnected by the host" until someone there reconnects it
+  (it joins again, as a new TV). A removed main TV hands over to the longest-connected
+  mirror at once, without the grace period, or the room pauses with no TV left. The
+  sender's own TV is refused (`INVALID_PAYLOAD`); an unknown one is `TV_NOT_FOUND`.
+- **`identify-tv`** `{ tvId }` sends that TV `identify` `{ number }`, and it shows its
+  number large for a few seconds, so the host can tell TVs apart.
+- **Which TV plays the sound** is the main TV (`tv-claim`, see "Main TV, drift and
+  song end"). The host page offers it on the TV list and, with two TVs or more, as a
+  "Sound plays on" picker on the playback tab.
+- **`kick-guest`** `{ guestId }` takes the guest's waiting songs and requests off the
+  queue (a song of theirs already on stage plays on), retires the guest like
+  `end-party` does (history keeps them; their token no longer resumes, so it is
+  `UNKNOWN_GUEST`), deletes any host token their phones held, and unjoins their phones
+  with `removed`: a phone forgets its guest token and offers to join again, as a new
+  guest. Removing yourself is `INVALID_PAYLOAD`; an unknown guest is `UNKNOWN_GUEST`.
+- **`announce`** `{ text }` (trimmed, at most 120 characters) puts
+  `announcement: { text, until }` in every snapshot for 12 s
+  (`ANNOUNCEMENT_RULES.showMs`); the TVs show it across the screen. A new one replaces
+  it; empty text takes it down. Memory only.
+- **`set-queue-locked`** `{ locked }` is last call: while `rules.queueLocked`, a
+  guest's `add-song` is refused with `QUEUE_LOCKED`. A guest who is also host, and
+  `requeue-song`, still add. Songs already waiting still play. Stored in SQLite;
+  `end-party` turns it off, and takes down any announcement.
+
 ## Skipping
 
 - **Host skip** (`skip`) ends the bumper or song immediately, recorded as
@@ -556,9 +608,9 @@ see the empty lobby, with the new code if there is one.
   hearts but don't feed the score meter or the score. The singer's own taps show hearts
   but never count toward the score. During the `song` phase, paused taps and the
   singer's own taps do fill the hype meter (below).
-- **Meter (score):** each counted tap adds 0.08. The meter decays with a 1.5 s half-life
-  and is capped at 1 (`meterStep`). It resets for each song. It only feeds the score;
-  the TV doesn't show it.
+- **Meter (applause):** each counted tap adds 0.08. The meter decays with a 1.5 s
+  half-life and is capped at 1 (`meterStep`). It resets for each song. It only drives
+  applause; the TV doesn't show it.
 - **Hype meter (shown on the TV):** every tap that arrives during the song on stage adds
   0.1, the singer's own too and whether or not the song is playing, and each soundboard
   sound let through adds as much as 4 taps. It decays like the meter (1.5 s half-life).
@@ -573,10 +625,10 @@ see the empty lobby, with the new code if there is one.
 - **Applause** follows the score meter: it starts once that meter has stayed ≥ 0.7 for
   1 s. It stops when the meter drops below 0.7. It can start again only after the meter
   has dropped below 0.3 (`applauseStep`).
-- **Average meter** is weighted by time over the time the song was playing, sampled at
-  each tick (`averageMeter`). Paused time doesn't count.
-- **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
-  Distinct cheerers are guests with at least one counted tap, so never the singer.
+- **Counted taps per guest** feed the score (see [Scoring](#scoring)). A soundboard
+  sound let through during the song, playing, from anyone but the singer counts as 4 of
+  that guest's taps (`CROWD_SCORE.tapsPerSound`). The history row's `cheers` counts taps
+  only.
 
 ## Soundboard
 
@@ -630,11 +682,30 @@ guestId }`, not part of the snapshot). Only the main TV plays it, at the room vo
 
 ## Scoring
 
-Score = `0.6 × party + 25 × completion + cheer points`, minus 15 for a vote skip,
-rounded and clamped to 0–100. `party` (75–99) comes from a random generator seeded with
-a hash of the queue item id. The id is stored, so a song scores the same after a
-restart. The score maps to a grade through `gradeFor`. Host-skipped and failed songs
-have no rating.
+A song scores by how the crowd reacted, against how this party usually reacts
+(`crowd-score.ts`). Nothing is random: no reaction, no score.
+
+- **Reaction** = `Σ √(counted taps of each guest / minutes sung)` (`crowdReaction`).
+  Cheering at the same rate gives the same reaction however long the song is, and the
+  square root rewards a room of people cheering over one person hammering the button.
+  Minutes sung come from the server clock's position when the song ends, and a song
+  shorter than 1 minute counts as 1 minute, so a short song can't farm a high rate.
+- **Score** = `100 × (1 − 4^(−reaction / baseline))` (`crowdScore`), minus 15 for a vote
+  skip, rounded and clamped to 0–100. No reaction scores 0 (an F, with the message "No
+  cheers, no score!…"); a reaction at the baseline scores 75, twice the baseline 94,
+  half of it 50. The score maps to a grade through `gradeFor`; the message within a
+  grade is picked by a hash of the queue item id.
+- **Baseline** (`CrowdBaseline`: `{ songs, level }`, stored in SQLite meta as
+  `crowd_baseline`) starts at 8 for a new party (about two people tapping 16 times a
+  minute each) and never drops below 3. After each
+  scored song it moves toward that song's reaction (`crowdBaselineStep`): by
+  `1/(songs + 2)` for the first songs, then by a quarter. A song counts as at most 3×
+  the baseline. So in a loud party it takes more cheering to score well, in a quiet
+  one a few cheers go a long way, and a standout song still scores high without
+  sinking the next singer. Quiet songs pull it down too, and a song nobody reacted to moves it half as much as
+  the others, so a party can't easily drag it down. Ending the party resets it.
+- Host-skipped and failed songs, and Party DJ songs, have no rating and don't move the
+  baseline.
 
 ### Scores over REST
 

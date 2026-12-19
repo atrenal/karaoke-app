@@ -9,6 +9,9 @@ import {
   type ClientEvent,
 } from "@karaoke/shared";
 
+import { META_KEYS } from "../room/types.ts";
+import type { Db } from "../store/db.ts";
+
 export type Reply = Ack<unknown> | null;
 
 export const CONTRACT_MISMATCH = fail(
@@ -76,4 +79,13 @@ export function runSafely(fn: () => Reply): Reply {
     console.error("[party] handler failed:", error);
     return INTERNAL();
   }
+}
+
+/** Starts above both the last stored version and the clock, so it never goes back. */
+export function bootVersion(db: Db, now: number): number {
+  const row = db
+    .prepare("SELECT value FROM meta WHERE key = ?")
+    .get(META_KEYS.snapshotVersion) as { value: string } | undefined;
+  const stored = Number(row?.value ?? 0);
+  return Math.max(Number.isFinite(stored) ? stored + 1 : 0, now);
 }

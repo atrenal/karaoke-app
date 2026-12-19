@@ -1,5 +1,6 @@
 // Host settings for the whole party: the gap between songs, and ending the party.
 import {
+  CROWD_BASELINE_START,
   ERROR_CODES,
   fail,
   ok,
@@ -50,6 +51,9 @@ export function endParty(
   room.scoredItem = null;
   state.lastScore = null;
   deps.store.saveMeta(META_KEYS.lastScore, "");
+  // A new party learns how loud its crowd is from scratch.
+  state.crowd = { ...CROWD_BASELINE_START };
+  deps.store.saveMeta(META_KEYS.crowdBaseline, "");
   room.saveQueue([]);
   saveRequests(room, []);
   deps.store.retireGuests(room.now());
@@ -58,6 +62,10 @@ export function endParty(
   room.votes.itemId = null;
   room.votes.voters.clear();
   room.dj.reset();
+  // Last call and any announcement belong to this party.
+  state.queueLocked = false;
+  deps.store.saveMeta(META_KEYS.queueLocked, "false");
+  state.announcement = null;
   if (replaceCode) {
     state.roomCode = newRoomCode();
     deps.store.saveMeta(META_KEYS.roomCode, state.roomCode);

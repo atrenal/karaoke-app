@@ -4,7 +4,6 @@ import {
   CHEER_RULES,
   COLORS,
   applauseStep,
-  cheerPoints,
   colorForIndex,
   estimateClockOffset,
   meterStep,
@@ -162,16 +161,6 @@ describe("applauseStep", () => {
     expect(s.armed).toBe(false);
     s = applauseStep(s, 0.2, 5200);
     expect(s).toEqual(APPLAUSE_IDLE);
-  });
-});
-
-describe("cheerPoints", () => {
-  it("weights breadth and intensity equally up to the max", () => {
-    expect(cheerPoints(0, 0)).toBe(0);
-    expect(cheerPoints(6, 1)).toBe(CHEER_RULES.scoreMaxPoints);
-    expect(cheerPoints(60, 2)).toBe(CHEER_RULES.scoreMaxPoints);
-    expect(cheerPoints(3, 0)).toBeCloseTo(CHEER_RULES.scoreMaxPoints / 4);
-    expect(cheerPoints(-1, -1)).toBe(0);
   });
 });
 

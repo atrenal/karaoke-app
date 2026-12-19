@@ -53,8 +53,11 @@ export function bootState(
     heldByHost: meta.heldByHost,
     autoDj: meta.autoDj,
     soundboard: meta.soundboard,
+    queueLocked: meta.queueLocked,
+    announcement: null,
     songCatalog: meta.songCatalog,
     lastScore: meta.lastScore,
+    crowd: meta.crowdBaseline,
     scoresVersion: meta.scoresVersion,
     durations: {
       bumperMs: meta.bumperMs ?? defaults.bumperMs,

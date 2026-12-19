@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  CROWD_BASELINE_START,
   PARTY_RULES,
   PHASE_DURATIONS_MS,
   TrackSchema,
@@ -250,21 +251,30 @@ describe("mock catalog", () => {
 });
 
 describe("scoring", () => {
-  it("is deterministic per queue item and within bounds", () => {
-    const a = rateSong("q_aaaaaaaa", 1, 0, false);
-    expect(rateSong("q_aaaaaaaa", 1, 0, false)).toEqual(a);
-    expect(a.score).toBeGreaterThanOrEqual(70);
+  it("scores the crowd's reaction against the party's baseline", () => {
+    const base = CROWD_BASELINE_START;
+    const a = rateSong("q_aaaaaaaa", base.level, base, false);
+    expect(rateSong("q_aaaaaaaa", base.level, base, false)).toEqual(a);
+    expect(a.score).toBe(75);
     expect(a.grade).toBe(gradeFor(a.score));
-    expect(rateSong("q_aaaaaaaa", 1, 18, false).score).toBe(
-      Math.min(100, Math.round(a.score + 18))
-    );
+    expect(rateSong("q_aaaaaaaa", 2 * base.level, base, false).score).toBe(94);
+    // The same reaction is worth less in a louder party.
+    const loud = { songs: 5, level: 3 * base.level };
+    expect(rateSong("q_aaaaaaaa", base.level, loud, false).score).toBe(37);
   });
 
-  it("penalizes vote skips and partial songs, clamped at 0", () => {
-    const full = rateSong("q_bbbbbbbb", 1, 0, false).score;
-    expect(rateSong("q_bbbbbbbb", 1, 0, true).score).toBe(full - 15);
-    expect(rateSong("q_bbbbbbbb", 0, 0, true).score).toBe(full - 40);
-    expect(rateSong("q_bbbbbbbb", -5, -200, true).score).toBe(0);
+  it("gives no score without a reaction, and penalizes vote skips, clamped at 0", () => {
+    const base = CROWD_BASELINE_START;
+    expect(rateSong("q_bbbbbbbb", 0, base, false)).toEqual({
+      grade: "F",
+      score: 0,
+      message: "No cheers, no score! Make some noise for the next one.",
+    });
+    const full = rateSong("q_bbbbbbbb", base.level, base, false).score;
+    expect(rateSong("q_bbbbbbbb", base.level, base, true).score).toBe(
+      full - 15
+    );
+    expect(rateSong("q_bbbbbbbb", 0.1, base, true).score).toBe(0);
   });
 
   it("picks messages by grade letter", () => {

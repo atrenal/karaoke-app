@@ -1,15 +1,15 @@
 // Cheering: per-guest rate limit, the crowd meter, the hype meter and its blasts,
-// applause, and the cheer-tick stream. Taps count toward the score only while the
-// song is playing, and never the singer's own; every tap of the song (and each
-// soundboard sound) fills the hype meter the TV shows, and every batch shows as
-// bursts on the TV.
+// applause, and the cheer-tick stream. Taps (and soundboard sounds) count toward the
+// score only while the song is playing, and never the singer's own; every tap of the
+// song (and each soundboard sound) fills the hype meter the TV shows, and every batch
+// shows as bursts on the TV.
 import {
   APPLAUSE_IDLE,
   CHEER_RULES,
+  CROWD_SCORE,
   applauseStep,
-  averageMeter,
   batchTotal,
-  cheerPoints,
+  crowdReaction,
   fullBucket,
   meterStep,
   takeCheerToken,
@@ -48,10 +48,9 @@ export class Cheering {
   private level = 0;
   private levelAt = 0;
   private applause: ApplauseState = { ...APPLAUSE_IDLE };
-  private samples: { level: number; durationMs: number }[] = [];
-  private sampledAt: number | null = null;
   private itemId: string | null = null;
-  private readonly cheerers = new Set<string>();
+  /** Counted taps per guest (sounds included), for the score. */
+  private readonly cheerers = new Map<string, number>();
   private taps = 0;
   /** The hype meter the TV shows; empties on each blast. */
   private hype = 0;
@@ -62,27 +61,27 @@ export class Cheering {
     this.levelAt = options.clock.now();
   }
 
-  /** A new song: the meter, its samples and its cheerers start from zero. */
+  /** A new song: the meter and its cheerers start from zero. */
   startSong(itemId: string): void {
     const now = this.options.clock.now();
     this.itemId = itemId;
     this.level = 0;
     this.levelAt = now;
     this.applause = { ...APPLAUSE_IDLE };
-    this.samples = [];
-    this.sampledAt = null;
     this.cheerers.clear();
     this.taps = 0;
     this.hype = 0;
     this.blasts = 0;
   }
 
-  /** Crowd points and counted taps for the song that is ending. */
-  result(itemId: string): { points: number; taps: number } {
-    if (itemId !== this.itemId) return { points: 0, taps: 0 };
-    this.advance(this.options.clock.now());
+  /**
+   * The crowd's reaction per minute and the counted taps for the song that is ending,
+   * which has been sung for `sungMs`.
+   */
+  result(itemId: string, sungMs: number): { reaction: number; taps: number } {
+    if (itemId !== this.itemId) return { reaction: 0, taps: 0 };
     return {
-      points: cheerPoints(this.cheerers.size, averageMeter(this.samples)),
+      reaction: crowdReaction(this.cheerers.values(), sungMs),
       taps: this.taps,
     };
   }
@@ -105,18 +104,29 @@ export class Cheering {
     if (stage && guestId !== stage.singerId) {
       const taps = batchTotal(batch.counts);
       this.level = meterStep(this.level, 0, taps);
-      this.cheerers.add(guestId);
+      this.countFor(guestId, taps);
       this.taps += taps;
     }
     this.schedule();
     return true;
   }
 
-  /** A soundboard sound fills the hype meter like hypeTapsPerSound taps. */
-  soundPlayed(): void {
+  /**
+   * A soundboard sound fills the hype meter like hypeTapsPerSound taps, and counts
+   * toward the score like CROWD_SCORE.tapsPerSound of the guest's taps.
+   */
+  soundPlayed(guestId: string): void {
     this.advance(this.options.clock.now());
     this.addHype(CHEER_RULES.hypeTapsPerSound);
+    const stage = this.counting();
+    if (stage && guestId !== stage.singerId) {
+      this.countFor(guestId, CROWD_SCORE.tapsPerSound);
+    }
     this.schedule();
+  }
+
+  private countFor(guestId: string, taps: number): void {
+    this.cheerers.set(guestId, (this.cheerers.get(guestId) ?? 0) + taps);
   }
 
   /** Fills the hype meter during the song on stage; a full meter blasts and empties. */
@@ -141,19 +151,8 @@ export class Cheering {
     return counts ? stage : null;
   }
 
-  /** Decays the meter to `now`, sampling it for the average while playing. */
+  /** Decays both meters to `now`. */
   private advance(now: number): void {
-    if (this.counting()) {
-      if (this.sampledAt !== null && now > this.sampledAt) {
-        this.samples.push({
-          level: this.level,
-          durationMs: now - this.sampledAt,
-        });
-      }
-      this.sampledAt = now;
-    } else {
-      this.sampledAt = null;
-    }
     this.level = meterStep(this.level, now - this.levelAt, 0);
     this.hype = meterStep(this.hype, now - this.levelAt, 0);
     this.levelAt = now;

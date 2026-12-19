@@ -1,5 +1,7 @@
 import type {
+  Announcement,
   Avatar,
+  CrowdBaseline,
   Download,
   HistoryEntry,
   LastScore,
@@ -49,9 +51,15 @@ export type RoomState = {
   autoDj: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
+  /** Last call: guests can't add songs (admin-commands.ts). Stored. */
+  queueLocked: boolean;
+  /** The host's message on the TVs. Memory only. */
+  announcement: Announcement | null;
   /** Guests browse the song catalog. On unless the host turned it off. */
   songCatalog: boolean;
   lastScore: LastScore | null;
+  /** How this party usually reacts; songs score against it. Stored. */
+  crowd: CrowdBaseline;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
   durations: { bumperMs: number; scoreMs: number };
@@ -92,8 +100,8 @@ export type RoomStore = {
   /** A finished song by its queue item id, or null. */
   findHistory(queueItemId: string): HistoryEntry | null;
   saveMeta(key: MetaKey, value: string): void;
-  /** Ends every current guest: kept for history, not loaded again. */
-  retireGuests(at: number): void;
+  /** Ends every current guest, or just guestId: kept for history, not loaded again. */
+  retireGuests(at: number, guestId?: string): void;
 };
 
 export const META_KEYS = {
@@ -117,6 +125,9 @@ export const META_KEYS = {
   autoplay: "autoplay",
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
+  crowdBaseline: "crowd_baseline",
+  pinOff: "pin_off",
+  queueLocked: "queue_locked",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 
