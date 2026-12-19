@@ -17,6 +17,8 @@ export const GuestIdSchema = z.string().regex(/^g_[A-Za-z0-9_-]{8,32}$/);
 export const HostTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,64}$/);
 /** A connected TV screen, for the host's TV list. New on every connection. */
 export const TvIdSchema = z.string().regex(/^tv_[A-Za-z0-9_-]{8,32}$/);
+/** A host device (one host token) in the host's list. Derived from the token's hash. */
+export const HostIdSchema = z.string().regex(/^host_[A-Za-z0-9_-]{8,32}$/);
 export const QueueItemIdSchema = z.string().regex(/^q_[A-Za-z0-9_-]{8,32}$/);
 /**
  * Client-generated per action so retries are answered once.

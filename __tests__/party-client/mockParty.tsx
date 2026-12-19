@@ -3,7 +3,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { vi } from "vitest";
 import type { Ack, RoomSnapshot } from "@karaoke/shared";
-import { CheerTicks, SoundEvents } from "@/party/cheer-ticks";
+import { CheerTicks, IdentifyEvents, SoundEvents } from "@/party/cheer-ticks";
 import type { PartyConnection, PartyState } from "@/party/connection";
 import { NOW } from "./fixtures";
 
@@ -22,12 +22,14 @@ export function fakeConnection() {
     ticks: new CheerTicks(),
     playSound: vi.fn(),
     sounds: new SoundEvents(),
+    identify: new IdentifyEvents(),
     enterRoomCode: vi.fn(),
     becomeHost: vi.fn(async () => {}),
     storedRoomCode: vi.fn((): string | null => null),
     serverNow: vi.fn(() => NOW),
     dismissNotice: vi.fn(),
     startOver: vi.fn(),
+    rejoin: vi.fn(),
   };
 }
 export type FakeConnection = ReturnType<typeof fakeConnection>;

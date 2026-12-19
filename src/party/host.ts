@@ -10,12 +10,13 @@ import type { PartyConnection } from "./connection";
 
 export async function unlockHost(
   connection: PartyConnection,
-  pin: string,
+  pin: string | null,
   pinSet: boolean
 ): Promise<Ack<HostUnlockResult>> {
+  // No PIN: the host turned it off, and unlock needs none.
   const reply = await connection.call<HostUnlockResult>(
     pinSet ? CLIENT_EVENTS.hostUnlock : CLIENT_EVENTS.setPin,
-    { pin }
+    pin === null ? {} : { pin }
   );
   if (reply.ok) await connection.becomeHost(reply.data.hostToken);
   return reply;

@@ -168,3 +168,43 @@ Then(
     );
   }
 );
+
+When("the host disconnects TV {int}", async ({ people }, number) => {
+  const row = (await hostPage(people)).locator(
+    `[data-testid="tv-row"][data-tv-number="${number}"]`
+  );
+  const kick = row.getByTestId("tv-kick");
+  await kick.click();
+  await expect(kick).toHaveAttribute("data-armed", "true");
+  await kick.click();
+});
+
+Then("the TV says the host disconnected it", async ({ people }) => {
+  await expect(
+    (await people.get("TV")).getByTestId("status-tv-removed")
+  ).toBeVisible();
+});
+
+When("the host announces {string}", async ({ people }, text) => {
+  const page = await hostPage(people);
+  await page.getByTestId("announce-input").fill(text);
+  await page.getByTestId("announce-button").click();
+});
+
+Then("the TV shows the announcement {string}", async ({ people }, text) => {
+  await expect(
+    (await people.get("TV")).getByTestId("tv-announcement")
+  ).toContainText(text);
+});
+
+When("the host closes the queue", async ({ people }) => {
+  const toggle = (await hostPage(people)).getByTestId("queue-lock-toggle");
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+});
+
+Then("{string} sees that the queue is closed", async ({ people }, name) => {
+  await expect(
+    (await people.get(name)).getByTestId("queue-locked-banner")
+  ).toBeVisible();
+});
