@@ -65,11 +65,13 @@ Do all of these before you share the link.
 
    Then restart the server (`start-windows.cmd` on Windows, `./scripts/update.sh` or
    `docker compose up -d` elsewhere). The PIN can't be changed from the app after this,
-   only by changing `.env`.
+   only by changing `.env`, and nobody can switch **Ask for the host PIN** off, which
+   would otherwise let anyone with the room code open host controls.
 
 2. **Unlock your host screens now.** Press **H** on the TV and enter the PIN, and unlock
    the host page on your phone. They stay unlocked for 12 hours, so a stranger guessing
-   PINs can't lock you out mid-party.
+   PINs can't lock you out mid-party. Then open the **TVs & hosts** tab and tap **Sign
+   out every other host**, so only the screens you just unlocked have host controls.
 
 3. **Turn on song approval.** On the host page's **Queue** tab, tick **Approve songs
    before they play**. Songs then wait for you to approve them, so nobody you don't know
@@ -172,6 +174,18 @@ approve, and run the command again. It then prints the public address. Add
 keeps it running in the background, even after a reboot, until you run
 `tailscale funnel reset`.)
 
+## If someone misbehaves
+
+- **A guest you don't want:** on the host page's **Party** tab, **Remove** them. Their
+  songs come off and their phone is signed out. They can join again as someone new
+  while they still have the room code, so if they keep coming back, end the party with
+  a new room code (below) and send the new link only to the people you want.
+- **Someone has host controls who shouldn't:** on **TVs & hosts**, **Remove host** next
+  to their device, or **Sign out every other host**. If they know the PIN, change it
+  too (see [After the party](#after-the-party)).
+- **Too many songs at once:** tap **Last call** on the Party tab to close the queue to
+  new songs; the waiting ones still play.
+
 ## Singing from far away
 
 Remote guests can join, queue songs, cheer and vote to skip from their phone, but the
@@ -201,8 +215,8 @@ remote duet:
   and tick **Start the next party with a new room code**. Anyone who saved tonight's link
   can't walk back in. (This doesn't work if you pinned the code with `ROOM_CODE`.)
 - **Changed your mind about the PIN?** Make a new hash, replace `ADMIN_PIN_HASH` in
-  `.env` and restart. Screens unlocked with the old PIN stay unlocked until their 12
-  hours run out, so do this after the party, not to kick someone out during it.
+  `.env` and restart. Screens already unlocked stay unlocked, so also tap **Sign out
+  every other host** on the **TVs & hosts** tab.
 
 ## If it doesn't work
 

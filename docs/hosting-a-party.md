@@ -73,6 +73,11 @@ the panel.
 > **Running a server someone else set up?** If the owner put `ADMIN_PIN_HASH` in its
 > settings, the PIN is already chosen. Ask them for it and skip this step.
 
+Later, on the host page's **TVs & hosts** tab, you can untick **Ask for the host PIN**
+so any TV or host page opened with the room code unlocks by itself. That's handy at
+home, but then anyone who can see the room code on the TV can run the party. Leave it
+on when you don't know everyone in the room. Ending the party turns it back on.
+
 ## 4. Join from your own phone
 
 Scan the QR code on the TV with your phone's camera. The room code is already filled
@@ -109,9 +114,13 @@ page. If the TV shows **Tap to turn on the music**, click it once (or press any 
 and the sound stays on for the rest of the night. Still nothing: check the TV or
 laptop volume, and the slider on your host page.
 
-When the song ends, the singer gets a score:
+When the song ends, the singer gets a score. It comes from how much the room cheered
+on their phones (more on that in the next step), compared with how loud this party
+usually is. Tonight nobody has cheered yet, so your test song will most likely get an
+F and "No cheers, no score!". That's normal. With a couple of friends cheering, it
+looks more like this:
 
-![The TV's score screen: Sam, B+, 80 points, and who's up next](images/hosting/tv-score.png)
+![The TV's score screen: Sam, A-, 85 points, and who's up next](images/hosting/tv-score.png)
 
 ## 6. Let your guests in
 
@@ -122,7 +131,12 @@ on the TV.
 Once they're in, guests can:
 
 - **Pick a popular song.** The Search tab lists popular songs, which they can narrow
-  by language and decade, or find by typing a title or artist. Tapping one looks for a
+  by language and decade. Typing a title or artist suggests matches as they go, and
+  the button next to the search box sorts and filters the results:
+
+  ![A guest typing "midnight": suggested artists and songs drop down under the search box](images/hosting/phone-search.png)
+
+  Tapping a song looks for a
   karaoke video of it. If the server has a `YOUTUBE_API_KEY`, they pick a video from
   the results and it's queued. Without one, **Search YouTube for this song** opens
   YouTube's search, and they copy a karaoke video's link back into the search box:
@@ -134,7 +148,9 @@ Once they're in, guests can:
   search box and tap **Find this YouTube video**. If the server has a
   `YOUTUBE_API_KEY`, they can also type a song name and tap **Search YouTube for "…"**.
 - **See where they are in line** on the **Queue** tab, and cheer on whoever is singing
-  with the emoji buttons. Their cheers pop up on the TV.
+  with the emoji buttons. Their cheers float up on the TV and fill the meter on its
+  left, and they decide the singer's score, so tell people to tap away. They can also
+  vote to skip a song nobody's enjoying.
 
   ![A guest's Queue tab: the song playing now, then two songs waiting, with cheer buttons on top](images/hosting/phone-queue.png)
 
@@ -146,7 +162,7 @@ group songs simply play in the order they were added.
 
 ## 7. Run the night from your phone
 
-The host page has three tabs.
+The host page has four tabs.
 
 **Playback** is the remote control. Pause, skip, restart the song, drag the bar to jump
 ahead, and turn the volume up or down. **Stop** ends the current song and holds the
@@ -162,11 +178,25 @@ here until you approve or reject them.
 
 ![The host's Queue tab with two songs, move buttons and a delete button](images/hosting/host-queue.png)
 
-**Party** shows the room code, who's here and how many songs each person has waiting.
-Further down you can change how long the "Up next" and score screens last, switch the
-soundboard and Party DJ on or off, and end the party.
+**Party** shows the room code and who's here. From here you can:
 
-![The host's Party tab: room code, three guests online, and the TV screen](images/hosting/host-party.png)
+- put a message across the TV (**Announce on the TV**: "Food's here!", "Happy
+  birthday!", or your own text);
+- call **Last call**, which closes the queue to new songs while the waiting ones
+  still play;
+- **Remove** a guest, which takes their waiting songs off and signs their phone out;
+- change how long the "Up next" and score screens last, switch the soundboard, Party
+  DJ and song catalog on or off, and end the party.
+
+![The host's Party tab: room code, guests online, announcements and last call](images/hosting/host-party.png)
+
+**TVs & hosts** lists every TV screen and every device with host controls. With more
+than one TV, pick which one plays the sound (the others show the same thing, muted),
+and use **Show number** to tell them apart. If a phone you don't recognise has host
+controls, **Remove host** takes them away; **Sign out every other host** clears
+everyone but you, including devices that aren't connected right now.
+
+![The host's TVs & hosts tab: TV 1 plays the sound; two hosts, with buttons to remove them](images/hosting/host-tvs-hosts.png)
 
 Most of these controls are also on the TV's host panel (press **H**), handy if you're
 standing next to the TV anyway.
@@ -186,6 +216,10 @@ standing next to the TV anyway.
   videos to play outside YouTube. Ask the guest to try a different karaoke version.
 - **Ads between songs.** Sign the TV's browser into a YouTube Premium account once:
   host panel (**H**), then **Sign in to YouTube**.
+- **Someone else is running the show.** On **TVs & hosts**, remove their device from
+  the host list. If they know your PIN, the app has no button to change it: whoever
+  runs the server sets a new one with `ADMIN_PIN_HASH`, as in
+  [the internet guide](internet-access.md#lock-it-down-first), and restarts it.
 - **Something else broke.** On the host page's Party tab, tap **Copy logs** and paste
   the report somewhere safe. It has what the server and every screen saw, with PINs and
   codes hidden.
