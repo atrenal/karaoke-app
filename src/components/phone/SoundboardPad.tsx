@@ -45,7 +45,7 @@ export function SoundboardPad({
       <h2 className="mb-1 text-xs uppercase tracking-wide text-gray-400">
         Sounds on the TV
       </h2>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         {SOUNDS.map(sound => (
           <button
             key={sound}
