@@ -4,7 +4,8 @@
 #
 #   ./karaoke.sh start             # start the server (installs and builds the first time)
 #   ./karaoke.sh stop              # stop it
-#   ./karaoke.sh restart           # restart it (phones reconnect by themselves)
+#   ./karaoke.sh restart           # restart it (phones reconnect by themselves; a changed
+#                                  # Wi-Fi address is saved in .env as PUBLIC_URL)
 #   ./karaoke.sh update            # git pull, rebuild here, self-test, restart
 #   ./karaoke.sh update --image    # download the newest published image instead
 #   ./karaoke.sh rollback          # back to the version that ran before (again to undo)
@@ -23,7 +24,7 @@ say() { printf '\n\033[1;35m==>\033[0m %s\n' "$*"; }
 die() { printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '4,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # `docker` as you, or through sudo until you're in the docker group.
@@ -80,6 +81,27 @@ room_code() {
     grep -o 'room code [A-Z]\{4\}' | tail -1 | awk '{print $3}' || true
 }
 
+# The saved PUBLIC_URL goes stale when this computer's Wi-Fi address changes, and
+# then the links and TV QR code point nowhere. If .env holds an old private LAN
+# address (http://192.168.x.x:PORT and the like), point it at the current one.
+# A PUBLIC_URL set in the shell, or a hostname or public address in .env, is the
+# host's choice and stays. Returns 0 when it changed .env.
+refresh_public_url() {
+  [ -z "${PUBLIC_URL:-}" ] && [ -f .env ] || return 1
+  # shellcheck source=scripts/lib/public-url.sh
+  . scripts/lib/public-url.sh
+  local saved host port ip
+  saved="$(env_file_value .env PUBLIC_URL)"
+  [[ "$saved" =~ ^http://(10\.[0-9.]+|192\.168\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+):([0-9]+)/?$ ]] ||
+    return 1
+  host="${BASH_REMATCH[1]}"
+  port="${BASH_REMATCH[3]}"
+  ip="$(lan_address)"
+  { [ "$ip" != localhost ] && [ "$ip" != "$host" ]; } || return 1
+  sed -i -E "s|^([[:space:]]*(export[[:space:]]+)?PUBLIC_URL[[:space:]]*=).*|\\1http://$ip:$port|" .env
+  say "This computer's address changed ($host → $ip): PUBLIC_URL in .env now says http://$ip:$port"
+}
+
 print_links() {
   local base code
   base="$(container_env PUBLIC_URL)"
@@ -111,7 +133,11 @@ cmd_start() {
     say "First start: building and starting (this takes a few minutes)…"
     exec ./scripts/install-ubuntu.sh
   fi
-  if is_running; then
+  if refresh_public_url && is_running; then
+    say "Applying the new address…"
+    keep_port
+    dk compose up -d --no-build "$SERVICE"
+  elif is_running; then
     say "Already running."
   else
     say "Starting the party server…"
@@ -137,8 +163,15 @@ cmd_stop() {
 cmd_restart() {
   pick_docker
   has_container || die "There's no party server yet. Run: ./karaoke.sh start"
-  say "Restarting the party server (phones reconnect by themselves)…"
-  dk compose restart "$SERVICE"
+  if refresh_public_url; then
+    # restart keeps the old environment; up recreates the container with the new one.
+    say "Restarting the party server with the new address…"
+    keep_port
+    dk compose up -d --no-build "$SERVICE"
+  else
+    say "Restarting the party server (phones reconnect by themselves)…"
+    dk compose restart "$SERVICE"
+  fi
   wait_healthy
   say "Running: $(healthz)"
 }
