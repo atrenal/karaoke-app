@@ -58,6 +58,7 @@ export function bootState(
     announcement: null,
     songCatalog: meta.songCatalog,
     lastScore: meta.lastScore,
+    crowd: meta.crowdBaseline,
     scoresVersion: meta.scoresVersion,
     durations: {
       bumperMs: meta.bumperMs ?? defaults.bumperMs,

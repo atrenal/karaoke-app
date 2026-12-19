@@ -1,4 +1,4 @@
-// Cheering: rate limiting, the meter, applause hysteresis and crowd points.
+// Cheering: rate limiting, the meter and applause hysteresis (scoring: crowd-score.ts).
 import { CHEER_RULES } from "./config.ts";
 import { clamp, takeToken, type TokenBucket } from "./rules.ts";
 
@@ -63,28 +63,4 @@ export function applauseStep(
   const highSince = state.highSince ?? now;
   const on = now - highSince >= CHEER_RULES.applauseHoldMs;
   return { on, armed: true, highSince };
-}
-
-/**
- * Time-weighted average of the meter while the song was playing: each sample's level
- * weighted by how long it held. Paused time has no samples, so it doesn't count.
- */
-export function averageMeter(
-  samples: readonly { level: number; durationMs: number }[]
-): number {
-  const total = samples.reduce((n, s) => n + Math.max(0, s.durationMs), 0);
-  if (total === 0) return 0;
-  const weighted = samples.reduce(
-    (n, s) => n + clamp(s.level, 0, 1) * Math.max(0, s.durationMs),
-    0
-  );
-  return weighted / total;
-}
-
-/** Crowd points for a song (0..scoreMaxPoints): half breadth, half average intensity. */
-export function cheerPoints(distinctCheerers: number, averageLevel: number) {
-  const cap = CHEER_RULES.scoreDistinctCheerersCap;
-  const breadth = Math.min(Math.max(0, distinctCheerers), cap) / cap;
-  const intensity = clamp(averageLevel, 0, 1);
-  return CHEER_RULES.scoreMaxPoints * (0.5 * breadth + 0.5 * intensity);
 }

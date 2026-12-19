@@ -119,8 +119,6 @@ export const CHEER_RULES = {
   applauseHoldMs: 1_000,
   /** ...and can only start again after the meter has dropped below this. */
   applauseRearmLevel: 0.3,
-  scoreMaxPoints: 18,
-  scoreDistinctCheerersCap: 6,
   /**
    * The hype meter the TV shows: every tap during the song fills it (the singer's
    * too, paused or not), and so does each soundboard sound. Not part of the score.

@@ -608,9 +608,9 @@ All host only.
   hearts but don't feed the score meter or the score. The singer's own taps show hearts
   but never count toward the score. During the `song` phase, paused taps and the
   singer's own taps do fill the hype meter (below).
-- **Meter (score):** each counted tap adds 0.08. The meter decays with a 1.5 s half-life
-  and is capped at 1 (`meterStep`). It resets for each song. It only feeds the score;
-  the TV doesn't show it.
+- **Meter (applause):** each counted tap adds 0.08. The meter decays with a 1.5 s
+  half-life and is capped at 1 (`meterStep`). It resets for each song. It only drives
+  applause; the TV doesn't show it.
 - **Hype meter (shown on the TV):** every tap that arrives during the song on stage adds
   0.1, the singer's own too and whether or not the song is playing, and each soundboard
   sound let through adds as much as 4 taps. It decays like the meter (1.5 s half-life).
@@ -625,10 +625,10 @@ All host only.
 - **Applause** follows the score meter: it starts once that meter has stayed ≥ 0.7 for
   1 s. It stops when the meter drops below 0.7. It can start again only after the meter
   has dropped below 0.3 (`applauseStep`).
-- **Average meter** is weighted by time over the time the song was playing, sampled at
-  each tick (`averageMeter`). Paused time doesn't count.
-- **Cheer points** (0–18) = `18 × (0.5 × min(distinct cheerers, 6)/6 + 0.5 × average meter)`.
-  Distinct cheerers are guests with at least one counted tap, so never the singer.
+- **Counted taps per guest** feed the score (see [Scoring](#scoring)). A soundboard
+  sound let through during the song, playing, from anyone but the singer counts as 4 of
+  that guest's taps (`CROWD_SCORE.tapsPerSound`). The history row's `cheers` counts taps
+  only.
 
 ## Soundboard
 
@@ -691,11 +691,30 @@ guestId }`, not part of the snapshot). Only the main TV plays it, at the room vo
 
 ## Scoring
 
-Score = `0.6 × party + 25 × completion + cheer points`, minus 15 for a vote skip,
-rounded and clamped to 0–100. `party` (75–99) comes from a random generator seeded with
-a hash of the queue item id. The id is stored, so a song scores the same after a
-restart. The score maps to a grade through `gradeFor`. Host-skipped and failed songs
-have no rating.
+A song scores by how the crowd reacted, against how this party usually reacts
+(`crowd-score.ts`). Nothing is random: no reaction, no score.
+
+- **Reaction** = `Σ √(counted taps of each guest / minutes sung)` (`crowdReaction`).
+  Cheering at the same rate gives the same reaction however long the song is, and the
+  square root rewards a room of people cheering over one person hammering the button.
+  Minutes sung come from the server clock's position when the song ends, and a song
+  shorter than 1 minute counts as 1 minute, so a short song can't farm a high rate.
+- **Score** = `100 × (1 − 4^(−reaction / baseline))` (`crowdScore`), minus 15 for a vote
+  skip, rounded and clamped to 0–100. No reaction scores 0 (an F, with the message "No
+  cheers, no score!…"); a reaction at the baseline scores 75, twice the baseline 94,
+  half of it 50. The score maps to a grade through `gradeFor`; the message within a
+  grade is picked by a hash of the queue item id.
+- **Baseline** (`CrowdBaseline`: `{ songs, level }`, stored in SQLite meta as
+  `crowd_baseline`) starts at 8 for a new party (about two people tapping 16 times a
+  minute each) and never drops below 3. After each
+  scored song it moves toward that song's reaction (`crowdBaselineStep`): by
+  `1/(songs + 2)` for the first songs, then by a quarter. A song counts as at most 3×
+  the baseline. So in a loud party it takes more cheering to score well, in a quiet
+  one a few cheers go a long way, and a standout song still scores high without
+  sinking the next singer. Quiet songs pull it down too, and a song nobody reacted to moves it half as much as
+  the others, so a party can't easily drag it down. Ending the party resets it.
+- Host-skipped and failed songs, and Party DJ songs, have no rating and don't move the
+  baseline.
 
 ### Scores over REST
 
