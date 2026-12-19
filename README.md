@@ -118,6 +118,25 @@ code and the links:
 
 `KARAOKE_PORT=8080 ./scripts/install-ubuntu.sh` uses another port.
 
+### Day to day: `karaoke.sh`
+
+`./karaoke.sh` wraps the install and update scripts in one command:
+
+```bash
+./karaoke.sh start            # start (installs and builds the first time)
+./karaoke.sh stop             # stop; the party is kept
+./karaoke.sh restart          # restart; phones reconnect by themselves
+./karaoke.sh update           # git pull, rebuild here, self-test, restart
+./karaoke.sh update --image   # download the newest published image (scripts/update.sh)
+./karaoke.sh rollback         # back to the version before (again to undo)
+./karaoke.sh status           # running or not, version, links and rollback target
+./karaoke.sh logs             # follow the server log
+./karaoke.sh links            # phone, TV and host links with a QR code
+```
+
+It keeps the port the server already runs on, and `update` refuses to run over local
+changes to tracked files.
+
 ### Updating and rolling back
 
 Once it's installed, `scripts/update.sh` switches versions in about a minute. It
