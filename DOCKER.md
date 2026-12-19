@@ -24,7 +24,9 @@ links. `KARAOKE_PORT` changes the host port (default 3967). To update afterwards
 ```bash
 ./karaoke.sh start            # start (installs and builds the first time)
 ./karaoke.sh stop             # stop; the party is kept
-./karaoke.sh restart          # restart; phones reconnect by themselves
+./karaoke.sh restart          # restart; phones reconnect by themselves. If this
+                              # computer's Wi-Fi address changed, PUBLIC_URL in .env
+                              # is updated to it (only a saved 192.168.x/10.x/172.16-31.x one)
 ./karaoke.sh update           # git pull, rebuild here, self-test, restart
 ./karaoke.sh update --image   # download the newest published image (scripts/update.sh)
 ./karaoke.sh rollback         # back to the version before (again to undo)

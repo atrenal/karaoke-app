@@ -98,7 +98,8 @@ refresh_public_url() {
   port="${BASH_REMATCH[3]}"
   ip="$(lan_address)"
   { [ "$ip" != localhost ] && [ "$ip" != "$host" ]; } || return 1
-  sed -i -E "s|^([[:space:]]*(export[[:space:]]+)?PUBLIC_URL[[:space:]]*=).*|\\1http://$ip:$port|" .env
+  sed -i -E "s|^([[:space:]]*(export[[:space:]]+)?PUBLIC_URL[[:space:]]*=).*|\\1http://$ip:$port|" .env ||
+    die "Couldn't update PUBLIC_URL in .env. Set it to http://$ip:$port yourself."
   say "This computer's address changed ($host → $ip): PUBLIC_URL in .env now says http://$ip:$port"
 }
 
