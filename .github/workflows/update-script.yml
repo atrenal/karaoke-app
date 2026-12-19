@@ -9,6 +9,7 @@ on:
       - scripts/update.sh
       - scripts/test-update.sh
       - scripts/test-karaoke-sh.sh
+      - scripts/test-karaoke-public-url.sh
       - scripts/install-ubuntu.sh
       - karaoke.sh
       - scripts/lib/**
@@ -19,6 +20,7 @@ on:
       - scripts/update.sh
       - scripts/test-update.sh
       - scripts/test-karaoke-sh.sh
+      - scripts/test-karaoke-public-url.sh
       - scripts/install-ubuntu.sh
       - karaoke.sh
       - scripts/lib/**
@@ -42,7 +44,9 @@ jobs:
           fetch-depth: 20 # `update.sh list` reads recent commits on main
       - run: git fetch --depth=20 origin main
       - name: Shellcheck
-        run: shellcheck -x karaoke.sh scripts/test-karaoke-sh.sh scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh scripts/lib/public-url.sh
+        run: shellcheck -x karaoke.sh scripts/test-karaoke-sh.sh scripts/test-karaoke-public-url.sh scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh scripts/lib/public-url.sh
+      - name: PUBLIC_URL refresh in karaoke.sh
+        run: ./scripts/test-karaoke-public-url.sh
       - name: Update and rollback scenarios
         run: ./scripts/test-update.sh
       - name: karaoke.sh against a stand-in Docker
