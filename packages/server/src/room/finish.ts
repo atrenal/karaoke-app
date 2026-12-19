@@ -2,7 +2,7 @@
 // Each finish is one transaction, so a stop or crash can't leave a finished song
 // both in history and back in the queue.
 import {
-  completionFor,
+  crowdBaselineStep,
   isPartyDjItem,
   positionAt,
   type HistoryStatus,
@@ -19,12 +19,25 @@ const UNSCORED: ReadonlySet<HistoryStatus> = new Set([
   "failed",
 ]);
 
-/** How much of the song on stage was sung, by the server clock. 0 before it starts. */
-function completion(room: Room, item: QueueItem): number {
+/** How long the song on stage has been sung, in ms by the server clock. */
+function sungMs(room: Room, item: QueueItem): number {
   const { phase, clock } = room.state.phase;
   if (phase !== "song" || !clock) return 0;
-  const duration = item.track.durationSec;
-  return completionFor(positionAt(clock, room.now(), duration), duration);
+  return 1000 * positionAt(clock, room.now(), item.track.durationSec);
+}
+
+/** Scores the song against the party's baseline, then moves the baseline. */
+function rate(room: Room, item: QueueItem, reaction: number, status: string) {
+  const { state, deps } = room;
+  const rating = rateSong(
+    item.id,
+    reaction,
+    state.crowd,
+    status === "vote-skipped"
+  );
+  state.crowd = crowdBaselineStep(state.crowd, reaction);
+  deps.store.saveMeta(META_KEYS.crowdBaseline, JSON.stringify(state.crowd));
+  return rating;
 }
 
 /**
@@ -58,18 +71,11 @@ function record(
 export function finishCurrent(room: Room, status: HistoryStatus): void {
   const item = room.current();
   if (!item) return;
-  const crowd = room.cheering.result(item.id);
+  const crowd = room.cheering.result(item.id, sungMs(room, item));
   noteFinished(room, item, status);
-  const rating =
-    UNSCORED.has(status) || isPartyDjItem(item)
-      ? null
-      : rateSong(
-          item.id,
-          completion(room, item),
-          crowd.points,
-          status === "vote-skipped"
-        );
+  const scored = !UNSCORED.has(status) && !isPartyDjItem(item);
   room.deps.store.atomic(() => {
+    const rating = scored ? rate(room, item, crowd.reaction, status) : null;
     record(room, item, status, rating, crowd.taps);
     if (!rating) return room.startNext();
     room.scoredItem = item;

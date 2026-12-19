@@ -1,6 +1,7 @@
 import type {
   Announcement,
   Avatar,
+  CrowdBaseline,
   Download,
   HistoryEntry,
   LastScore,
@@ -57,6 +58,8 @@ export type RoomState = {
   /** Guests browse the song catalog. On unless the host turned it off. */
   songCatalog: boolean;
   lastScore: LastScore | null;
+  /** How this party usually reacts; songs score against it. Stored. */
+  crowd: CrowdBaseline;
   scoresVersion: number;
   /** In effect now: the host's setting, else the server default. */
   durations: { bumperMs: number; scoreMs: number };
@@ -122,6 +125,7 @@ export const META_KEYS = {
   autoplay: "autoplay",
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
+  crowdBaseline: "crowd_baseline",
   pinOff: "pin_off",
   queueLocked: "queue_locked",
 } as const;

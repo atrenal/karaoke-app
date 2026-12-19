@@ -4,7 +4,9 @@
 // clamped to sane defaults. A crash here would boot-loop a container on restart.
 import {
   PARTY_DJ,
+  CROWD_BASELINE_START,
   ColorSchema,
+  CrowdBaselineSchema,
   GuestIdSchema,
   LastScoreSchema,
   PHASE_DURATIONS_MS,
@@ -12,6 +14,7 @@ import {
   QueueItemSchema,
   RoomCodeSchema,
   normalizeAvatar,
+  type CrowdBaseline,
   type LastScore,
   type QueueItem,
 } from "@karaoke/shared";
@@ -25,6 +28,8 @@ export type RoomMeta = {
   muted: boolean;
   scoresVersion: number;
   lastScore: LastScore | null;
+  /** The party's crowd baseline; the start value when missing or malformed. */
+  crowdBaseline: CrowdBaseline;
   /** Host-set phase lengths; null means the server default. */
   bumperMs: number | null;
   scoreMs: number | null;
@@ -81,12 +86,16 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
   const lastScore = LastScoreSchema.safeParse(
     parseJson(raw.get(META_KEYS.lastScore))
   );
+  const crowd = CrowdBaselineSchema.safeParse(
+    parseJson(raw.get(META_KEYS.crowdBaseline))
+  );
   return {
     roomCode: code.success ? code.data : null,
     volume: volume === null ? 1 : Math.min(1, Math.max(0, volume)),
     muted: raw.get(META_KEYS.muted) === "true",
     scoresVersion: scores === null ? 0 : Math.max(0, Math.floor(scores)),
     lastScore: lastScore.success ? lastScore.data : null,
+    crowdBaseline: crowd.success ? crowd.data : { ...CROWD_BASELINE_START },
     bumperMs: phaseMs(raw.get(META_KEYS.bumperMs)),
     scoreMs: phaseMs(raw.get(META_KEYS.scoreMs)),
     approvalRequired: raw.get(META_KEYS.approvalRequired) === "true",
