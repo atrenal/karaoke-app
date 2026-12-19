@@ -58,6 +58,8 @@ chmod +x "$STUB/bin/"*
 export PATH="$STUB/bin:$PATH" KARAOKE_WAIT_SECONDS=4
 unset KARAOKE_PORT PUBLIC_URL KARAOKE_UPDATE_ANY_BRANCH
 
+git() { command git -c user.email=test@example.com -c user.name=test "$@"; }
+
 # The app: karaoke.sh and its library in a git clone of a local "origin", with
 # install and update scripts that only say they ran.
 git init -q -b main "$WORK/origin"
@@ -69,7 +71,6 @@ for s in install-ubuntu update; do
   printf '#!/bin/sh\necho "RAN %s.sh $* port=${KARAOKE_PORT:-}"\n' "$s" >"$WORK/origin/scripts/$s.sh"
   chmod +x "$WORK/origin/scripts/$s.sh"
 done
-git() { command git -c user.email=test@example.com -c user.name=test "$@"; }
 git -C "$WORK/origin" add -A
 git -C "$WORK/origin" commit -qm initial
 git clone -q "$WORK/origin" "$APP"
