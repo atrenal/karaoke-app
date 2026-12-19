@@ -21,14 +21,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SERVICE=karaoke-party
 
-say() { printf '\n\033[1;35m==>\033[0m %s\n' "$*"; }
-die() { printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+# Colours only on a terminal, so logs and pipes get plain text.
+say() { if [ -t 1 ]; then printf '\n\033[1;35m==>\033[0m %s\n' "$*"; else printf '\n==> %s\n' "$*"; fi; }
+die() {
+  if [ -t 2 ]; then printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; else printf '\nError: %s\n' "$*" >&2; fi
+  exit 1
+}
 
-# env_file_value, lan_address (PUBLIC_URL for the TV's QR code).
 # shellcheck source=scripts/lib/public-url.sh
 . scripts/lib/public-url.sh
 
-# The command list at the top of this file.
 usage() {
   awk 'NR >= 5 && /^#$/ { exit } NR >= 5 { sub(/^# ?/, ""); print }' "$0"
 }
