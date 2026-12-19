@@ -63,8 +63,8 @@ Do all of these before you share the link.
    ADMIN_PIN_HASH='scrypt$16384$8$1$...'
    ```
 
-   Then restart the server (`start-windows.cmd` on Windows, `./scripts/update.sh` or
-   `docker compose up -d` elsewhere). The PIN can't be changed from the app after this,
+   Then restart the server (`start-windows.cmd` on Windows, `./karaoke.sh restart` on
+   Linux, `docker compose up -d` elsewhere). The PIN can't be changed from the app after this,
    only by changing `.env`, and nobody can switch **Ask for the host PIN** off, which
    would otherwise let anyone with the room code open host controls.
 

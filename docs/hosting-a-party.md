@@ -28,8 +28,9 @@ Pick the one that matches the computer:
 
 - **Windows:** double-click `start-windows.cmd` in the app's folder. See
   [Running it on Windows](windows.md) if this is the first time.
-- **Ubuntu:** run `./scripts/install-ubuntu.sh` (see the
-  [README](../README.md#quick-start-on-ubuntu)).
+- **Linux:** run `./karaoke.sh start` in the app's folder. On Ubuntu and Debian it
+  installs Docker the first time (see the
+  [README](../README.md#day-to-day-karaokesh)).
 - **Anything else with Docker:** `docker compose up -d --build`, with `PUBLIC_URL`
   set as [DOCKER.md](../DOCKER.md#quick-start) explains.
 
@@ -209,8 +210,8 @@ standing next to the TV anyway.
   [Windows troubleshooting](windows.md#if-phones-cant-connect) or, on Ubuntu,
   `sudo ufw allow 3967/tcp`.
 - **The QR code opens the wrong address.** The server computer got a new address from
-  the router. On Windows, run `start-windows.cmd` again and it picks up the new one.
-  Elsewhere, fix `PUBLIC_URL` in `.env` and restart. Reserving the computer's address
+  the router. Run `start-windows.cmd` again on Windows, or `./karaoke.sh restart` on Linux,
+  and it picks up the new one. Elsewhere, fix `PUBLIC_URL` in `.env` and restart. Reserving the computer's address
   in your router stops this from happening.
 - **A YouTube song gets skipped straight away.** Some video owners don't allow their
   videos to play outside YouTube. Ask the guest to try a different karaoke version.
@@ -236,4 +237,4 @@ doesn't work when the server's settings pin the code with `ROOM_CODE`.)
 
 You can leave the server running, or stop it: on Windows, stop the `karaoke-party`
 container in Docker Desktop (or run `docker compose stop` in the app's folder); on
-Ubuntu, `docker compose stop`. It starts again by itself the next time Docker does.
+Linux, `./karaoke.sh stop`. It starts again by itself the next time Docker does.

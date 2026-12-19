@@ -24,7 +24,7 @@ A karaoke party app. Guests queue songs from a phone web UI, the TV shows who's 
 | Song catalog (index, search, builder)    | `packages/server/src/catalog/songlist*.ts`, `scripts/song-catalog/`, `catalog/`, `docs/SONG-CATALOG.md` |
 | YouTube player on the TV                 | `src/components/tv/YouTubeLayer.tsx`, `src/party/youtube.ts`                                            |
 | Demo song (audio, timed lyrics)          | `public/demo/`, `src/party/demoSong.ts`, `src/components/tv/DemoAudio.tsx`                              |
-| Ubuntu install and self-test             | `scripts/install-ubuntu.sh`, `scripts/self-test.mjs`                                                    |
+| Ubuntu install, `karaoke.sh`, self-test  | `scripts/install-ubuntu.sh`, `karaoke.sh`, `scripts/self-test.mjs`                                      |
 | Windows start (double-click)             | `start-windows.cmd`, `scripts/start-windows.ps1`                                                        |
 | User guides (hosting, Windows, internet) | `docs/` (screenshots in `docs/images/`)                                                                 |
 | HTTP routes (`/healthz`, catalog search) | `packages/server/src/http/`                                                                             |
