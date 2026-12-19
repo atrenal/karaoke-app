@@ -117,6 +117,15 @@ export const SetAutoDjSchema = z.object({
 });
 
 /**
+ * Host only. Music between songs: the main TV plays music through the score and
+ * "next up" screens (and for a while in the lobby after a song).
+ */
+export const SetGapMusicSchema = z.object({
+  actionId: ActionIdSchema,
+  on: z.boolean(),
+});
+
+/**
  * Host only. A song from the party's history (its queue item id there) joins the
  * queue again for the same singer: at its fair place, or next.
  */
@@ -250,6 +259,7 @@ export type SetApproval = z.infer<typeof SetApprovalSchema>;
 export type ApproveSong = z.infer<typeof ApproveSongSchema>;
 export type SetAutoplay = z.infer<typeof SetAutoplaySchema>;
 export type SetAutoDj = z.infer<typeof SetAutoDjSchema>;
+export type SetGapMusic = z.infer<typeof SetGapMusicSchema>;
 export type RequeueSong = z.infer<typeof RequeueSongSchema>;
 export type Playback = z.infer<typeof PlaybackSchema>;
 export type Skip = z.infer<typeof SkipSchema>;

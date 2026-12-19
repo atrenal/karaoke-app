@@ -20,6 +20,7 @@ import {
   StoppedScreen,
 } from "./PhaseScreens";
 import { CrowdLayer } from "./CrowdLayer";
+import { GapMusicPlayer } from "./GapMusic";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { SoundboardPlayer } from "./SoundboardPlayer";
@@ -193,6 +194,7 @@ export function TvApp() {
       </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       <SoundboardPlayer sounds={connection.sounds} snapshot={snapshot} />
+      <GapMusicPlayer snapshot={snapshot} serverNow={serverNow} />
       <AnnouncementBanner snapshot={snapshot} />
       <IdentifyOverlay events={connection.identify} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}

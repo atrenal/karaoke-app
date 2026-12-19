@@ -174,6 +174,8 @@ export const RoomSnapshotSchema = z.object({
     autoDj: z.boolean(),
     /** Guests can play soundboard sounds on the TV. Off by default. */
     soundboard: z.boolean(),
+    /** The main TV plays music between songs. On by default. */
+    gapMusic: z.boolean(),
     /** Guests browse the song catalog; "unavailable" when the server has no catalog file. */
     songCatalog: z.enum(SONG_CATALOG_RULE),
   }),

@@ -46,6 +46,7 @@ export type RoomMeta = {
   queueLocked: boolean;
   /** On unless the host turned it off. */
   autoDj: boolean;
+  gapMusic: boolean;
   /** On unless the host turned it off. */
   songCatalog: boolean;
 };
@@ -108,6 +109,7 @@ export function readMeta(raw: Map<string, string>): RoomMeta {
     soundboard: raw.get(META_KEYS.soundboard) === "true",
     queueLocked: raw.get(META_KEYS.queueLocked) === "true",
     autoDj: raw.get(META_KEYS.autoDj) !== "false",
+    gapMusic: raw.get(META_KEYS.gapMusic) !== "false",
     songCatalog: raw.get(META_KEYS.songCatalog) !== "false",
   };
 }

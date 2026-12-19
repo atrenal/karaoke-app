@@ -112,6 +112,7 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       autoplay: true,
       autoDj: true,
       soundboard: false,
+      gapMusic: true,
       songCatalog: "unavailable",
       ...rules,
     },
