@@ -64,6 +64,23 @@ describe("HostAuth", () => {
     return { db, auth };
   }
 
+  it("keeps the PIN on while ADMIN_PIN_HASH is set", async () => {
+    const auth = new HostAuth(openDb(":memory:"), await hashPin("2468"));
+    expect(auth.setPinRequired(false, null)).toMatchObject({
+      code: "PIN_ALREADY_SET",
+    });
+    expect(auth.pinRequired()).toBe(true);
+  });
+
+  it("skips the PIN while it is off only for a screen in the room", async () => {
+    const { auth } = await withPin();
+    expect(auth.setPinRequired(false, null).ok).toBe(true);
+    expect((await auth.unlock(undefined, "c", T0, true)).ok).toBe(true);
+    expect(await auth.unlock(undefined, "c", T0, false)).toMatchObject({
+      code: "BAD_PIN",
+    });
+  });
+
   it("needs a PIN before anyone can unlock", async () => {
     const auth = new HostAuth(openDb(":memory:"), null);
     expect(auth.pinSet()).toBe(false);

@@ -3,7 +3,7 @@
 // Wi-Fi blip). After it, the mirror connected longest takes over, so a TV that was
 // reloaded (and rejoined as a mirror before its old connection timed out) doesn't
 // stay a silent mirror. With no TV left the room pauses. A host can make any TV
-// main at any time with tv-claim. Each TV gets a number (its on-screen label, the
+// main at any time with tv-claim, or remove one with kick-tv. Each TV gets a number (its on-screen label, the
 // lowest one free) and a public id, so a host's screen can name it.
 import { randomId, type TvScreen } from "@karaoke/shared";
 import type { Clock } from "./types.ts";
@@ -96,6 +96,25 @@ export class TvRoles {
       if (this.main === null) this.graceOver();
     }, graceMs);
     this.options.onChange();
+  }
+
+  /**
+   * The host removed this TV: no grace period, since it won't be back. A mirror
+   * takes over at once, or the room pauses.
+   */
+  kicked(clientId: string): void {
+    const wasMain = this.main === clientId;
+    const at = this.connected.findIndex(t => t.clientId === clientId);
+    if (at >= 0) this.connected.splice(at, 1);
+    if (!wasMain) return this.options.onChange();
+    this.main = null;
+    this.clearGrace();
+    this.graceOver();
+  }
+
+  /** The TV's number, if it is connected. */
+  numberOf(clientId: string): number | null {
+    return this.connected.find(t => t.clientId === clientId)?.number ?? null;
   }
 
   /** The main TV didn't come back: a mirror takes over, or the room pauses. */

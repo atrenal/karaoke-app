@@ -76,3 +76,20 @@ Feature: Host queue controls
     Then "Alice" sees "Neon Nights" waiting for approval
     When the host approves "Neon Nights"
     Then the TV shows "Neon Nights" coming up
+
+  Scenario: The host announces something and calls last call
+    Given the TV is open
+    And "Alice" has joined the party
+    And the host has unlocked the host page
+    When the host opens the "Party" tab
+    And the host announces "Pizza's here"
+    Then the TV shows the announcement "Pizza's here"
+    When the host closes the queue
+    Then "Alice" sees that the queue is closed
+
+  Scenario: The host disconnects a TV
+    Given the TV is open
+    And the host has unlocked the host page
+    When the host opens the "TVs & hosts" tab
+    And the host disconnects TV 1
+    Then the TV says the host disconnected it

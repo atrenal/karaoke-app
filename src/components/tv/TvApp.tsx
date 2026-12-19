@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import {
   CLIENT_EVENTS,
   type PlaybackReport,
@@ -10,6 +10,7 @@ import { ScreenSetup } from "@/components/host/ScreenSetup";
 import { StatusScreen } from "@/components/phone/StatusScreen";
 import { useParty, useServerNow } from "@/party/PartyProvider";
 import { useRoomLink } from "@/party/useRoomLink";
+import type { PartyConnection, PartyState } from "@/party/connection";
 import { useJoinAddressRefresh, useJoinLink } from "@/party/joinAddress";
 import {
   BumperScreen,
@@ -23,6 +24,7 @@ import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
 import { SoundboardPlayer } from "./SoundboardPlayer";
 import { TvHostPanel } from "./TvHostPanel";
+import { AnnouncementBanner, IdentifyOverlay, RemovedTv } from "./TvOverlays";
 import { LocalVideoLayer } from "./LocalVideoLayer";
 import { YouTubeLayer } from "./YouTubeLayer";
 
@@ -112,6 +114,27 @@ function CornerJoin({ roomCode }: { roomCode: string }) {
   );
 }
 
+/** Before the party shows: outdated, removed by the host, or setting up. */
+function notShowing(
+  connection: PartyConnection | null,
+  state: PartyState
+): ReactElement | null {
+  if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
+  if (!connection) return null;
+  if (state.status === "removed") {
+    return <RemovedTv onReconnect={connection.rejoin} />;
+  }
+  if (state.status !== "needs-setup") return null;
+  return (
+    <ScreenSetup
+      connection={connection}
+      screen="tv"
+      error={state.setupError}
+      busy={false}
+    />
+  );
+}
+
 export function TvApp() {
   const { connection, state } = useParty();
   const serverNow = useServerNow(250);
@@ -120,17 +143,8 @@ export function TvApp() {
   useRoomLink(snapshot?.roomCode);
   useJoinAddressRefresh(state.connected);
 
-  if (state.status === "outdated") return <StatusScreen kind="outdated" dark />;
-  if (connection && state.status === "needs-setup") {
-    return (
-      <ScreenSetup
-        connection={connection}
-        screen="tv"
-        error={state.setupError}
-        busy={false}
-      />
-    );
-  }
+  const notJoined = notShowing(connection, state);
+  if (notJoined) return notJoined;
   if (!connection || !snapshot) return <StatusScreen kind="connecting" dark />;
   const phase = snapshot.phase.phase;
   const ownNumber = snapshot.tvs.find(t => t.you)?.number;
@@ -179,6 +193,8 @@ export function TvApp() {
       </div>
       <CrowdLayer ticks={connection.ticks} snapshot={snapshot} />
       <SoundboardPlayer sounds={connection.sounds} snapshot={snapshot} />
+      <AnnouncementBanner snapshot={snapshot} />
+      <IdentifyOverlay events={connection.identify} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {/* Hidden until focused: a remote's arrow keys reach it, then OK opens the panel. */}
       <button
