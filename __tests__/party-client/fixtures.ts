@@ -87,6 +87,8 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
     scoresVersion: 0,
     download: null,
     tvs: [],
+    hosts: [],
+    announcement: null,
     you: {
       guestId: null,
       screen: "tv",
@@ -99,6 +101,8 @@ export function snapshot(over: SnapshotOver = {}): RoomSnapshot {
       perSingerLimit: 3,
       comingSoonCount: 3,
       pinSet: false,
+      pinRequired: true,
+      queueLocked: false,
       approvalRequired: false,
       videoFallback: "unavailable",
       videoCacheBytes: 0,

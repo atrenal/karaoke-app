@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Avatar,
   Download,
   HistoryEntry,
@@ -51,6 +52,10 @@ export type RoomState = {
   soundboard: boolean;
   /** The main TV plays music between songs (gap-music.ts). Stored. */
   gapMusic: boolean;
+  /** Last call: guests can't add songs (admin-commands.ts). Stored. */
+  queueLocked: boolean;
+  /** The host's message on the TVs. Memory only. */
+  announcement: Announcement | null;
   /** Guests browse the song catalog. On unless the host turned it off. */
   songCatalog: boolean;
   lastScore: LastScore | null;
@@ -94,8 +99,8 @@ export type RoomStore = {
   /** A finished song by its queue item id, or null. */
   findHistory(queueItemId: string): HistoryEntry | null;
   saveMeta(key: MetaKey, value: string): void;
-  /** Ends every current guest: kept for history, not loaded again. */
-  retireGuests(at: number): void;
+  /** Ends every current guest, or just guestId: kept for history, not loaded again. */
+  retireGuests(at: number, guestId?: string): void;
 };
 
 export const META_KEYS = {
@@ -120,6 +125,8 @@ export const META_KEYS = {
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
   gapMusic: "gap_music",
+  pinOff: "pin_off",
+  queueLocked: "queue_locked",
 } as const;
 export type MetaKey = (typeof META_KEYS)[keyof typeof META_KEYS];
 

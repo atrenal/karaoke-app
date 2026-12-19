@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SONG_CATALOG, type SongListEntry } from "@karaoke/shared";
-import { fetchSongList, songDetails } from "@/party/songlist";
+import {
+  CATALOG_DEBOUNCE_MS,
+  fetchSongList,
+  songDetails,
+} from "@/party/songlist";
 import { SongFilters, describeFilters, type Filters } from "./SongFilters";
 
-const DEBOUNCE_MS = 250;
 const PAGE = SONG_CATALOG.limitDefault;
 
 type Page = {
@@ -49,7 +52,10 @@ function useSongPages(query: string, filters: Filters) {
   useEffect(() => {
     const gen = ++generation.current;
     setBusy(true);
-    const timer = setTimeout(() => void load(0, gen), query ? DEBOUNCE_MS : 0);
+    const timer = setTimeout(
+      () => void load(0, gen),
+      query ? CATALOG_DEBOUNCE_MS : 0
+    );
     return () => clearTimeout(timer);
     // load reads query and filters, which are the dependencies.
   }, [query, filters.lang, filters.decade]);

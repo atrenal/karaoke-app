@@ -47,8 +47,9 @@ export const JoinResultSchema = z.object({
   guestToken: GuestTokenSchema.nullable(),
   isHost: z.boolean(),
   /**
-   * Returned only when this join made a new phone guest the party's host: the
-   * first guest to join while no PIN is set and nobody holds host rights.
+   * Returned only when this join granted host rights: to a new phone guest, the
+   * first to join while no PIN is set and nobody holds host rights; to a TV or
+   * admin screen while the host has turned the PIN off.
    */
   hostToken: HostTokenSchema.nullable(),
 });
@@ -198,7 +199,8 @@ export const PlaybackReportSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const HostUnlockSchema = z.object({ pin: PinSchema });
+/** pin may be left out only while the host has turned the PIN off. */
+export const HostUnlockSchema = z.object({ pin: PinSchema.optional() });
 export const HostUnlockResultSchema = z.object({
   hostToken: HostTokenSchema,
   expiresAt: z.number().int(),

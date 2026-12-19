@@ -139,6 +139,11 @@ function tvChecks(s: RoomSnapshot): Check[] {
       "a TV sees itself in tvs, with its own role",
     ],
     [isHost || s.tvs.length === mine.length, "only hosts see other TVs"],
+    [isHost || s.hosts.length === 0, "only hosts see the host list"],
+    [
+      !isHost || s.hosts.filter(h => h.you).length <= 1,
+      "a host is at most one entry in the host list",
+    ],
   ];
 }
 

@@ -1,26 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeftIcon,
-  MagnifyingGlassIcon,
-  PlayCircleIcon,
-} from "@heroicons/react/24/outline";
-import {
-  CATALOG_SEARCH,
-  type SongListEntry,
-  type Track,
-} from "@karaoke/shared";
+import { ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
+import { type SongListEntry, type Track } from "@karaoke/shared";
 import {
   groupByArtist,
   searchCatalog,
   type ArtistGroup,
 } from "@/party/catalog";
 import { isDemoTrack } from "@/party/demoSong";
+import { filterTracks, sortSongs } from "@/party/sort";
 import { catalogQuery } from "@/party/songlist";
+import { AllSongs, SearchResults } from "./SearchResults";
 import { SongCatalog } from "./SongCatalog";
 import { SongPicker } from "./SongPicker";
+import {
+  SortButton,
+  SortPanel,
+  useSortChoice,
+  type SortChoice,
+} from "./SortMenu";
 import { TrackRow } from "./TrackRow";
+import { SearchBox } from "./SearchSuggestions";
 import { YouTubeSearch } from "./YouTubeSearch";
 
 const DEBOUNCE_MS = 250;
@@ -124,30 +125,30 @@ export function CatalogBrowser({
 }: CatalogBrowserProps) {
   const [query, setQuery] = useState("");
   const [song, setSong] = useState<SongListEntry | null>(null);
+  const sorting = useSortChoice();
 
   return (
     <div className="pb-8">
-      <div className="p-4 bg-white border-b border-gray-200">
-        <label className="relative block">
-          <span className="sr-only">Search songs</span>
-          <MagnifyingGlassIcon
-            className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
-            aria-hidden
+      <SearchBox
+        query={query}
+        onQuery={text => {
+          setQuery(text);
+          setSong(null);
+        }}
+        songCatalog={songCatalog}
+        onPickSong={setSong}
+        flush={sorting.open}
+        accessory={
+          <SortButton
+            open={sorting.open}
+            active={sorting.active}
+            onToggle={sorting.toggle}
           />
-          <input
-            data-testid="search-input"
-            type="search"
-            value={query}
-            onChange={e => {
-              setQuery(e.target.value);
-              setSong(null);
-            }}
-            placeholder="Search songs, or paste a YouTube link"
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-gray-900 placeholder-gray-500"
-            maxLength={CATALOG_SEARCH.queryMax}
-          />
-        </label>
-      </div>
+        }
+      />
+      {sorting.open && (
+        <SortPanel value={sorting.choice} onChange={sorting.setChoice} />
+      )}
       {song && (
         <SongPicker
           song={song}
@@ -164,6 +165,7 @@ export function CatalogBrowser({
           keylessSearch={keylessSearch}
           songCatalog={songCatalog}
           onPickSong={setSong}
+          sorting={sorting.choice}
         />
       </div>
     </div>
@@ -176,6 +178,7 @@ type ResultsProps = {
   keylessSearch: boolean;
   songCatalog: boolean;
   onPickSong(song: SongListEntry): void;
+  sorting: SortChoice;
 };
 
 function CatalogResults({
@@ -184,17 +187,24 @@ function CatalogResults({
   keylessSearch,
   songCatalog,
   onPickSong,
+  sorting: { sort, filter },
 }: ResultsProps) {
   // The artist picked while browsing; a new query leaves it.
   const [pick, setPick] = useState<{ query: string; name: string } | null>(
     null
   );
   const { tracks, error } = useCatalog(query);
-  const artists = useMemo(() => groupByArtist(tracks ?? []), [tracks]);
+  const shown = useMemo(
+    () => sortSongs(filterTracks(tracks ?? [], filter), sort),
+    [tracks, filter, sort]
+  );
+  const artists = useMemo(() => groupByArtist(shown), [shown]);
   const picked =
     pick?.query === query ? artists.find(a => a.name === pick.name) : undefined;
   const demo = query ? undefined : tracks?.find(isDemoTrack);
   const catalogText = catalogQuery(query);
+  /** Browsing with a song sort lists every song instead of the artists. */
+  const flat = !query && sort !== "match" && sort !== "artist";
   return (
     <>
       {error && (
@@ -204,18 +214,12 @@ function CatalogResults({
       )}
       {!tracks && !error && <p className="p-4 text-gray-500">Loading songs…</p>}
       {tracks && query && (
-        <ul data-testid="search-results">
-          {tracks.length === 0 && (
-            <li data-testid="no-results" className="p-4 text-gray-500">
-              {songCatalog
-                ? `No ready-to-play songs match “${query}”`
-                : `No songs match “${query}”`}
-            </li>
-          )}
-          {tracks.map(t => (
-            <TrackRow key={t.id} track={t} onAdd={onAdd} />
-          ))}
-        </ul>
+        <SearchResults
+          found={tracks.length}
+          shown={shown}
+          onAdd={onAdd}
+          songCatalog={songCatalog}
+        />
       )}
       {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
       {songCatalog && !picked && catalogText !== null && (
@@ -229,7 +233,8 @@ function CatalogResults({
           keyless={keylessSearch}
         />
       )}
-      {tracks && !query && !picked && (
+      {tracks && flat && !picked && <AllSongs tracks={shown} onAdd={onAdd} />}
+      {tracks && !query && !picked && !flat && (
         <ArtistList
           artists={artists}
           onPick={name => setPick({ query, name })}

@@ -2,7 +2,7 @@
 // answer, and which join failures send a phone back to the join form.
 import { ERROR_CODES, fail } from "@karaoke/shared";
 import type { PartyStore } from "./storage";
-import type { PartyEnv } from "./types";
+import type { PartyEnv, PartyState } from "./types";
 
 export const NO_ANSWER = fail(
   ERROR_CODES.INTERNAL,
@@ -57,4 +57,20 @@ export async function reloadOnce(
   store.reloadedFor.set(server);
   env.reload();
   return true;
+}
+
+/** The state after a refused join: setup form, "update needed", or keep trying. */
+export async function afterJoinFailure(
+  store: PartyStore,
+  env: Pick<PartyEnv, "serverContract" | "reload">,
+  reply: { code: string; message: string },
+  sentRoomCode: boolean
+): Promise<Partial<PartyState> | null> {
+  const { code, message } = reply;
+  if (code === ERROR_CODES.CONTRACT_MISMATCH) {
+    return (await reloadOnce(store, env)) ? null : { status: "outdated" };
+  }
+  return forgetAfterJoinFailure(store, code, sentRoomCode)
+    ? { status: "needs-setup", setupError: message }
+    : { status: "connecting", notice: message };
 }
