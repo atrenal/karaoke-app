@@ -8,7 +8,10 @@ on:
     paths:
       - scripts/update.sh
       - scripts/test-update.sh
+      - scripts/test-karaoke-sh.sh
+      - scripts/test-karaoke-public-url.sh
       - scripts/install-ubuntu.sh
+      - karaoke.sh
       - scripts/lib/**
       - docker-compose.yml
       - .github/workflows/update-script.yml
@@ -16,7 +19,10 @@ on:
     paths:
       - scripts/update.sh
       - scripts/test-update.sh
+      - scripts/test-karaoke-sh.sh
+      - scripts/test-karaoke-public-url.sh
       - scripts/install-ubuntu.sh
+      - karaoke.sh
       - scripts/lib/**
       - docker-compose.yml
       - .github/workflows/update-script.yml
@@ -38,6 +44,44 @@ jobs:
           fetch-depth: 20 # `update.sh list` reads recent commits on main
       - run: git fetch --depth=20 origin main
       - name: Shellcheck
-        run: shellcheck -x scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh scripts/lib/public-url.sh
+        run: shellcheck -x karaoke.sh scripts/test-karaoke-sh.sh scripts/test-karaoke-public-url.sh scripts/update.sh scripts/test-update.sh scripts/install-ubuntu.sh scripts/lib/public-url.sh
+      - name: PUBLIC_URL refresh in karaoke.sh
+        run: ./scripts/test-karaoke-public-url.sh
       - name: Update and rollback scenarios
         run: ./scripts/test-update.sh
+      - name: karaoke.sh against a stand-in Docker
+        run: ./scripts/test-karaoke-sh.sh
+
+  # karaoke.sh on a real Docker: first start (build, self-test), then stop, start,
+  # restart, links and logs, with the party kept throughout.
+  karaoke-sh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: First start builds, self-tests and starts
+        run: ./karaoke.sh start
+      - name: Status and links
+        run: |
+          ./karaoke.sh status | tee status.txt
+          grep -q '^==> Running:' status.txt
+          ./karaoke.sh links | tee links.txt
+          grep -q '/tv?room=[A-Z]\{4\}' links.txt
+      - name: Stop
+        run: |
+          ./karaoke.sh stop
+          ./karaoke.sh status | tee status.txt
+          grep -q 'Stopped' status.txt
+      - name: Start again and restart keep the room
+        run: |
+          ./karaoke.sh start
+          ./karaoke.sh restart
+          ./karaoke.sh links | tee links-after.txt
+          diff <(grep '^  Room:' links.txt) <(grep '^  Room:' links-after.txt)
+      - name: Logs
+        run: |
+          timeout 5 ./karaoke.sh logs 20 >logs.txt || true
+          grep -q 'room code' logs.txt
+      - name: Clean up
+        if: always()
+        run: docker compose down -v || true

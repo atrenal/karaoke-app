@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { Playback } from "@karaoke/shared";
+import {
+  CROWD_BASELINE_START,
+  crowdReaction,
+  type Playback,
+} from "@karaoke/shared";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
 import {
   hostSkip,
@@ -188,21 +192,28 @@ describe("main TV playback reports", () => {
     expect(room.state.phase.clock).toBe(before);
   });
 
-  it("scores an early 'ended' by how far the server clock got", () => {
+  it("scores an early 'ended' per minute of how far the server clock got", () => {
     const { room, clock } = singing();
+    const bob = guest(room, "Bob");
     const id = room.state.phase.currentItemId!;
+    room.cheering.receive(bob, { counts: { "🔥": 25 } });
     clock.advance(LONG.durationSec * 500);
     report(room, { kind: "ended" });
     expect(room.state.phase.phase).toBe("score");
-    expect(room.state.lastScore?.rating).toEqual(rateSong(id, 0.5, 0, false));
+    const reaction = crowdReaction([25], LONG.durationSec * 500);
+    expect(room.state.lastScore?.rating).toEqual(
+      rateSong(id, reaction, CROWD_BASELINE_START, false)
+    );
   });
 
-  it("counts the last few seconds as the whole song", () => {
+  it("gives a song nobody cheered no score", () => {
     const { room, clock } = singing();
-    const id = room.state.phase.currentItemId!;
     clock.advance((LONG.durationSec - 3) * 1000);
     report(room, { kind: "ended" });
-    expect(room.state.lastScore?.rating).toEqual(rateSong(id, 1, 0, false));
+    expect(room.state.lastScore?.rating).toMatchObject({
+      score: 0,
+      grade: "F",
+    });
   });
 
   it("records an 'error' as failed and unscored, with no retry", () => {
