@@ -26,8 +26,8 @@ Three screens, all served by one process:
   whole night, with screenshots.
 - [Running it on Windows](docs/windows.md): Docker Desktop and the double-click start
   script.
-- [Letting people join over the internet](docs/internet-access.md): what to lock down
-  first, then Tailscale or a Cloudflare tunnel.
+- [Letting people join from outside your home](docs/internet-access.md): what to lock
+  down first, then a private Tailscale share.
 
 ## Song catalog
 

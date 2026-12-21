@@ -20,7 +20,7 @@ itself. Your room code won't be `KRAB` and your guests will have better names.
 - **Phones** for your guests. Nothing to install; they just open a web page.
 
 Want people outside your home to join? That's a separate setup, in
-[Letting people join over the internet](internet-access.md). Read it before you try.
+[Letting people join from outside your home](internet-access.md). Read it before you try.
 
 ## 1. Start the server
 
@@ -220,7 +220,7 @@ standing next to the TV anyway.
 - **Someone else is running the show.** On **TVs & hosts**, remove their device from
   the host list. If they know your PIN, the app has no button to change it: whoever
   runs the server sets a new one with `ADMIN_PIN_HASH`, as in
-  [the internet guide](internet-access.md#lock-it-down-first), and restarts it.
+  [the remote guests guide](internet-access.md#lock-it-down-first), and restarts it.
 - **Something else broke.** On the host page's Party tab, tap **Copy logs** and paste
   the report somewhere safe. It has what the server and every screen saw, with PINs and
   codes hidden.
