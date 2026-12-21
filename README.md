@@ -20,6 +20,15 @@ Three screens, all served by one process:
    stop, seek, volume and mute, reorder or remove queued songs, and see who's in
    the party.
 
+## Guides
+
+- [Hosting a karaoke party](docs/hosting-a-party.md): a step-by-step walkthrough of a
+  whole night, with screenshots.
+- [Running it on Windows](docs/windows.md): Docker Desktop and the double-click start
+  script.
+- [Letting people join from outside your home](docs/internet-access.md): what to lock
+  down first, then a private Tailscale share.
+
 ## Song catalog
 
 The phone's song search also browses a catalog of popular songs from 1980 to now,
@@ -94,6 +103,24 @@ switch the catalog off in Party settings. See
   sides. [`packages/shared/CONTRACT.md`](packages/shared/CONTRACT.md) describes it.
 
 ## Running it
+
+### Before you start
+
+- **Docker.** The party runs in Docker: Docker Desktop on Windows and macOS, Docker
+  Engine on Linux (the Ubuntu script installs it for you).
+- **One network.** The server, the TV and the phones must be on the same Wi-Fi or
+  router. Guest Wi-Fi, mobile data and VPNs keep phones out. To let people join from
+  elsewhere, see [docs/internet-access.md](docs/internet-access.md).
+- **A browser on the TV** (Chrome works best) and speakers connected to it.
+
+### Quick start on Windows
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it
+once, then download this repository (**Code > Download ZIP**, then Extract All) and
+double-click **`start-windows.cmd`**. It finds your Wi-Fi address, downloads the
+server, starts it, prints the links and opens the TV screen. Run it again to update.
+The script is new and not yet tested on a real Windows PC (beta). Details,
+troubleshooting and the manual route are in [docs/windows.md](docs/windows.md).
 
 ### Quick start on Ubuntu
 
