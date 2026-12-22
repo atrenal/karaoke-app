@@ -51,6 +51,8 @@ export type RoomState = {
   autoDj: boolean;
   /** Guests may play soundboard sounds on the TV. */
   soundboard: boolean;
+  /** The main TV plays music between songs (gap-music.ts). Stored. */
+  gapMusic: boolean;
   /** Last call: guests can't add songs (admin-commands.ts). Stored. */
   queueLocked: boolean;
   /** The host's message on the TVs. Memory only. */
@@ -125,6 +127,7 @@ export const META_KEYS = {
   autoplay: "autoplay",
   heldByHost: "held_by_host",
   autoDj: "auto_dj",
+  gapMusic: "gap_music",
   crowdBaseline: "crowd_baseline",
   pinOff: "pin_off",
   queueLocked: "queue_locked",

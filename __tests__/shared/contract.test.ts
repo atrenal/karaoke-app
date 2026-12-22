@@ -292,6 +292,7 @@ describe("snapshots", () => {
         autoplay: true,
         autoDj: true,
         soundboard: false,
+        gapMusic: true,
         songCatalog: "unavailable",
       },
     };

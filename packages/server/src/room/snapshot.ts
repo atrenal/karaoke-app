@@ -142,6 +142,7 @@ export function buildSnapshot(
       autoplay: state.autoplay,
       autoDj: state.autoDj,
       soundboard: state.soundboard,
+      gapMusic: state.gapMusic,
       songCatalog: !deps.songList?.available
         ? "unavailable"
         : state.songCatalog

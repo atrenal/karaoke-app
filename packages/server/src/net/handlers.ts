@@ -36,6 +36,7 @@ import { requeueSong } from "../room/requeue.ts";
 import { endParty, setDurations } from "../room/party-commands.ts";
 import { sendShoutOut } from "../room/shout-outs.ts";
 import { setSongCatalog, setSoundboard } from "../room/soundboard.ts";
+import { setGapMusic } from "../room/gap-music.ts";
 import { addSong, moveSong, removeSong } from "../room/queue-commands.ts";
 import { buildSnapshot, type HostView } from "../room/snapshot.ts";
 import { ADMIN_HANDLERS } from "./admin-handlers.ts";
@@ -278,6 +279,7 @@ export const HANDLERS: Handlers = {
     setForceYtdlp(room, p.on),
   [CLIENT_EVENTS.setAutoplay]: (_ctx, p, { room }) => setAutoplay(room, p.on),
   [CLIENT_EVENTS.setAutoDj]: (_ctx, p, { room }) => setAutoDj(room, p.on),
+  [CLIENT_EVENTS.setGapMusic]: (_ctx, p, { room }) => setGapMusic(room, p.on),
   [CLIENT_EVENTS.requeueSong]: (_ctx, p, { room }) =>
     requeueSong(room, p.queueItemId, p.next),
   [CLIENT_EVENTS.approveSong]: (_ctx, p, { room }) =>

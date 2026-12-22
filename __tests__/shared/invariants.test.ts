@@ -67,6 +67,7 @@ function base(): RoomSnapshot {
       autoplay: true,
       autoDj: true,
       soundboard: false,
+      gapMusic: true,
       songCatalog: "unavailable",
     },
   };
