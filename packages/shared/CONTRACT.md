@@ -589,6 +589,7 @@ All host only.
 
 ## Cheering
 
+- Guests cheer with twelve emoji (`CHEER_EMOJIS`): 🔥 ❤️ 🎤 👏 😂 🙌 😍 🕺 💃 🤘 🎉 🌟.
 - Phones count taps locally and send a `cheer` batch every 300 ms. A batch whose taps
   add up to more than 50 (all emoji together), or to zero, fails validation and is
   dropped silently. Phones don't limit tapping, and there is no cooldown.
@@ -629,6 +630,21 @@ All host only.
   sound let through during the song, playing, from anyone but the singer counts as 4 of
   that guest's taps (`CROWD_SCORE.tapsPerSound`). The history row's `cheers` counts taps
   only.
+
+## Shout-outs
+
+- Guests send a short phrase for the singer that the TV shows beside the lyrics with
+  their name: `got-this`, `sing-it`, `legend`, `high-note`, `goosebumps`, `love-you`,
+  `louder` and `encore` (`SHOUT_OUTS`; `SHOUT_OUT_LABELS` has each one's icon and
+  text). Always on.
+- Phones send `shout-out` (`{ shout }`), unacked. The server drops it silently outside
+  the `song` phase, from the singer of the song on stage, from a socket with no guest
+  (TV, admin), or over a rate limit: each guest has a bucket of 2
+  refilled one every 4 s, and no shout-out shows within 0.5 s of the last one in the
+  room (`SHOUT_OUT_RULES`). Shout-outs don't fill the hype meter or change the score.
+- One that gets through goes to every joined socket as `shout-out` (`{ seq, shout,
+guestId }`, not part of the snapshot). The TV shows it in a speech bubble, the side
+  columns taking turns, at most 6 at a time.
 
 ## Soundboard
 

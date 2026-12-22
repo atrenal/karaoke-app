@@ -23,6 +23,7 @@ import { CrowdLayer } from "./CrowdLayer";
 import { GapMusicPlayer } from "./GapMusic";
 import { QRCode } from "./QRCode";
 import { SongScreen } from "./SongScreen";
+import { ShoutOutLayer } from "./ShoutOutLayer";
 import { SoundboardPlayer } from "./SoundboardPlayer";
 import { TvHostPanel } from "./TvHostPanel";
 import { AnnouncementBanner, IdentifyOverlay, RemovedTv } from "./TvOverlays";
@@ -197,6 +198,7 @@ export function TvApp() {
       <GapMusicPlayer snapshot={snapshot} serverNow={serverNow} />
       <AnnouncementBanner snapshot={snapshot} />
       <IdentifyOverlay events={connection.identify} />
+      <ShoutOutLayer shoutOuts={connection.shoutOuts} snapshot={snapshot} />
       {phase === "song" && <NextUpSidebar snapshot={snapshot} />}
       {/* Hidden until focused: a remote's arrow keys reach it, then OK opens the panel. */}
       <button

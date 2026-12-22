@@ -33,7 +33,20 @@ export const COLORS = [
   "#ca8a04",
 ] as const;
 
-export const CHEER_EMOJIS = ["🔥", "❤️", "🎤", "👏", "😂", "🙌"] as const;
+export const CHEER_EMOJIS = [
+  "🔥",
+  "❤️",
+  "🎤",
+  "👏",
+  "😂",
+  "🙌",
+  "😍",
+  "🕺",
+  "💃",
+  "🤘",
+  "🎉",
+  "🌟",
+] as const;
 export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
 
 export const PARTY_RULES = {

@@ -120,7 +120,11 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
           onClose={() => setEditing(false)}
         />
       )}
-      <CheerPad connection={connection} snapshot={snapshot} onCheer={cheer} />
+      <CheerPad
+        snapshot={snapshot}
+        onCheer={cheer}
+        onShoutOut={connection.shoutOut}
+      />
       <SoundboardPad connection={connection} snapshot={snapshot} />
       <NavigationTabs
         activeTab={tab}
@@ -150,6 +154,7 @@ function JoinedPhone({ connection, state, snapshot }: JoinedProps) {
             snapshot={snapshot}
             serverNow={serverNow}
             onRemove={removeSong}
+            connection={connection}
           />
         </div>
       )}

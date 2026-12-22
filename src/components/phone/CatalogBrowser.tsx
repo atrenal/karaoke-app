@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { type SongListEntry, type Track } from "@karaoke/shared";
 import {
   groupByArtist,
   searchCatalog,
   type ArtistGroup,
 } from "@/party/catalog";
-import { isDemoTrack } from "@/party/demoSong";
 import { filterTracks, sortSongs } from "@/party/sort";
 import { catalogQuery } from "@/party/songlist";
 import { AllSongs, SearchResults } from "./SearchResults";
@@ -77,36 +76,6 @@ function ArtistList({
         </li>
       ))}
     </ul>
-  );
-}
-
-/** One tap to try the party: queues the demo song, which has real music and lyrics. */
-function DemoSongCard({
-  track,
-  onAdd,
-}: {
-  track: Track;
-  onAdd(t: Track): void;
-}) {
-  return (
-    <div className="p-4">
-      <button
-        type="button"
-        data-testid="demo-song-button"
-        onClick={() => onAdd(track)}
-        className="flex w-full items-center gap-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 p-4 text-left text-white shadow focus:ring-4 focus:ring-purple-300"
-      >
-        <PlayCircleIcon className="h-10 w-10 shrink-0" aria-hidden />
-        <span>
-          <span className="block text-lg font-semibold">
-            New here? Try the demo song
-          </span>
-          <span className="block text-sm text-purple-100">
-            40 seconds with music and lyrics on the TV
-          </span>
-        </span>
-      </button>
-    </div>
   );
 }
 
@@ -201,7 +170,6 @@ function CatalogResults({
   const artists = useMemo(() => groupByArtist(shown), [shown]);
   const picked =
     pick?.query === query ? artists.find(a => a.name === pick.name) : undefined;
-  const demo = query ? undefined : tracks?.find(isDemoTrack);
   const catalogText = catalogQuery(query);
   /** Browsing with a song sort lists every song instead of the artists. */
   const flat = !query && sort !== "match" && sort !== "artist";
@@ -221,7 +189,6 @@ function CatalogResults({
           songCatalog={songCatalog}
         />
       )}
-      {demo && !picked && <DemoSongCard track={demo} onAdd={onAdd} />}
       {songCatalog && !picked && catalogText !== null && (
         <SongCatalog query={catalogText} onPick={onPickSong} />
       )}
