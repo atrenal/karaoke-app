@@ -13,6 +13,8 @@ type Floater = {
   key: number;
   emoji: string;
   left: number;
+  /** Where it starts rising, in % from the bottom of the screen. */
+  bottom: number;
   size: number;
   delayMs: number;
 };
@@ -60,17 +62,35 @@ export function floatersFor(count: number): number {
 }
 
 /**
- * A spot in one of the two side lanes (3-13% or 83-93% across), so cheers rise
- * beside the lyrics instead of over them, and clear of the QR code.
+ * A spot in one of the two side lanes (2-19% or 76-87% across), so most cheers
+ * rise beside the lyrics instead of over them. The right lane stops short of the
+ * QR code in the top-right corner, which a rising floater would otherwise cross.
  */
 export function laneLeft(r: number): number {
-  const x = r * 20;
-  return x < 10 ? 3 + x : 73 + x;
+  const x = r * 28;
+  return x < 17 ? 2 + x : 59 + x;
+}
+
+/** About one floater in seven pops up in the middle, for fun. */
+export const MIDDLE_SHARE = 0.15;
+
+type Spot = { left: number; bottom: number; scale: number };
+
+/**
+ * Where a floater starts: mostly the side lanes, at a spread of heights so the
+ * sides fill up; now and then the middle, smaller and from low down, so it
+ * crosses the lyrics quickly.
+ */
+export function floaterSpot(random: () => number = Math.random): Spot {
+  if (random() < MIDDLE_SHARE) {
+    return { left: 28 + random() * 44, bottom: random() * 8, scale: 0.75 };
+  }
+  return { left: laneLeft(random()), bottom: 4 + random() * 30, scale: 1 };
 }
 
 /**
  * Applies a tick: each burst floats up to four emoji, more and bigger for more
- * taps. The pool keeps the newest tvHeartPoolSize, so a flood recycles the oldest.
+ * taps, scattered over the screen (mostly the sides). The pool keeps the newest tvHeartPoolSize, so a flood recycles the oldest.
  */
 export function applyTick(
   crowd: Crowd,
@@ -79,13 +99,17 @@ export function applyTick(
   random: () => number = Math.random
 ): Crowd {
   const added = tick.bursts.flatMap(b =>
-    Array.from({ length: floatersFor(b.count) }, (_, i) => ({
-      key: nextKey(),
-      emoji: b.emoji,
-      left: laneLeft(random()),
-      size: Math.min(4, 2.5 + b.count / 20),
-      delayMs: i * FLOATER_STAGGER_MS,
-    }))
+    Array.from({ length: floatersFor(b.count) }, (_, i) => {
+      const spot = floaterSpot(random);
+      return {
+        key: nextKey(),
+        emoji: b.emoji,
+        left: spot.left,
+        bottom: spot.bottom,
+        size: Math.min(4, 2.5 + b.count / 20) * spot.scale,
+        delayMs: i * FLOATER_STAGGER_MS,
+      };
+    })
   );
   return {
     floaters: [...crowd.floaters, ...added].slice(-CHEER_RULES.tvHeartPoolSize),
@@ -126,16 +150,17 @@ function Floaters({
   done(key: number): void;
 }) {
   return (
-    <div className="absolute inset-x-0 bottom-[28%] h-0">
+    <div className="absolute inset-0">
       {floaters.map(f => (
         <span
           key={f.key}
           data-testid="cheer-floater"
           aria-hidden
           onAnimationEnd={() => done(f.key)}
-          className="animate-float-up absolute bottom-0 -translate-x-1/2"
+          className="animate-float-up absolute -translate-x-1/2"
           style={{
             left: `${f.left}%`,
+            bottom: `${f.bottom}%`,
             fontSize: `${f.size}rem`,
             animationDelay: `${f.delayMs}ms`,
           }}

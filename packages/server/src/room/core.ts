@@ -20,6 +20,7 @@ import { bumperDeadline, prefetchNext, trimCache } from "./prefetch.ts";
 import { dropFront, finishCurrent } from "./finish.ts";
 import { onStageItem, pendingItems } from "./queue-ops.ts";
 import { Cheering } from "./cheering.ts";
+import { ShoutOuts } from "./shout-outs.ts";
 import { Soundboard } from "./soundboard.ts";
 import { TvRoles } from "./tv-roles.ts";
 import {
@@ -43,6 +44,7 @@ export class Room {
   readonly votes: SkipVotes = { itemId: null, voters: new Set() };
   readonly cheering: Cheering;
   readonly soundboard: Soundboard;
+  readonly shoutOuts = new ShoutOuts();
   readonly dj = new DjMemory();
   private readonly listeners = new Set<() => void>();
   private readonly tickListeners = new Set<(tick: CheerTick) => void>();

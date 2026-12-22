@@ -14,6 +14,7 @@ export * from "./scoring.ts";
 export * from "./join.ts";
 export * from "./cheer.ts";
 export * from "./sound.ts";
+export * from "./shout.ts";
 export * from "./snapshot.ts";
 export * from "./intents.ts";
 export * from "./video-intents.ts";

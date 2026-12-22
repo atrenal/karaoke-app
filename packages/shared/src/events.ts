@@ -39,6 +39,7 @@ import {
 } from "./admin-intents.ts";
 import { CheerBatchSchema } from "./cheer.ts";
 import { PlaySoundSchema, SetSoundboardSchema } from "./sound.ts";
+import { SendShoutOutSchema } from "./shout.ts";
 import { SetSongCatalogSchema } from "./songlist.ts";
 
 /** Socket.IO event names, client -> server. Kebab-case. */
@@ -79,6 +80,7 @@ export const CLIENT_EVENTS = {
   announce: "announce",
   setQueueLocked: "set-queue-locked",
   kickGuest: "kick-guest",
+  shoutOut: "shout-out",
   setSongCatalog: "set-song-catalog",
 } as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[keyof typeof CLIENT_EVENTS];
@@ -89,6 +91,8 @@ export const SERVER_EVENTS = {
   cheerTick: "cheer-tick",
   /** A soundboard sound to play (main TV only), outside the snapshot. */
   sound: "sound",
+  /** A guest's shout-out for the singer (the TV shows it), outside the snapshot. */
+  shoutOut: "shout-out",
   /** To phones when the host ends the party: they forget their guest and show "party's over". */
   partyEnded: "party-ended",
   /** To one TV after identify-tv: show its number large for a few seconds. */
@@ -138,6 +142,7 @@ export const CLIENT_EVENT_SCHEMAS = {
   [CLIENT_EVENTS.announce]: AnnounceSchema,
   [CLIENT_EVENTS.setQueueLocked]: SetQueueLockedSchema,
   [CLIENT_EVENTS.kickGuest]: KickGuestSchema,
+  [CLIENT_EVENTS.shoutOut]: SendShoutOutSchema,
   [CLIENT_EVENTS.setSongCatalog]: SetSongCatalogSchema,
 } as const;
 
@@ -182,4 +187,5 @@ export const PRE_JOIN_EVENTS: readonly ClientEvent[] = [
 export const UNACKED_EVENTS: readonly ClientEvent[] = [
   CLIENT_EVENTS.cheer,
   CLIENT_EVENTS.playSound,
+  CLIENT_EVENTS.shoutOut,
 ];

@@ -20,7 +20,16 @@ async function harness(env: Record<string, string> = {}) {
 
 afterEach(async () => {
   for (const h of open.splice(0)) await h.close();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  // SQLite can still be removing its -wal/-shm files as the folder goes, which
+  // makes a single pass fail with ENOTEMPTY; retrying lets it finish.
+  if (dir) {
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    });
+  }
   dir = null;
 });
 
