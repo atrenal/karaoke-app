@@ -118,6 +118,32 @@ code and the links:
 
 `KARAOKE_PORT=8080 ./scripts/install-ubuntu.sh` uses another port.
 
+### Day to day: `karaoke.sh`
+
+`./karaoke.sh` wraps the install and update scripts in one command:
+
+```bash
+./karaoke.sh start            # start (installs and builds the first time)
+./karaoke.sh stop             # stop; the party is kept
+./karaoke.sh restart          # restart and reload .env; phones reconnect by themselves
+./karaoke.sh update           # on main: git pull, rebuild here, self-test, restart
+./karaoke.sh update --image   # download the newest published image (scripts/update.sh)
+./karaoke.sh rollback         # back to the version before (again to undo)
+./karaoke.sh status           # running or not, version, links and rollback target
+./karaoke.sh logs [lines]     # follow the server log
+./karaoke.sh links            # phone, TV and host links with a QR code
+```
+
+It needs Linux with Docker Engine and Compose v2 (`docker compose`, not the old
+`docker-compose`). The first start installs Docker only on Ubuntu or Debian, through
+`install-ubuntu.sh`; on other distributions install Docker and its Compose plugin
+first. macOS isn't supported yet.
+
+It keeps the port the server already runs on, and when the computer's Wi-Fi address
+changes, `start` and `restart` update an old private address saved as `PUBLIC_URL` in
+`.env`. `update` runs only on `main` (`KARAOKE_UPDATE_ANY_BRANCH=yes` updates another
+branch) and refuses to run over local changes to tracked files.
+
 ### Updating and rolling back
 
 Once it's installed, `scripts/update.sh` switches versions in about a minute. It

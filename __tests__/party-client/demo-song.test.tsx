@@ -12,7 +12,7 @@ import {
   isDemoTrack,
 } from "@/party/demoSong";
 import { MOCK_TRACKS } from "../../packages/server/src/catalog/mock.ts";
-import { ALICE, NOW, item, onStage, snapshot, track } from "./fixtures";
+import { ALICE, NOW, onStage, snapshot, track } from "./fixtures";
 import {
   fakeConnection,
   resetParty,
@@ -175,7 +175,7 @@ describe("demo song on the phone", () => {
     );
   });
 
-  it("queues the demo song in one tap, and hides the card while searching", async () => {
+  it("shows no demo song button, just the catalog", async () => {
     setParty(
       {
         status: "joined",
@@ -190,24 +190,10 @@ describe("demo song on the phone", () => {
           },
         }),
       },
-      connection
+      fakeConnection()
     );
-    connection.replies["add-song"] = {
-      ok: true,
-      data: { queueItem: item(1), position: 1, etaAt: NOW },
-    };
     render(<PhoneApp />);
-    fireEvent.click(await screen.findByTestId("demo-song-button"));
-    expect(await screen.findByTestId("confirmation-dialog")).toHaveTextContent(
-      "Demo Song"
-    );
-    expect(connection.act).toHaveBeenCalledWith("add-song", {
-      trackId: DEMO.id,
-    });
-    fireEvent.change(screen.getByTestId("search-input"), {
-      target: { value: "song" },
-    });
-    await screen.findByTestId("search-results");
+    await screen.findByTestId("artist-results");
     expect(screen.queryByTestId("demo-song-button")).toBeNull();
   });
 });

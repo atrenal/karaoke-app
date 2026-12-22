@@ -48,9 +48,10 @@ type HypeBlastProps = {
 };
 
 /**
- * The full-screen VFX when the crowd fills the hype meter: a flash, a shockwave,
- * sparks flying out and a big shout for the singer. With reduced motion only the
- * shout shows.
+ * The full-screen VFX when the crowd fills the hype meter: a flash, a shockwave
+ * and sparks flying out of the middle, with the shout and the singer's line in
+ * the left and right columns so the lyrics in the middle stay readable. With
+ * reduced motion only the text shows.
  */
 export function HypeBlast({ count, singer, onDone }: HypeBlastProps) {
   const sparks = useMemo(() => makeSparks(), []);
@@ -76,16 +77,30 @@ export function HypeBlast({ count, singer, onDone }: HypeBlastProps) {
           {s.emoji}
         </span>
       ))}
-      <div className="animate-hype-title absolute inset-0 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4 rounded-[4vmin] bg-black/85 px-[5vmin] py-[3vmin] text-center shadow-[0_0_6vmin_rgba(236,72,153,0.6)]">
-          <p className="text-[9vmin] font-black uppercase leading-none tracking-tight text-yellow-300 [text-shadow:0_0_2vmin_rgba(236,72,153,0.9),0_0.6vmin_0_rgba(0,0,0,0.6)]">
-            🔥 {shoutFor(count)} 🔥
+      <div className="absolute inset-y-0 left-0 flex w-[22vw] items-center justify-center p-[2vmin]">
+        <div
+          data-testid="hype-blast-shout"
+          className="animate-hype-title flex flex-col items-center gap-[1.5vmin] rounded-[3vmin] bg-black/80 px-[2.5vmin] py-[3vmin] text-center shadow-[0_0_6vmin_rgba(236,72,153,0.6)]"
+        >
+          <span aria-hidden className="text-[8vmin] leading-none">
+            🔥
+          </span>
+          <p className="text-[6.5vmin] font-black uppercase leading-[0.95] tracking-tight text-yellow-300 [overflow-wrap:anywhere] [text-shadow:0_0_2vmin_rgba(236,72,153,0.9),0_0.6vmin_0_rgba(0,0,0,0.6)]">
+            {shoutFor(count)}
           </p>
-          {singer && (
-            <p className="text-[4vmin] font-bold text-white">
-              The crowd loves {singer}!
-            </p>
-          )}
+        </div>
+      </div>
+      <div className="absolute inset-y-0 right-0 flex w-[22vw] items-center justify-center p-[2vmin]">
+        <div
+          data-testid="hype-blast-singer"
+          className="animate-hype-title flex flex-col items-center gap-[1.5vmin] rounded-[3vmin] bg-black/80 px-[2.5vmin] py-[3vmin] text-center shadow-[0_0_6vmin_rgba(236,72,153,0.6)]"
+        >
+          <span aria-hidden className="text-[8vmin] leading-none">
+            🎤
+          </span>
+          <p className="text-[4.5vmin] font-bold leading-tight text-white [overflow-wrap:anywhere]">
+            {singer ? `The crowd loves ${singer}!` : "The crowd loves this!"}
+          </p>
         </div>
       </div>
     </div>

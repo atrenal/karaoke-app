@@ -1,5 +1,6 @@
 // Pure pieces of the gateway: reading Socket.IO arguments, the contract check,
-// validation messages, and turning handler throws into INTERNAL replies.
+// validation messages, turning handler throws into INTERNAL replies, and the boot
+// snapshot version.
 import {
   CLIENT_EVENTS,
   CONTRACT_VERSION,
@@ -8,7 +9,6 @@ import {
   type Ack,
   type ClientEvent,
 } from "@karaoke/shared";
-
 import { META_KEYS } from "../room/types.ts";
 import type { Db } from "../store/db.ts";
 

@@ -49,7 +49,7 @@ input[type="password"]:focus {
   color: #111827 !important;
 }
 
-/* Floating cheers on the TV: they rise up the side lanes and fade before the top */
+/* Floating cheers on the TV: they rise, mostly up the sides, and fade out */
 @keyframes float-up {
   0% {
     transform: translateY(0) scale(0.8);
@@ -86,6 +86,47 @@ input[type="password"]:focus {
 
 .animate-cheer-pop {
   animation: cheer-pop 0.6s ease-out forwards;
+}
+
+/* The phone's tap combo bumps on every tap */
+@keyframes combo-bump {
+  0% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-combo-bump {
+  animation: combo-bump 0.25s ease-out both;
+}
+
+/* A shout-out on the TV: pops in at the side, holds, then drifts up and fades */
+@keyframes shout-out {
+  0% {
+    transform: scale(0.3) rotate(var(--tilt, 0deg));
+    opacity: 0;
+  }
+  10% {
+    transform: scale(1.12) rotate(var(--tilt, 0deg));
+    opacity: 1;
+  }
+  18% {
+    transform: scale(1) rotate(var(--tilt, 0deg));
+  }
+  80% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6vh) rotate(var(--tilt, 0deg));
+    opacity: 0;
+  }
+}
+
+.animate-shout-out {
+  animation: shout-out 4.5s ease-out both;
 }
 
 /* The TV's "getting the video ready" bar while it can't tell how far along it is */
@@ -182,13 +223,15 @@ input[type="password"]:focus {
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-cheer-pop,
+  .animate-combo-bump,
   .animate-hype-flash {
     animation-duration: 0.01s;
     animation-delay: 0s !important;
   }
 
   /* The shout fades in and out without zooming */
-  .animate-hype-title {
+  .animate-hype-title,
+  .animate-shout-out {
     animation-name: hype-fade;
   }
 }

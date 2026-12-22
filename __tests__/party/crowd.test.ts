@@ -3,10 +3,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   CHEER_RULES,
   CONTRACT_VERSION,
+  CROWD_BASELINE_START,
+  CROWD_SCORE,
+  crowdBaselineStep,
+  crowdReaction,
   PARTY_RULES,
   type CheerTick,
 } from "@karaoke/shared";
 import { TICK_MS } from "../../packages/server/src/room/cheering.ts";
+import { endParty } from "../../packages/server/src/room/party-commands.ts";
 import { playback } from "../../packages/server/src/room/playback.ts";
 import { addSong } from "../../packages/server/src/room/queue-commands.ts";
 import { rateSong } from "../../packages/server/src/room/scoring.ts";
@@ -88,7 +93,10 @@ describe("cheering", () => {
     clock.advance(TICK_MS);
     expect(ticks[0].bursts).toHaveLength(1);
     expect(ticks[0].meter).toBeGreaterThan(0.4);
-    expect(room.cheering.result(itemId)).toEqual({ points: 0, taps: 0 });
+    expect(room.cheering.result(itemId, 60_000)).toEqual({
+      reaction: 0,
+      taps: 0,
+    });
   });
 
   it("fills the hype meter but not the score while paused", () => {
@@ -98,7 +106,7 @@ describe("cheering", () => {
     clock.advance(TICK_MS);
     expect(ticks[0].meter).toBeGreaterThan(0.4);
     expect(ticks[0].bursts).toHaveLength(1);
-    expect(room.cheering.result(itemId).taps).toBe(0);
+    expect(room.cheering.result(itemId, 60_000).taps).toBe(0);
   });
 
   it("blasts when the hype meter fills, then empties for the next one", () => {
@@ -140,6 +148,19 @@ describe("cheering", () => {
     expect(ticks[0].bursts).toEqual([]);
   });
 
+  it("counts a guest's soundboard sound toward the score, but not the singer's", () => {
+    const { room, alice, others, itemId } = singing();
+    room.state.soundboard = true;
+    expect(room.soundboard.play(alice, "airhorn")).toBe(true);
+    expect(room.cheering.result(itemId, 60_000).reaction).toBe(0);
+    room.cheering.receive(others[0], { counts: { "🔥": 5 } });
+    room.cheering.soundPlayed(others[0]);
+    expect(room.cheering.result(itemId, 60_000)).toEqual({
+      reaction: Math.sqrt(5 + CROWD_SCORE.tapsPerSound),
+      taps: 5,
+    });
+  });
+
   it("starts each song's hype and blasts from zero, and ignores taps between songs", () => {
     const { room, clock, others, ticks, itemId } = singing();
     room.cheering.receive(others[0], { counts: { "🔥": 10 } });
@@ -154,7 +175,7 @@ describe("cheering", () => {
     expect(ticks[ticks.length - 1].queueItemId).toBe(itemId);
   });
 
-  it("feeds crowd points and the cheer count into the score and history", () => {
+  it("feeds the crowd's reaction and the cheer count into the score and history", () => {
     const { room, clock, others, db, itemId } = singing();
     for (let i = 0; i < 20; i++) {
       for (const g of others)
@@ -166,22 +187,56 @@ describe("cheering", () => {
       .prepare("SELECT cheers, rating FROM history WHERE queue_item_id = ?")
       .get(itemId) as { cheers: number; rating: string };
     expect(row.cheers).toBe(400);
-    const quiet = rateSong(itemId, 1, 0, false).score;
-    expect(JSON.parse(row.rating).score).toBeGreaterThan(quiet);
+    // Two guests with 200 taps each over the whole song, against a fresh party.
+    const reaction = crowdReaction([200, 200], LONG.durationSec * 1000);
+    expect(JSON.parse(row.rating)).toEqual(
+      rateSong(itemId, reaction, CROWD_BASELINE_START, false)
+    );
+    expect(room.state.crowd).toEqual(
+      crowdBaselineStep(CROWD_BASELINE_START, reaction)
+    );
+    expect(
+      JSON.parse(
+        (
+          db
+            .prepare("SELECT value FROM meta WHERE key = 'crowd_baseline'")
+            .get() as { value: string }
+        ).value
+      )
+    ).toEqual(room.state.crowd);
+  });
+
+  it("keeps the party's baseline over a restart, and end-party resets it", () => {
+    const { room, clock, others, db } = singing();
+    room.cheering.receive(others[0], { counts: { "🔥": 50 } });
+    clock.advance(LONG.durationSec * 1000);
+    const learned = room.state.crowd;
+    expect(learned.songs).toBe(1);
+    room.dispose();
+    const second = makeRoom({ db });
+    expect(second.room.state.crowd).toEqual(learned);
+    endParty(second.room, false);
+    expect(second.room.state.crowd).toEqual(CROWD_BASELINE_START);
+    second.room.dispose();
+    expect(makeRoom({ db }).room.state.crowd).toEqual(CROWD_BASELINE_START);
   });
 
   it("starts each song from zero", () => {
     const { room, others, itemId } = singing();
     room.cheering.receive(others[0], { counts: { "🔥": 10 } });
-    expect(room.cheering.result(itemId).taps).toBe(10);
+    expect(room.cheering.result(itemId, 60_000).taps).toBe(10);
     room.cheering.startSong("q_otheritem1");
-    expect(room.cheering.result(itemId)).toEqual({ points: 0, taps: 0 });
+    expect(room.cheering.result(itemId, 60_000)).toEqual({
+      reaction: 0,
+      taps: 0,
+    });
   });
 });
 
 describe("vote skip", () => {
   it("skips once half the eligible guests vote, with the penalty", () => {
     const { room, others, itemId, db } = singing(["Bob", "Cara", "Dan", "Eve"]);
+    room.cheering.receive(others[2], { counts: { "🔥": 40 } });
     expect(skipVoteView(room, others[0])).toEqual({
       queueItemId: itemId,
       votes: 0,
@@ -202,8 +257,9 @@ describe("vote skip", () => {
       .prepare("SELECT status FROM history WHERE queue_item_id = ?")
       .get(itemId) as { status: string };
     expect(row.status).toBe("vote-skipped");
-    expect(room.state.lastScore?.rating.score).toBeLessThan(
-      rateSong(itemId, 0, 0, false).score
+    const reaction = crowdReaction([40], 0);
+    expect(room.state.lastScore?.rating.score).toBe(
+      rateSong(itemId, reaction, CROWD_BASELINE_START, false).score - 15
     );
   });
 
